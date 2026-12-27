@@ -120,11 +120,15 @@ export function autoDeleteLists(db: Db): ListRow[] {
  * - per item, right before deleting: a fresh Tautulli/Plex re-check against the list's rules,
  *   and whitelists, list membership and the deletion date read again.
  */
-export async function runAutoDelete(db: Db, now = Date.now()): Promise<AutoDeleteStats> {
-  return mediaLock.run(() => autoDeleteLocked(db, now));
+export async function runAutoDelete(
+  db: Db,
+  now = Date.now(),
+  beat: () => void = () => {},
+): Promise<AutoDeleteStats> {
+  return mediaLock.run(() => autoDeleteLocked(db, now, beat));
 }
 
-async function autoDeleteLocked(db: Db, now: number): Promise<AutoDeleteStats> {
+async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<AutoDeleteStats> {
   const settings = getSettings(db);
   const dryRun = settings['deletion.dryRun'];
   const maxBytes = settings['deletion.maxGbPerRun'] * GB;
@@ -240,6 +244,7 @@ async function autoDeleteLocked(db: Db, now: number): Promise<AutoDeleteStats> {
         logDetails: (row) => ({ deleteAt: deleteAtOf.get(row.id) ?? null }),
         finalCheck: (row) => stillDue(db, l.id, row.id, nowIso),
         precheck: async (row) => {
+          beat();
           const outcome = await recheckItem(db, l, row, now);
           if (outcome.updated) changedLists.add(l.id);
           return outcome.problem;

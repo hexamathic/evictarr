@@ -28,16 +28,19 @@ interface FetchedData {
 
 const conn = (s: ServiceRow) => ({ url: s.url, apiKey: s.apiKey });
 
-async function fetchPlex(s: ServiceRow): Promise<PlexSectionInput[]> {
+/** Called after each library or instance is fetched, so a long sync shows it is alive. */
+type Progress = () => void;
+const noProgress: Progress = () => {};
+
+async function fetchPlex(s: ServiceRow, progress: Progress): Promise<PlexSectionInput[]> {
   const client = new PlexClient(conn(s));
   const sections = await client.getSections();
   return Promise.all(
-    sections.map(async (sec) => ({
-      sectionId: sec.key,
-      sectionTitle: sec.title,
-      sectionType: sec.type,
-      items: await client.getSectionItems(sec.key),
-    })),
+    sections.map(async (sec) => {
+      const items = await client.getSectionItems(sec.key);
+      progress();
+      return { sectionId: sec.key, sectionTitle: sec.title, sectionType: sec.type, items };
+    }),
   );
 }
 
@@ -46,7 +49,7 @@ interface TautulliFetch {
   libraries: FetchedData['tautulliLibraries'];
 }
 
-async function fetchTautulli(s: ServiceRow): Promise<TautulliFetch> {
+async function fetchTautulli(s: ServiceRow, progress: Progress): Promise<TautulliFetch> {
   const client = new TautulliClient(conn(s));
   const libs = (await client.getLibraries()).filter(
     (l) => (l.section_type === 'movie' || l.section_type === 'show') && l.is_active !== 0,
@@ -57,13 +60,14 @@ async function fetchTautulli(s: ServiceRow): Promise<TautulliFetch> {
   for (const lib of libs) {
     if (lib.section_id === null) continue;
     const libRows = await client.getLibraryMediaInfo(lib.section_id);
+    progress();
     rows.push(...libRows);
     libraries.push({ sectionId: lib.section_id, name: lib.section_name, count: libRows.length });
   }
   return { rows, libraries };
 }
 
-async function fetchArr(s: ServiceRow): Promise<ArrInstanceInput> {
+async function fetchArr(s: ServiceRow, progress: Progress): Promise<ArrInstanceInput> {
   const client = s.type === 'sonarr' ? new SonarrClient(conn(s)) : new RadarrClient(conn(s));
   const [tags, profiles] = await Promise.all([client.getTags(), client.getQualityProfiles()]);
   const base = {
@@ -72,9 +76,12 @@ async function fetchArr(s: ServiceRow): Promise<ArrInstanceInput> {
     tags: new Map(tags.map((t) => [t.id, t.label])),
     qualityProfiles: new Map(profiles.map((p) => [p.id, p.name])),
   };
-  return s.type === 'sonarr'
-    ? { ...base, kind: 'sonarr', items: await (client as SonarrClient).getSeries() }
-    : { ...base, kind: 'radarr', items: await (client as RadarrClient).getMovies() };
+  const result: ArrInstanceInput =
+    s.type === 'sonarr'
+      ? { ...base, kind: 'sonarr', items: await (client as SonarrClient).getSeries() }
+      : { ...base, kind: 'radarr', items: await (client as RadarrClient).getMovies() };
+  progress();
+  return result;
 }
 
 /**
@@ -82,7 +89,7 @@ async function fetchArr(s: ServiceRow): Promise<ArrInstanceInput> {
  * a partial sync (e.g. Tautulli down) would make items look unwatched, which is exactly the kind
  * of wrong data that must never feed deletion rules.
  */
-export async function fetchAll(db: Db): Promise<FetchedData> {
+export async function fetchAll(db: Db, progress: Progress = noProgress): Promise<FetchedData> {
   const services = enabledServices(db);
   if (services.length === 0) throw new SyncError('No services are configured or enabled');
 
@@ -96,9 +103,9 @@ export async function fetchAll(db: Db): Promise<FetchedData> {
     warnings.push('Tautulli is not configured: watch stats come from Plex only');
 
   const results = await Promise.allSettled([
-    Promise.all(plex.map(fetchPlex)).then((r) => r.flat()),
-    Promise.all(tautulli.map(fetchTautulli)),
-    Promise.all(arrs.map(fetchArr)),
+    Promise.all(plex.map((s) => fetchPlex(s, progress))).then((r) => r.flat()),
+    Promise.all(tautulli.map((s) => fetchTautulli(s, progress))),
+    Promise.all(arrs.map((s) => fetchArr(s, progress))),
   ]);
   const errors = results.flatMap((r) =>
     r.status === 'rejected' ? [String((r.reason as Error)?.message ?? r.reason)] : [],
@@ -199,6 +206,8 @@ export function upsertMedia(db: Db, records: MediaRecord[], now = new Date().toI
 export interface SyncOptions {
   /** Accept sources that returned far fewer items than the last successful sync. */
   force?: boolean;
+  /** Progress callback (the job heartbeat). */
+  onProgress?: () => void;
 }
 
 export async function runSync(db: Db, opts: SyncOptions = {}): Promise<SyncStats> {
@@ -276,7 +285,7 @@ function guardAgainstShrink(db: Db, current: SourceCounts) {
 
 async function syncLocked(db: Db, opts: SyncOptions): Promise<SyncStats> {
   const started = Date.now();
-  const data = await fetchAll(db);
+  const data = await fetchAll(db, opts.onProgress);
   const sources = sourceCounts(data);
   if (!opts.force) guardAgainstShrink(db, sources);
   const records = matchMedia(data);

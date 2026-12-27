@@ -6,7 +6,12 @@ import type { AppContext } from '../src/context.js';
 import { actionLog, jobRun, mediaItem } from '../src/db/schema.js';
 import { createService } from '../src/services/service-repo.js';
 import { cacheNeedsResync, runSync, upsertMedia } from '../src/sync/sync-job.js';
-import { JobAlreadyRunningError, failInterruptedRuns, runJob } from '../src/jobs/runner.js';
+import {
+  JobAlreadyRunningError,
+  failInterruptedRuns,
+  isJobRunning,
+  runJob,
+} from '../src/jobs/runner.js';
 import type { MediaRecord } from '../src/sync/match.js';
 import { server } from './msw/server.js';
 import { allHandlers, plexHandlers, radarrHandlers, requestLog } from './msw/handlers.js';
@@ -346,6 +351,40 @@ describe('job runner', () => {
       throw new Error('boom');
     });
     expect(run).toMatchObject({ status: 'failed', error: 'boom', trigger: 'schedule' });
+  });
+
+  it('a run with recent progress keeps blocking; one without progress for 30 minutes does not', () => {
+    const hourAgo = new Date(Date.now() - 3600_000).toISOString();
+    const row = ctx.db
+      .insert(jobRun)
+      .values({
+        job: 'sync',
+        status: 'running',
+        trigger: 'manual',
+        startedAt: hourAgo,
+        heartbeatAt: new Date(Date.now() - 60_000).toISOString(),
+      })
+      .returning()
+      .get();
+    // Started an hour ago but beat a minute ago: alive, however long the sync takes.
+    expect(isJobRunning(ctx.db, 'sync')).toBe(true);
+    expect(isJobRunning(ctx.db, 'sync', Date.now() + 28 * 60_000)).toBe(true);
+    expect(isJobRunning(ctx.db, 'sync', Date.now() + 30 * 60_000)).toBe(false);
+    // Rows from before heartbeats fall back to the start time.
+    ctx.db.update(jobRun).set({ heartbeatAt: null }).where(eq(jobRun.id, row.id)).run();
+    expect(isJobRunning(ctx.db, 'sync')).toBe(false);
+  });
+
+  it('jobs beat while they make progress', async () => {
+    addAllServices();
+    await ctx.scheduler.trigger('sync', 'manual');
+    const run = ctx.db
+      .select()
+      .from(jobRun)
+      .all()
+      .find((r) => r.job === 'sync')!;
+    expect(run.heartbeatAt).not.toBeNull();
+    expect(run.heartbeatAt! >= run.startedAt).toBe(true);
   });
 
   it('marks runs interrupted by a restart as failed', () => {

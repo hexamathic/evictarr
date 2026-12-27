@@ -162,6 +162,8 @@ export const jobRun = sqliteTable(
     trigger: text('trigger', { enum: ['manual', 'schedule', 'startup'] }).notNull(),
     startedAt: timestamp('started_at').notNull().default(now),
     finishedAt: timestamp('finished_at'),
+    /** Last sign of progress while running (see jobs/runner.ts). */
+    heartbeatAt: timestamp('heartbeat_at'),
     stats: text('stats', { mode: 'json' }).$type<Record<string, unknown>>(),
     error: text('error'),
   },

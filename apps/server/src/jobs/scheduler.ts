@@ -9,7 +9,7 @@ import { evaluateAllLists } from '../lists/evaluate-list.js';
 import { scheduleDueAt } from '../lists/schedule.js';
 import { enabledServices } from '../services/service-repo.js';
 import { autoDeleteLists, autoDeletePause, runAutoDelete } from './auto-delete.js';
-import { isJobRunning, lastRun, runJob, toJobRunDto } from './runner.js';
+import { isJobRunning, lastRun, runJob, toJobRunDto, type Beat } from './runner.js';
 import { notifyDeleted, notifyItemsAdded } from '../notifications/events.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -20,6 +20,8 @@ type ListRow = typeof list.$inferSelect;
 interface RunContext {
   trigger: JobTrigger;
   now: Date;
+  /** Progress heartbeat, so a long run is not mistaken for a dead one. */
+  beat: Beat;
 }
 
 interface JobDef {
@@ -51,8 +53,8 @@ const jobs: Record<JobName, JobDef> = {
   sync: {
     label: 'Library sync',
     // Lists without their own schedule are re-evaluated after every successful sync.
-    run: async (db, input, { now }) => {
-      const stats = await runSync(db, { force: input.force });
+    run: async (db, input, { now, beat }) => {
+      const stats = await runSync(db, { force: input.force, onProgress: beat });
       const lists = evaluateAllLists(db, now, (l) => !hasSchedule(l));
       const notifyErrors = await notifyItemsAdded(db, lists.results);
       return {
@@ -69,8 +71,8 @@ const jobs: Record<JobName, JobDef> = {
   },
   'auto-delete': {
     label: 'Automatic deletion',
-    run: async (db, _input, { now }) => {
-      const { items, ...stats } = await runAutoDelete(db, now.getTime());
+    run: async (db, _input, { now, beat }) => {
+      const { items, ...stats } = await runAutoDelete(db, now.getTime(), beat);
       // Sent after the run, outside the media lock.
       const notifyErrors = await notifyDeleted(db, {
         dryRun: stats.dryRun,
@@ -189,8 +191,8 @@ export class Scheduler {
   async trigger(job: JobName, trigger: JobTrigger, input: JobRunInput = {}): Promise<JobRunDto> {
     this.log?.info({ job, trigger, ...input }, 'job started');
     const def = jobs[job];
-    const run = await runJob(this.db, job, trigger, () =>
-      def.run(this.db, input, { trigger, now: new Date() }),
+    const run = await runJob(this.db, job, trigger, (beat) =>
+      def.run(this.db, input, { trigger, now: new Date(), beat }),
     );
     if (run.status === 'failed') this.log?.warn({ job, error: run.error }, 'job failed');
     else this.log?.info({ job, stats: run.stats }, 'job finished');

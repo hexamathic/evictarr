@@ -1,0 +1,1 @@
+ALTER TABLE `job_run` ADD `heartbeat_at` text;
