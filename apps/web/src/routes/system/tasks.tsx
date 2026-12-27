@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { SyncAnyway } from '@/components/sync-anyway';
 import { useJobRuns, useJobs, useRunJob } from '@/hooks/jobs';
 import { formatDateTime, formatRelative } from '@/lib/format';
 
@@ -36,6 +37,11 @@ function TasksPage() {
                   Last run: {j.lastRun ? formatRelative(j.lastRun.startedAt) : 'never'}
                   {j.nextRunAt && ` · Next: ${formatRelative(j.nextRunAt)}`}
                 </div>
+                {j.job === 'sync' && (
+                  <div className="mt-2">
+                    <SyncAnyway job={j} />
+                  </div>
+                )}
               </div>
               <Button
                 size="sm"
