@@ -1,0 +1,45 @@
+import { z } from 'zod';
+
+export const JobName = z.enum(['sync']);
+export type JobName = z.infer<typeof JobName>;
+
+export const JobStatus = z.enum(['running', 'success', 'failed']);
+export type JobStatus = z.infer<typeof JobStatus>;
+
+export const JobTrigger = z.enum(['manual', 'schedule', 'startup']);
+export type JobTrigger = z.infer<typeof JobTrigger>;
+
+export const JobRunDto = z.object({
+  id: z.number().int(),
+  job: z.string(),
+  status: JobStatus,
+  trigger: JobTrigger,
+  startedAt: z.string(),
+  finishedAt: z.string().nullable(),
+  stats: z.record(z.string(), z.unknown()).nullable(),
+  error: z.string().nullable(),
+});
+export type JobRunDto = z.infer<typeof JobRunDto>;
+
+export const SyncStats = z.object({
+  durationMs: z.number(),
+  plexItems: z.number(),
+  arrItems: z.number(),
+  tautulliRows: z.number(),
+  matched: z.number(),
+  unmatched: z.number(),
+  ambiguous: z.number(),
+  arrOnly: z.number(),
+  removed: z.number(),
+  warnings: z.array(z.string()),
+});
+export type SyncStats = z.infer<typeof SyncStats>;
+
+export const JobInfoDto = z.object({
+  job: JobName,
+  label: z.string(),
+  running: z.boolean(),
+  nextRunAt: z.string().nullable(),
+  lastRun: JobRunDto.nullable(),
+});
+export type JobInfoDto = z.infer<typeof JobInfoDto>;
