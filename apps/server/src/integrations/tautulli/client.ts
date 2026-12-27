@@ -44,6 +44,25 @@ const MediaInfoPage = z.looseObject({
   data: z.array(TautulliMediaInfoRow),
 });
 
+export const TautulliHistoryRow = z.looseObject({
+  /** Start of the play, unix seconds. */
+  date: optionalNumberish,
+  user_id: optionalNumberish,
+});
+
+const HistoryPage = z.looseObject({
+  recordsTotal: optionalNumberish,
+  recordsFiltered: optionalNumberish,
+  data: z.array(TautulliHistoryRow),
+});
+
+/** Plays of one item according to Tautulli's history, fetched right before an auto-delete. */
+export interface TautulliItemHistory {
+  /** Most recent play, unix seconds, or null if never played. */
+  lastPlayed: number | null;
+  plays: number;
+}
+
 export interface TautulliClientOptions extends ServiceConnection {
   pageSize?: number;
 }
@@ -94,6 +113,28 @@ export class TautulliClient {
 
   getLibraries(): Promise<TautulliLibrary[]> {
     return this.cmd('get_libraries', z.array(TautulliLibrary));
+  }
+
+  /**
+   * Last play and play count of one movie or show (all users), newest row only. Shows are
+   * looked up by grandparent_rating_key, so every episode counts.
+   */
+  async getItemHistory(
+    ratingKey: string,
+    mediaType: 'movie' | 'series',
+  ): Promise<TautulliItemHistory> {
+    const page = await this.cmd('get_history', HistoryPage, {
+      [mediaType === 'movie' ? 'rating_key' : 'grandparent_rating_key']: ratingKey,
+      start: 0,
+      length: 1,
+      order_column: 'date',
+      order_dir: 'desc',
+    });
+    const latest = page.data[0]?.date ?? null;
+    return {
+      lastPlayed: latest !== null && latest > 0 ? latest : null,
+      plays: page.recordsFiltered ?? page.recordsTotal ?? page.data.length,
+    };
   }
 
   /**

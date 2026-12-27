@@ -190,6 +190,19 @@ export const tautulliMediaInfo: Record<string, unknown[]> = {
   ],
 };
 
+/**
+ * Tautulli get_history rows by the movie's or show's ratingKey (episodes carry the show's key as
+ * grandparent_rating_key). Consistent with tautulliMediaInfo.
+ */
+export const tautulliHistory: Record<string, { date: number; user_id: number; user: string }[]> = {
+  '101': [
+    { date: ts('2024-06-15T21:00:00Z'), user_id: 1, user: 'alice' },
+    { date: ts('2024-03-01T20:00:00Z'), user_id: 2, user: 'bob' },
+    { date: ts('2023-02-01T20:00:00Z'), user_id: 1, user: 'alice' },
+  ],
+  '201': [{ date: ts('2023-08-01T20:00:00Z'), user_id: 1, user: 'alice' }],
+};
+
 export const radarrMovies = [
   {
     id: 1,

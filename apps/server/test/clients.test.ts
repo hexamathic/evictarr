@@ -106,6 +106,24 @@ describe('TautulliClient', () => {
     expect(starts).toEqual(['0', '2']);
   });
 
+  it('reads the newest play and the play count of one item', async () => {
+    const client = new TautulliClient({ url: f.TAUTULLI_URL, apiKey: f.TAUTULLI_KEY });
+    expect(await client.getItemHistory('101', 'movie')).toEqual({
+      lastPlayed: Date.parse('2024-06-15T21:00:00Z') / 1000,
+      plays: 3,
+    });
+    expect(await client.getItemHistory('201', 'series')).toMatchObject({ plays: 1 });
+    expect(await client.getItemHistory('102', 'movie')).toEqual({ lastPlayed: null, plays: 0 });
+    const q = requestLog.map((r) => new URL(r.url).searchParams);
+    expect(q[0]?.get('cmd')).toBe('get_history');
+    expect(q[0]?.get('rating_key')).toBe('101');
+    expect(q[0]?.get('order_column')).toBe('date');
+    expect(q[0]?.get('order_dir')).toBe('desc');
+    // Shows: every episode, by the show's key.
+    expect(q[1]?.get('grandparent_rating_key')).toBe('201');
+    expect(q[1]?.has('rating_key')).toBe(false);
+  });
+
   it('turns a Tautulli error envelope into an IntegrationError', async () => {
     server.use(
       http.get(`${f.TAUTULLI_URL}/api/v2`, () =>
@@ -135,6 +153,13 @@ describe('PlexClient', () => {
     const q = requestLog.map((r) => new URL(r.url).searchParams);
     expect(q.map((p) => p.get('X-Plex-Container-Start'))).toEqual(['0', '3']);
     expect(q[0]?.get('includeGuids')).toBe('1');
+  });
+
+  it('fetches one item by ratingKey, or null when Plex no longer has it', async () => {
+    const client = new PlexClient({ url: f.PLEX_URL, apiKey: f.PLEX_TOKEN });
+    expect(await client.getMetadata('101')).toMatchObject({ title: 'Inception', viewCount: 2 });
+    expect(await client.getMetadata('999')).toBeNull();
+    expect(new URL(requestLog[0]!.url).pathname).toBe('/library/metadata/101');
   });
 
   it('fetches thumbnails through the transcoder', async () => {

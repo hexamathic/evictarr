@@ -75,6 +75,7 @@ export function tautulliHandlers(
   url = f.TAUTULLI_URL,
   key = f.TAUTULLI_KEY,
   mediaInfo: Record<string, unknown[]> = f.tautulliMediaInfo,
+  history: Record<string, { date: number; user_id: number }[]> = f.tautulliHistory,
 ): HttpHandler[] {
   const ok = (data: unknown) =>
     HttpResponse.json({ response: { result: 'success', message: null, data } });
@@ -104,6 +105,18 @@ export function tautulliHandlers(
             data: rows.slice(start, start + length),
             filtered_file_size: 0,
             total_file_size: 0,
+          });
+        }
+        case 'get_history': {
+          const key = params.get('rating_key') ?? params.get('grandparent_rating_key') ?? '';
+          const rows = [...(history[key] ?? [])].sort((a, b) => b.date - a.date);
+          const start = Number(params.get('start') ?? 0);
+          const length = Number(params.get('length') ?? 25);
+          return ok({
+            recordsTotal: rows.length,
+            recordsFiltered: rows.length,
+            draw: 1,
+            data: rows.slice(start, start + length),
           });
         }
         default:
@@ -147,6 +160,15 @@ export function plexHandlers(
           Metadata: page,
         },
       });
+    }),
+    http.get(`${url}/library/metadata/:ratingKey`, ({ request, params }) => {
+      if (!guard(request)) return unauthorized();
+      const item = Object.values(sections)
+        .flat()
+        .find((m) => (m as { ratingKey: string }).ratingKey === params.ratingKey);
+      return item
+        ? HttpResponse.json({ MediaContainer: { size: 1, Metadata: [item] } })
+        : new HttpResponse(null, { status: 404 });
     }),
     http.get(`${url}/photo/:/transcode`, ({ request }) => {
       if (!guard(request)) return unauthorized();

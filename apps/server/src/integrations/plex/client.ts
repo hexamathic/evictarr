@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { HttpClient } from '../http.js';
+import { HttpClient, IntegrationError } from '../http.js';
 import type { ServiceConnection } from '../arr/client.js';
 
 const container = <S extends z.ZodRawShape>(shape: S) =>
@@ -119,6 +119,20 @@ export class PlexClient {
       if (page.length < this.pageSize || items.length >= total) break;
     }
     return items;
+  }
+
+  /** One item by ratingKey, or null when Plex no longer has it. */
+  async getMetadata(ratingKey: string): Promise<PlexMetadata | null> {
+    try {
+      const res = await this.http.getJson(
+        `/library/metadata/${encodeURIComponent(ratingKey)}`,
+        Items,
+      );
+      return res.MediaContainer.Metadata?.[0] ?? null;
+    } catch (err) {
+      if (err instanceof IntegrationError && err.status === 404) return null;
+      throw err;
+    }
   }
 
   /** Fetch an image (poster) from Plex, resized by the transcoder. */

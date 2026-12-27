@@ -125,6 +125,13 @@ serve('Plex', BASE, (_u, r) => r.headers['x-plex-token'] === f.PLEX_TOKEN, {
     const items = page(all, url, 'X-Plex-Container-Start', 'X-Plex-Container-Size');
     return { MediaContainer: { size: items.length, totalSize: all.length, Metadata: items } };
   },
+  '/library/metadata/(\\d+)': (url) => {
+    const key = url.pathname.split('/').pop();
+    const item = Object.values(sections)
+      .flat()
+      .find((m) => (m as { ratingKey: string }).ratingKey === key);
+    return item ? { MediaContainer: { size: 1, Metadata: [item] } } : null;
+  },
   '/photo/:/transcode': (url) => poster(url.searchParams.get('url') ?? ''),
 });
 
@@ -142,6 +149,16 @@ serve('Tautulli', BASE + 1, (u) => u.searchParams.get('apikey') === f.TAUTULLI_K
         return ok(f.tautulliLibraries);
       case 'get_library_media_info': {
         const rows = mediaInfo[url.searchParams.get('section_id') ?? ''] ?? [];
+        return ok({
+          recordsTotal: rows.length,
+          recordsFiltered: rows.length,
+          data: page(rows, url, 'start', 'length'),
+        });
+      }
+      case 'get_history': {
+        const key =
+          url.searchParams.get('rating_key') ?? url.searchParams.get('grandparent_rating_key');
+        const rows = [...(f.tautulliHistory[key ?? ''] ?? [])].sort((a, b) => b.date - a.date);
         return ok({
           recordsTotal: rows.length,
           recordsFiltered: rows.length,
