@@ -19,14 +19,11 @@ const url = z
   .trim()
   .url()
   .refine((v) => /^https?:\/\//i.test(v), 'URL must start with http:// or https://')
-  .refine((v) => {
-    try {
-      const u = new URL(v);
-      return !u.username && !u.password;
-    } catch {
-      return false;
-    }
-  }, 'Remove the user name and password from the URL');
+  // fetch puts such URLs (query and all) into its error messages, which would leak keys.
+  .refine(
+    (v) => !/^https?:\/\/[^/?#]*@/i.test(v),
+    'Remove the user name and password from the URL',
+  );
 
 export const ServiceInput = z.object({
   type: ServiceType,
