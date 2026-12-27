@@ -1,0 +1,506 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { eq } from 'drizzle-orm';
+import { buildApp, type App } from '../src/app.js';
+import type { AppContext } from '../src/context.js';
+import { actionLog, exclusion, listItem, mediaItem } from '../src/db/schema.js';
+import { runSync } from '../src/sync/sync-job.js';
+import { setSettings } from '../src/settings.js';
+import { server } from './msw/server.js';
+import { allHandlers, requestLog, tautulliHandlers } from './msw/handlers.js';
+import * as f from './msw/fixtures.js';
+import { addFixtureServices, createTestContext } from './helpers.js';
+
+let ctx: AppContext;
+let app: App;
+let services: Awaited<ReturnType<typeof addFixtureServices>>;
+
+const GB = 1024 ** 3;
+const bigMovies = {
+  kind: 'group',
+  combinator: 'and',
+  children: [{ kind: 'condition', field: 'arr.sizeOnDisk', op: 'gt', value: 10 * GB }],
+};
+const listBody = (over: Record<string, unknown> = {}) => ({
+  name: 'Big movies',
+  mediaType: 'movie',
+  rules: bigMovies,
+  actionConfig: { deleteAfterDays: 30 },
+  ...over,
+});
+
+const media = (title: string, arrServiceId?: number) =>
+  ctx.db
+    .select()
+    .from(mediaItem)
+    .all()
+    .find(
+      (m) => m.title === title && (arrServiceId === undefined || m.arrServiceId === arrServiceId),
+    )!;
+
+async function createList(over: Record<string, unknown> = {}) {
+  const res = await app.inject({ method: 'POST', url: '/api/lists', payload: listBody(over) });
+  expect(res.statusCode, res.body).toBe(201);
+  return res.json();
+}
+
+const items = async (listId: number, status?: string) =>
+  (await app.inject(`/api/lists/${listId}/items${status ? `?status=${status}` : ''}`)).json() as {
+    status: string;
+    deleteAt: string | null;
+    exclusion: { global: boolean; reason: string | null } | null;
+    media: { id: number; title: string; arrServiceName: string | null };
+  }[];
+
+const act = (listId: number, payload: Record<string, unknown>) =>
+  app.inject({ method: 'POST', url: `/api/lists/${listId}/items/actions`, payload });
+
+const logs = () => ctx.db.select().from(actionLog).all();
+const deleteRequests = () => requestLog.filter((r) => r.method === 'DELETE');
+
+beforeEach(async () => {
+  ctx = createTestContext();
+  server.use(...allHandlers());
+  services = await addFixtureServices(ctx);
+  await runSync(ctx.db);
+  requestLog.length = 0;
+  app = await buildApp(ctx);
+});
+
+describe('preview', () => {
+  it('evaluates an unsaved definition without changing anything', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/lists/preview',
+      payload: { mediaType: 'movie', rules: bigMovies },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body).toMatchObject({ evaluated: 6, count: 4, notDeletable: 1, whitelisted: 0 });
+    // Largest first.
+    expect(body.items.map((m: { title: string }) => m.title)).toEqual([
+      'Inception',
+      'Dune',
+      'Tenet',
+      'Inception',
+    ]);
+    expect(body.totalSizeBytes).toBe(60e9 + 20e9 + 15e9 + 12e9);
+    expect(ctx.db.select().from(listItem).all()).toHaveLength(0);
+  });
+
+  it('respects the instance scope', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/lists/preview',
+      payload: {
+        mediaType: 'movie',
+        scope: { arrServiceIds: [services.radarr4k.id] },
+        rules: bigMovies,
+      },
+    });
+    expect(res.json()).toMatchObject({ evaluated: 1, count: 1 });
+  });
+
+  it('rejects invalid rules with a readable message', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/lists/preview',
+      payload: { mediaType: 'movie', rules: { kind: 'group', combinator: 'and', children: [] } },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).toMatch(/at least one condition/);
+  });
+});
+
+describe('lists', () => {
+  it('evaluates a new list immediately and reports stats', async () => {
+    const before = Date.now();
+    const list = await createList();
+    expect(list.stats).toMatchObject({ active: 4, whitelisted: 0 });
+    expect(list.lastEvaluatedAt).not.toBeNull();
+    const rows = await items(list.id);
+    expect(rows).toHaveLength(4);
+    for (const r of rows) {
+      expect(r.status).toBe('active');
+      expect(Date.parse(r.deleteAt!)).toBeGreaterThanOrEqual(before + 30 * 86_400_000 - 1000);
+    }
+    const all = (await app.inject('/api/lists')).json();
+    expect(all).toHaveLength(1);
+  });
+
+  it('shifts deletion dates when deleteAfterDays changes', async () => {
+    const list = await createList();
+    const [first] = await items(list.id);
+    await app.inject({
+      method: 'PUT',
+      url: `/api/lists/${list.id}`,
+      payload: listBody({ actionConfig: { deleteAfterDays: 40 } }),
+    });
+    const after = (await items(list.id)).find((r) => r.media.id === first!.media.id)!;
+    expect(Date.parse(after.deleteAt!) - Date.parse(first!.deleteAt!)).toBe(10 * 86_400_000);
+  });
+
+  it('removes items that stop matching, unless the list is sticky', async () => {
+    const unwatched = {
+      kind: 'group',
+      combinator: 'and',
+      children: [{ kind: 'condition', field: 'watch.playCount', op: 'lt', value: 1 }],
+    };
+    const normal = await createList({ name: 'Unwatched', rules: unwatched });
+    const sticky = await createList({
+      name: 'Unwatched sticky',
+      rules: unwatched,
+      actionConfig: { stickyItems: true },
+    });
+    const matrix = media('The Matrix');
+    expect((await items(normal.id)).map((r) => r.media.title)).toContain('The Matrix');
+
+    // Someone watches The Matrix.
+    const info = structuredClone(f.tautulliMediaInfo);
+    (info['1']![1] as { play_count: number }).play_count = 1;
+    server.use(...tautulliHandlers(f.TAUTULLI_URL, f.TAUTULLI_KEY, info));
+    await ctx.scheduler.trigger('sync', 'manual');
+
+    const find = async (id: number) => (await items(id)).find((r) => r.media.id === matrix.id);
+    expect((await find(normal.id))?.status).toBe('removed');
+    expect((await find(sticky.id))?.status).toBe('active');
+  });
+
+  it('explains why an item matches', async () => {
+    const list = await createList();
+    const inception = media('Inception', services.radarr.id);
+    const res = await app.inject(`/api/lists/${list.id}/items/${inception.id}/explain`);
+    expect(res.json()).toMatchObject({
+      result: true,
+      children: [{ field: 'arr.sizeOnDisk', actual: 12e9, result: true }],
+    });
+  });
+
+  it('deletes a list and its items', async () => {
+    const list = await createList();
+    expect((await app.inject({ method: 'DELETE', url: `/api/lists/${list.id}` })).statusCode).toBe(
+      204,
+    );
+    expect(ctx.db.select().from(listItem).all()).toHaveLength(0);
+  });
+});
+
+describe('whitelist', () => {
+  it('whitelists for one list, survives re-evaluation, and is logged', async () => {
+    const list = await createList();
+    const tenet = media('Tenet');
+    const res = await act(list.id, {
+      action: 'whitelist',
+      mediaItemIds: [tenet.id],
+      scope: 'list',
+      reason: 'Rewatching',
+    });
+    expect(res.json()).toMatchObject({ succeeded: 1, failed: 0 });
+
+    await app.inject({ method: 'POST', url: `/api/lists/${list.id}/evaluate` });
+    const row = (await items(list.id)).find((r) => r.media.id === tenet.id)!;
+    expect(row).toMatchObject({
+      status: 'whitelisted',
+      exclusion: { global: false, reason: 'Rewatching' },
+    });
+    expect(logs()).toEqual([
+      expect.objectContaining({
+        action: 'whitelist',
+        mediaItemId: tenet.id,
+        title: 'Tenet (2020)',
+        success: true,
+      }),
+    ]);
+  });
+
+  it('global whitelists apply to every list, including lists created later', async () => {
+    const a = await createList({ name: 'A' });
+    const tenet = media('Tenet');
+    await act(a.id, { action: 'whitelist', mediaItemIds: [tenet.id], scope: 'global' });
+    const b = await createList({ name: 'B' });
+    expect((await items(b.id)).find((r) => r.media.id === tenet.id)).toMatchObject({
+      status: 'whitelisted',
+      exclusion: { global: true },
+    });
+    const preview = await app.inject({
+      method: 'POST',
+      url: '/api/lists/preview',
+      payload: { mediaType: 'movie', rules: bigMovies },
+    });
+    expect(preview.json().whitelisted).toBe(1);
+  });
+
+  it('unwhitelisting puts the item back on the list', async () => {
+    const list = await createList();
+    const tenet = media('Tenet');
+    await act(list.id, { action: 'whitelist', mediaItemIds: [tenet.id], scope: 'global' });
+    await act(list.id, { action: 'unwhitelist', mediaItemIds: [tenet.id] });
+    expect((await items(list.id)).find((r) => r.media.id === tenet.id)?.status).toBe('active');
+    expect(ctx.db.select().from(exclusion).all()).toHaveLength(0);
+    expect(logs().map((l) => l.action)).toEqual(['whitelist', 'unwhitelist']);
+  });
+
+  it('expired whitelists stop applying', async () => {
+    const list = await createList();
+    const tenet = media('Tenet');
+    await act(list.id, {
+      action: 'whitelist',
+      mediaItemIds: [tenet.id],
+      scope: 'list',
+      expiresAt: new Date(Date.now() + 1000).toISOString(),
+    });
+    ctx.db
+      .update(exclusion)
+      .set({ expiresAt: new Date(Date.now() - 1000).toISOString() })
+      .run();
+    await app.inject({ method: 'POST', url: `/api/lists/${list.id}/evaluate` });
+    expect((await items(list.id)).find((r) => r.media.id === tenet.id)?.status).toBe('active');
+  });
+
+  it('resets timers of active items', async () => {
+    const list = await createList({ actionConfig: { deleteAfterDays: 10 } });
+    const tenet = media('Tenet');
+    ctx.db
+      .update(listItem)
+      .set({ deleteAt: new Date().toISOString() })
+      .where(eq(listItem.mediaItemId, tenet.id))
+      .run();
+    const res = await act(list.id, { action: 'resetTimer', mediaItemIds: [tenet.id] });
+    expect(res.json().succeeded).toBe(1);
+    const row = (await items(list.id)).find((r) => r.media.id === tenet.id)!;
+    expect(Date.parse(row.deleteAt!)).toBeGreaterThan(Date.now() + 9 * 86_400_000);
+    expect(logs().at(-1)).toMatchObject({ action: 'reset_timer' });
+  });
+});
+
+describe('delete', () => {
+  it('only logs in dry run (the default) and never calls Sonarr/Radarr', async () => {
+    const list = await createList();
+    const inception = media('Inception', services.radarr.id);
+    const res = await act(list.id, {
+      action: 'delete',
+      mediaItemIds: [inception.id],
+      addImportExclusion: true,
+    });
+    expect(res.json()).toMatchObject({ dryRun: true, succeeded: 1, failed: 0 });
+    expect(requestLog).toHaveLength(0);
+    expect(logs()).toEqual([
+      expect.objectContaining({
+        action: 'dry_run_delete',
+        dryRun: true,
+        success: true,
+        details: expect.objectContaining({
+          wouldRequest: `DELETE ${f.RADARR_URL}/api/v3/movie/1?deleteFiles=true&addImportExclusion=true`,
+        }),
+      }),
+    ]);
+    expect(media('Inception', services.radarr.id).removedAt).toBeNull();
+    expect((await items(list.id, 'active')).some((r) => r.media.id === inception.id)).toBe(true);
+  });
+
+  it('deletes through Radarr with deleteFiles=true when dry run is off', async () => {
+    setSettings(ctx.db, { 'deletion.dryRun': false });
+    const list = await createList();
+    const inception = media('Inception', services.radarr.id);
+    const res = await act(list.id, {
+      action: 'delete',
+      mediaItemIds: [inception.id],
+      addImportExclusion: true,
+    });
+    expect(res.json()).toMatchObject({ dryRun: false, succeeded: 1, failed: 0 });
+
+    const [del] = deleteRequests();
+    expect(deleteRequests()).toHaveLength(1);
+    const url = new URL(del!.url);
+    expect(url.origin + url.pathname).toBe(`${f.RADARR_URL}/api/v3/movie/1`);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      deleteFiles: 'true',
+      addImportExclusion: 'true',
+    });
+    expect(del!.headers.get('x-api-key')).toBe(f.RADARR_KEY);
+
+    expect(logs()).toEqual([
+      expect.objectContaining({
+        action: 'delete',
+        dryRun: false,
+        success: true,
+        arrId: 1,
+        sizeBytes: 12e9,
+      }),
+    ]);
+    expect(media('Inception', services.radarr.id).removedAt).not.toBeNull();
+    expect((await items(list.id, 'deleted')).map((r) => r.media.id)).toEqual([inception.id]);
+  });
+
+  it('uses addImportListExclusion for Sonarr', async () => {
+    setSettings(ctx.db, { 'deletion.dryRun': false });
+    const list = await createList({
+      mediaType: 'series',
+      rules: {
+        kind: 'group',
+        combinator: 'and',
+        children: [{ kind: 'condition', field: 'arr.status', op: 'eq', value: 'ended' }],
+      },
+    });
+    const wire = media('The Wire'); // 30 GB, under the default 100 GB cap
+    await act(list.id, { action: 'delete', mediaItemIds: [wire.id], addImportExclusion: false });
+    const url = new URL(deleteRequests()[0]!.url);
+    expect(url.pathname).toBe('/api/v3/series/2');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      deleteFiles: 'true',
+      addImportListExclusion: 'false',
+    });
+  });
+
+  it('keeps deleted items deleted when they reappear in a sync', async () => {
+    setSettings(ctx.db, { 'deletion.dryRun': false });
+    const list = await createList();
+    const inception = media('Inception', services.radarr.id);
+    await act(list.id, {
+      action: 'delete',
+      mediaItemIds: [inception.id],
+      addImportExclusion: false,
+    });
+    // The fixtures still contain Inception, like Plex before it notices the files are gone.
+    await ctx.scheduler.trigger('sync', 'manual');
+    expect((await items(list.id)).find((r) => r.media.id === inception.id)?.status).toBe('deleted');
+  });
+
+  it('refuses the whole request when it exceeds the item cap', async () => {
+    setSettings(ctx.db, { 'deletion.dryRun': false, 'deletion.maxItemsPerRun': 1 });
+    const list = await createList();
+    const ids = (await items(list.id)).map((r) => r.media.id);
+    const res = await act(list.id, {
+      action: 'delete',
+      mediaItemIds: ids.slice(0, 2),
+      addImportExclusion: false,
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).toMatch(/at most 1 may be deleted per run/);
+    expect(requestLog).toHaveLength(0);
+    expect(logs()).toHaveLength(0);
+  });
+
+  it('refuses the whole request when it exceeds the size cap, in dry run too', async () => {
+    setSettings(ctx.db, { 'deletion.maxGbPerRun': 50 });
+    const list = await createList();
+    const big = media('Inception', services.radarr4k.id); // 60 GB
+    const res = await act(list.id, {
+      action: 'delete',
+      mediaItemIds: [big.id],
+      addImportExclusion: false,
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).toMatch(/at most 50 GB/);
+  });
+
+  it('refuses unmatched and ambiguous items, and logs the refusal', async () => {
+    setSettings(ctx.db, { 'deletion.dryRun': false });
+    const list = await createList();
+    const dune = media('Dune');
+    const res = await act(list.id, {
+      action: 'delete',
+      mediaItemIds: [dune.id],
+      addImportExclusion: false,
+    });
+    expect(res.json()).toMatchObject({
+      succeeded: 0,
+      failed: 1,
+      results: [{ message: expect.stringMatching(/Several Sonarr\/Radarr instances/) }],
+    });
+    expect(deleteRequests()).toHaveLength(0);
+    expect(logs()).toEqual([expect.objectContaining({ action: 'delete', success: false })]);
+  });
+
+  it('refuses when the Radarr id now belongs to a different movie', async () => {
+    setSettings(ctx.db, { 'deletion.dryRun': false });
+    server.use(
+      http.get(`${f.RADARR_URL}/api/v3/movie/1`, () =>
+        HttpResponse.json({ id: 1, title: 'Something Else', tmdbId: 42 }),
+      ),
+    );
+    const list = await createList();
+    const inception = media('Inception', services.radarr.id);
+    const res = await act(list.id, {
+      action: 'delete',
+      mediaItemIds: [inception.id],
+      addImportExclusion: false,
+    });
+    expect(res.json().results[0].message).toMatch(
+      /is now "Something Else" \(tmdb 42\), not tmdb 27205/,
+    );
+    expect(deleteRequests()).toHaveLength(0);
+    expect(media('Inception', services.radarr.id).removedAt).toBeNull();
+  });
+
+  it('records Radarr errors and leaves the item on the list', async () => {
+    setSettings(ctx.db, { 'deletion.dryRun': false });
+    server.use(
+      http.delete(`${f.RADARR_URL}/api/v3/movie/:id`, () =>
+        HttpResponse.json({ message: 'boom' }, { status: 500 }),
+      ),
+    );
+    const list = await createList();
+    const inception = media('Inception', services.radarr.id);
+    const res = await act(list.id, {
+      action: 'delete',
+      mediaItemIds: [inception.id],
+      addImportExclusion: false,
+    });
+    expect(res.json()).toMatchObject({
+      failed: 1,
+      results: [{ message: 'Radarr returned HTTP 500' }],
+    });
+    expect(logs()).toEqual([
+      expect.objectContaining({
+        success: false,
+        details: expect.objectContaining({ error: 'Radarr returned HTTP 500' }),
+      }),
+    ]);
+    expect((await items(list.id, 'active')).some((r) => r.media.id === inception.id)).toBe(true);
+  });
+
+  it('refuses items whose service is disabled', async () => {
+    setSettings(ctx.db, { 'deletion.dryRun': false });
+    const list = await createList();
+    await app.inject({
+      method: 'PUT',
+      url: `/api/services/${services.radarr.id}`,
+      payload: { name: 'Radarr', url: f.RADARR_URL, apiKey: '', enabled: false },
+    });
+    const inception = media('Inception', services.radarr.id);
+    const res = await act(list.id, {
+      action: 'delete',
+      mediaItemIds: [inception.id],
+      addImportExclusion: false,
+    });
+    expect(res.json().results[0].message).toBe('Radarr is disabled');
+    expect(deleteRequests()).toHaveLength(0);
+  });
+});
+
+describe('activity', () => {
+  it('lists the audit log newest first with list names', async () => {
+    const list = await createList();
+    const tenet = media('Tenet');
+    await act(list.id, { action: 'whitelist', mediaItemIds: [tenet.id], scope: 'list' });
+    await act(list.id, { action: 'unwhitelist', mediaItemIds: [tenet.id] });
+    const res = (await app.inject('/api/activity')).json();
+    expect(res.map((r: { action: string }) => r.action)).toEqual(['unwhitelist', 'whitelist']);
+    expect(res[0]).toMatchObject({ listName: 'Big movies', title: 'Tenet (2020)' });
+  });
+});
+
+describe('facets', () => {
+  it('lists libraries, instances and known values', async () => {
+    const res = (await app.inject('/api/media/facets')).json();
+    expect(res.libraries.map((l: { title: string }) => l.title)).toEqual(['Movies', 'TV Shows']);
+    expect(res.instances.map((i: { name: string }) => i.name).sort()).toEqual([
+      'Radarr',
+      'Radarr 4K',
+      'Sonarr',
+    ]);
+    expect(res.values['arr.tags']).toEqual(['family', 'keep']);
+    expect(res.values['arr.genres']).toContain('Science Fiction');
+  });
+});

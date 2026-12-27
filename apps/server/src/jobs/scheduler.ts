@@ -4,6 +4,7 @@ import type { JobInfoDto, JobName, JobRunDto, JobTrigger } from '@evictarr/share
 import type { Db } from '../db/client.js';
 import { getSetting } from '../settings.js';
 import { runSync } from '../sync/sync-job.js';
+import { evaluateAllLists } from '../lists/evaluate-list.js';
 import { enabledServices } from '../services/service-repo.js';
 import { isJobRunning, lastRun, runJob, toJobRunDto } from './runner.js';
 
@@ -20,7 +21,18 @@ interface JobDef {
 const jobs: Record<JobName, JobDef> = {
   sync: {
     label: 'Library sync',
-    run: async (db) => ({ ...(await runSync(db)) }),
+    // Lists are re-evaluated after every successful sync, against the fresh cache.
+    run: async (db) => {
+      const stats = await runSync(db);
+      const lists = evaluateAllLists(db);
+      return {
+        ...stats,
+        lists: lists.results.length,
+        listItemsAdded: lists.results.reduce((n, r) => n + r.added, 0),
+        listItemsRemoved: lists.results.reduce((n, r) => n + r.removed, 0),
+        warnings: [...stats.warnings, ...lists.errors],
+      };
+    },
     intervalMs: (db) => getSetting(db, 'sync.intervalHours') * HOUR,
   },
 };

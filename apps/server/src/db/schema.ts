@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type { ListActionConfig, ListScope, RuleTree } from '@evictarr/shared';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
@@ -61,36 +62,18 @@ export const mediaItem = sqliteTable(
   ],
 );
 
-export type ListRuleTree = Record<string, unknown>;
-export interface ListActionConfig {
-  autoDelete: boolean;
-  deleteAfterDays: number;
-  addImportExclusion: boolean;
-  stickyItems: boolean;
-  plex: {
-    enabled: boolean;
-    collectionTitle?: string;
-    collectionSummary?: string;
-    promoteToHome: boolean;
-    promoteToLibraryRecommended: boolean;
-    sortByDeletionDate: boolean;
-  };
-}
-
 export const list = sqliteTable('list', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   name: text('name').notNull(),
   mediaType: text('media_type', { enum: ['movie', 'series'] }).notNull(),
   /** Library sections / arr instances this list applies to. */
-  scope: text('scope', { mode: 'json' })
-    .$type<{ plexSectionIds?: string[]; arrServiceIds?: number[] }>()
-    .notNull()
-    .default({}),
-  rules: text('rules', { mode: 'json' }).$type<ListRuleTree>().notNull(),
+  scope: text('scope', { mode: 'json' }).$type<Partial<ListScope>>().notNull().default({}),
+  rules: text('rules', { mode: 'json' }).$type<RuleTree>().notNull(),
   /** Cron expression for evaluation; null = follow sync. */
   schedule: text('schedule'),
   actionConfig: text('action_config', { mode: 'json' }).$type<ListActionConfig>().notNull(),
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  lastEvaluatedAt: timestamp('last_evaluated_at'),
   createdAt: timestamp('created_at').notNull().default(now),
   updatedAt: timestamp('updated_at').notNull().default(now),
 });
@@ -144,7 +127,7 @@ export const actionLog = sqliteTable(
     id: integer('id').primaryKey({ autoIncrement: true }),
     ts: timestamp('ts').notNull().default(now),
     action: text('action', {
-      enum: ['delete', 'dry_run_delete', 'whitelist', 'unwhitelist'],
+      enum: ['delete', 'dry_run_delete', 'whitelist', 'unwhitelist', 'reset_timer'],
     }).notNull(),
     /** "user:<name>", "job:auto-delete", ... */
     actor: text('actor').notNull(),

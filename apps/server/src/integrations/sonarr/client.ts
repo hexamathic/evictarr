@@ -36,4 +36,19 @@ export class SonarrClient extends ArrClient {
   getSeries(): Promise<SonarrSeries[]> {
     return this.http.getJson('/series', z.array(SonarrSeries));
   }
+
+  getSeriesById(id: number): Promise<SonarrSeries> {
+    return this.http.getJson(`/series/${id}`, SonarrSeries);
+  }
+
+  /**
+   * Delete a series and its files through Sonarr, so Sonarr's own Connect notifications and
+   * Plex refresh run. `deleteFiles` is always true: Evictarr never deletes files itself.
+   */
+  async deleteSeries(id: number, opts: { addImportListExclusion: boolean }): Promise<void> {
+    await this.http.raw(`/series/${id}`, {
+      method: 'DELETE',
+      query: { deleteFiles: true, addImportListExclusion: opts.addImportListExclusion },
+    });
+  }
 }

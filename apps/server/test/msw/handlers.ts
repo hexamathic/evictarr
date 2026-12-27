@@ -17,7 +17,23 @@ function arrHandlers(
     requestLog.push(request.clone());
     return request.headers.get('x-api-key') === apiKey;
   };
+  const kind = appName === 'Sonarr' ? 'series' : 'movie';
   return [
+    http.get(`${api}/${kind}/:id`, ({ request, params }) => {
+      if (!guard(request)) return unauthorized();
+      const item = (items as { id: number }[]).find((i) => i.id === Number(params.id));
+      return item
+        ? HttpResponse.json(item)
+        : HttpResponse.json({ message: 'NotFound' }, { status: 404 });
+    }),
+    // MSW only: tests can never reach a real delete endpoint (unhandled requests fail the test).
+    http.delete(`${api}/${kind}/:id`, ({ request, params }) => {
+      if (!guard(request)) return unauthorized();
+      const exists = (items as { id: number }[]).some((i) => i.id === Number(params.id));
+      return exists
+        ? new HttpResponse(null, { status: 200 })
+        : HttpResponse.json({ message: 'NotFound' }, { status: 404 });
+    }),
     http.get(`${api}/system/status`, ({ request }) =>
       guard(request)
         ? HttpResponse.json({
@@ -28,7 +44,7 @@ function arrHandlers(
           })
         : unauthorized(),
     ),
-    http.get(`${api}/${appName === 'Sonarr' ? 'series' : 'movie'}`, ({ request }) =>
+    http.get(`${api}/${kind}`, ({ request }) =>
       guard(request) ? HttpResponse.json(items) : unauthorized(),
     ),
     http.get(`${api}/tag`, ({ request }) =>

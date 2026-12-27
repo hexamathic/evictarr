@@ -56,12 +56,17 @@ export class HttpClient {
 
   async raw(
     path: string,
-    init: { query?: Record<string, QueryValue>; headers?: Record<string, string> } = {},
+    init: {
+      method?: 'GET' | 'DELETE';
+      query?: Record<string, QueryValue>;
+      headers?: Record<string, string>;
+    } = {},
   ): Promise<Response> {
     const url = this.buildUrl(path, init.query);
     let res: Response;
     try {
       res = await fetch(url, {
+        method: init.method ?? 'GET',
         headers: { Accept: 'application/json', ...this.opts.headers, ...init.headers },
         signal: AbortSignal.timeout(this.timeoutMs),
       });
@@ -78,6 +83,13 @@ export class HttpClient {
       );
     }
     if (!res.ok) {
+      if (res.status === 404) {
+        throw new IntegrationError(
+          this.opts.service,
+          `${this.opts.service} returned HTTP 404 (not found)`,
+          404,
+        );
+      }
       const hint = res.status === 401 || res.status === 403 ? ' (check the API key / token)' : '';
       throw new IntegrationError(
         this.opts.service,

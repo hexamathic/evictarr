@@ -335,25 +335,41 @@ describe('media, jobs and settings API', () => {
     expect((await app.inject(`/api/media/${noThumb.id}/poster`)).statusCode).toBe(404);
   });
 
-  it('exposes settings with dry run on, and refuses to change it', async () => {
+  it('exposes settings with dry run on by default and keeps unsent settings unchanged', async () => {
     const app = await buildApp(ctx);
     expect((await app.inject('/api/settings')).json()).toMatchObject({
       'deletion.dryRun': true,
       'sync.intervalHours': 6,
     });
+    const off = await app.inject({
+      method: 'PUT',
+      url: '/api/settings',
+      payload: { 'deletion.dryRun': false },
+    });
+    expect(off.json()['deletion.dryRun']).toBe(false);
+    // Saving another setting must not reset dry run or the caps to their defaults.
     const ok = await app.inject({
       method: 'PUT',
       url: '/api/settings',
       payload: { 'sync.intervalHours': 12 },
     });
-    expect(ok.json()['sync.intervalHours']).toBe(12);
-    const denied = await app.inject({
+    expect(ok.json()).toMatchObject({
+      'sync.intervalHours': 12,
+      'deletion.dryRun': false,
+      'deletion.maxItemsPerRun': 10,
+    });
+    const bad = await app.inject({
       method: 'PUT',
       url: '/api/settings',
-      payload: { 'deletion.dryRun': false },
+      payload: { 'deletion.maxItemsPerRun': 0 },
     });
-    expect(denied.statusCode).toBe(400);
-    expect((await app.inject('/api/settings')).json()['deletion.dryRun']).toBe(true);
+    expect(bad.statusCode).toBe(400);
+    const unknown = await app.inject({
+      method: 'PUT',
+      url: '/api/settings',
+      payload: { nope: true },
+    });
+    expect(unknown.statusCode).toBe(400);
   });
 
   it('rejects starting a job that is already running', async () => {

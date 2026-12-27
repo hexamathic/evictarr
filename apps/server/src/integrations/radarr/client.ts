@@ -33,4 +33,19 @@ export class RadarrClient extends ArrClient {
   getMovies(): Promise<RadarrMovie[]> {
     return this.http.getJson('/movie', z.array(RadarrMovie));
   }
+
+  getMovie(id: number): Promise<RadarrMovie> {
+    return this.http.getJson(`/movie/${id}`, RadarrMovie);
+  }
+
+  /**
+   * Delete a movie and its files through Radarr, so Radarr's own Connect notifications and
+   * Plex refresh run. `deleteFiles` is always true: Evictarr never deletes files itself.
+   */
+  async deleteMovie(id: number, opts: { addImportExclusion: boolean }): Promise<void> {
+    await this.http.raw(`/movie/${id}`, {
+      method: 'DELETE',
+      query: { deleteFiles: true, addImportExclusion: opts.addImportExclusion },
+    });
+  }
 }

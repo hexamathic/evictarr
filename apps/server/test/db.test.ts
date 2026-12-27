@@ -38,3 +38,14 @@ describe('database', () => {
     expect(() => db.delete(actionLog).where(eq(actionLog.id, row.id)).run()).toThrow(/immutable/);
   });
 });
+
+describe('migrations', () => {
+  it('never drop tables (a rebuild in a migration transaction cascades and deletes rows)', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const dir = resolve(import.meta.dirname, '../drizzle');
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.sql'))) {
+      expect(readFileSync(resolve(dir, file), 'utf8'), file).not.toMatch(/DROP TABLE/i);
+    }
+  });
+});

@@ -1,44 +1,12 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { and, eq, isNull, like, or, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { MediaItemDto, MediaQuery } from '@evictarr/shared';
+import { MediaFacets, MediaItemDto, MediaQuery } from '@evictarr/shared';
+import { toMediaDto } from '../media/subject.js';
 import type { AppContext } from '../context.js';
 import { mediaItem, service } from '../db/schema.js';
 import { PlexClient } from '../integrations/index.js';
 import { enabledServices, NotFoundError } from '../services/service-repo.js';
-
-type Row = typeof mediaItem.$inferSelect;
-
-const maxIso = (a: string | null, b: string | null) => (!a ? b : !b ? a : a > b ? a : b);
-
-export function toMediaDto(row: Row, serviceNames: Map<number, string>): MediaItemDto {
-  return {
-    id: row.id,
-    type: row.type,
-    title: row.title,
-    year: row.year,
-    tmdbId: row.tmdbId,
-    tvdbId: row.tvdbId,
-    imdbId: row.imdbId,
-    plexRatingKey: row.plexRatingKey,
-    plexLibraryTitle: row.plexLibraryTitle,
-    hasPoster: !!row.plexThumb,
-    plexAddedAt: row.plexAddedAt,
-    plexLastViewedAt: row.plexLastViewedAt,
-    plexViewCount: row.plexViewCount,
-    tautulliLastPlayed: row.tautulliLastPlayed,
-    tautulliPlayCount: row.tautulliPlayCount,
-    lastWatchedAt: maxIso(row.tautulliLastPlayed, row.plexLastViewedAt),
-    playCount: row.tautulliPlayCount ?? row.plexViewCount,
-    arrServiceId: row.arrServiceId,
-    arrServiceName: row.arrServiceId !== null ? (serviceNames.get(row.arrServiceId) ?? null) : null,
-    arrId: row.arrId,
-    sizeBytes: row.sizeBytes,
-    arrAddedAt: row.arrAddedAt,
-    matchStatus: row.matchStatus,
-    lastSyncedAt: row.lastSyncedAt,
-  };
-}
 
 export const mediaRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app, { ctx }) => {
   const { db } = ctx;
@@ -73,6 +41,49 @@ export const mediaRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (ap
       return rows.map((r) => toMediaDto(r, names));
     },
   );
+
+  /** Libraries, instances and known values, for list scopes and rule value suggestions. */
+  app.get('/media/facets', { schema: { response: { 200: MediaFacets } } }, async () => {
+    const rows = db.select().from(mediaItem).where(isNull(mediaItem.removedAt)).all();
+    const libraries = new Map<
+      string,
+      { sectionId: string; title: string; type: 'movie' | 'series' }
+    >();
+    const values: Record<string, Set<string>> = {
+      'arr.tags': new Set(),
+      'arr.genres': new Set(),
+      'arr.qualityProfile': new Set(),
+      'arr.instance': new Set(),
+      'plex.library': new Set(),
+    };
+    for (const r of rows) {
+      if (r.plexSectionId && r.plexLibraryTitle) {
+        libraries.set(r.plexSectionId, {
+          sectionId: r.plexSectionId,
+          title: r.plexLibraryTitle,
+          type: r.type,
+        });
+        values['plex.library']!.add(r.plexLibraryTitle);
+      }
+      const f = r.facts ?? {};
+      for (const t of Array.isArray(f.tags) ? f.tags : []) values['arr.tags']!.add(String(t));
+      for (const g of Array.isArray(f.genres) ? f.genres : []) values['arr.genres']!.add(String(g));
+      if (typeof f.qualityProfile === 'string') values['arr.qualityProfile']!.add(f.qualityProfile);
+      if (typeof f.arrInstance === 'string') values['arr.instance']!.add(f.arrInstance);
+    }
+    const instances = db
+      .select({ id: service.id, name: service.name, type: service.type })
+      .from(service)
+      .all()
+      .filter((s) => s.type === 'sonarr' || s.type === 'radarr');
+    return {
+      libraries: [...libraries.values()].sort((a, b) => a.title.localeCompare(b.title)),
+      instances,
+      values: Object.fromEntries(
+        Object.entries(values).map(([k, v]) => [k, [...v].sort((a, b) => a.localeCompare(b))]),
+      ),
+    };
+  });
 
   /** Poster proxy: the Plex token stays on the server. */
   app.get(

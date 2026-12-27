@@ -1,0 +1,192 @@
+import { z } from 'zod';
+import { MediaItemDto, MediaType } from './media.js';
+import { RuleTree } from './rules/tree.js';
+
+export const ListScope = z.object({
+  /** Plex library section ids. Empty = all libraries. */
+  plexSectionIds: z.array(z.string()).default([]),
+  /** Sonarr/Radarr service ids. Empty = all instances. */
+  arrServiceIds: z.array(z.number().int()).default([]),
+});
+export type ListScope = z.infer<typeof ListScope>;
+
+export const ListPlexConfig = z.object({
+  enabled: z.boolean().default(false),
+  collectionTitle: z.string().max(200).optional(),
+  collectionSummary: z.string().max(2000).optional(),
+  promoteToHome: z.boolean().default(false),
+  promoteToLibraryRecommended: z.boolean().default(false),
+  sortByDeletionDate: z.boolean().default(true),
+});
+
+export const ListActionConfig = z.object({
+  /** Delete items automatically when their deleteAt passes (runs from the auto-delete job). */
+  autoDelete: z.boolean().default(false),
+  /** Days between an item joining the list and its deletion date. */
+  deleteAfterDays: z.number().int().min(0).max(3650).default(30),
+  /** Ask Sonarr/Radarr to add an import exclusion when deleting, so it is not re-added. */
+  addImportExclusion: z.boolean().default(false),
+  /** Keep items on the list when they stop matching (e.g. after being watched). */
+  stickyItems: z.boolean().default(false),
+  plex: ListPlexConfig.default(ListPlexConfig.parse({})),
+});
+export type ListActionConfig = z.infer<typeof ListActionConfig>;
+
+export const ListInput = z.object({
+  name: z.string().trim().min(1).max(100),
+  mediaType: MediaType,
+  scope: ListScope.default({ plexSectionIds: [], arrServiceIds: [] }),
+  rules: RuleTree,
+  actionConfig: ListActionConfig.default(ListActionConfig.parse({})),
+  enabled: z.boolean().default(true),
+});
+export type ListInput = z.input<typeof ListInput>;
+export type ListInputParsed = z.output<typeof ListInput>;
+
+export const ListStats = z.object({
+  active: z.number().int(),
+  whitelisted: z.number().int(),
+  activeSizeBytes: z.number(),
+  /** Earliest deleteAt among active items. */
+  nextDeleteAt: z.string().nullable(),
+});
+export type ListStats = z.infer<typeof ListStats>;
+
+export const ListDto = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  mediaType: MediaType,
+  scope: ListScope,
+  rules: RuleTree,
+  actionConfig: ListActionConfig,
+  enabled: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  lastEvaluatedAt: z.string().nullable(),
+  stats: ListStats,
+});
+export type ListDto = z.infer<typeof ListDto>;
+
+export const ListItemStatus = z.enum(['active', 'whitelisted', 'deleted', 'removed']);
+export type ListItemStatus = z.infer<typeof ListItemStatus>;
+
+export const ListItemDto = z.object({
+  id: z.number().int(),
+  listId: z.number().int(),
+  status: ListItemStatus,
+  addedAt: z.string(),
+  deleteAt: z.string().nullable(),
+  /** Whitelist details when status is whitelisted. */
+  exclusion: z
+    .object({
+      global: z.boolean(),
+      reason: z.string().nullable(),
+      expiresAt: z.string().nullable(),
+    })
+    .nullable(),
+  media: MediaItemDto,
+});
+export type ListItemDto = z.infer<typeof ListItemDto>;
+
+export const ListPreviewInput = z.object({
+  mediaType: MediaType,
+  scope: ListScope.default({ plexSectionIds: [], arrServiceIds: [] }),
+  rules: RuleTree,
+});
+export type ListPreviewInput = z.input<typeof ListPreviewInput>;
+
+export const ListPreviewResult = z.object({
+  /** Items in scope that were evaluated. */
+  evaluated: z.number().int(),
+  count: z.number().int(),
+  totalSizeBytes: z.number(),
+  /** Matches that cannot be deleted (not matched to exactly one Sonarr/Radarr item). */
+  notDeletable: z.number().int(),
+  /** Already whitelisted (globally). */
+  whitelisted: z.number().int(),
+  /** First matches, largest first. */
+  items: z.array(MediaItemDto),
+});
+export type ListPreviewResult = z.infer<typeof ListPreviewResult>;
+
+export const ListEvaluationResult = z.object({
+  listId: z.number().int(),
+  matched: z.number().int(),
+  added: z.number().int(),
+  removed: z.number().int(),
+  whitelisted: z.number().int(),
+});
+export type ListEvaluationResult = z.infer<typeof ListEvaluationResult>;
+
+const ids = z.array(z.number().int()).min(1).max(5000);
+
+export const ListItemAction = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('whitelist'),
+    mediaItemIds: ids,
+    /** "list" = only this list, "global" = every list. */
+    scope: z.enum(['list', 'global']),
+    expiresAt: z.string().datetime().nullable().optional(),
+    reason: z.string().trim().max(500).optional(),
+  }),
+  z.object({ action: z.literal('unwhitelist'), mediaItemIds: ids }),
+  z.object({ action: z.literal('resetTimer'), mediaItemIds: ids }),
+  z.object({
+    action: z.literal('delete'),
+    mediaItemIds: ids,
+    addImportExclusion: z.boolean(),
+  }),
+]);
+export type ListItemAction = z.infer<typeof ListItemAction>;
+
+export const ActionItemResult = z.object({
+  mediaItemId: z.number().int(),
+  title: z.string(),
+  ok: z.boolean(),
+  message: z.string(),
+});
+export type ActionItemResult = z.infer<typeof ActionItemResult>;
+
+export const ListItemActionResult = z.object({
+  action: z.string(),
+  dryRun: z.boolean(),
+  succeeded: z.number().int(),
+  failed: z.number().int(),
+  results: z.array(ActionItemResult),
+});
+export type ListItemActionResult = z.infer<typeof ListItemActionResult>;
+
+export const ActionLogAction = z.enum([
+  'delete',
+  'dry_run_delete',
+  'whitelist',
+  'unwhitelist',
+  'reset_timer',
+]);
+export type ActionLogAction = z.infer<typeof ActionLogAction>;
+
+export const ActionLogDto = z.object({
+  id: z.number().int(),
+  ts: z.string(),
+  action: ActionLogAction,
+  actor: z.string(),
+  mediaItemId: z.number().int().nullable(),
+  listId: z.number().int().nullable(),
+  listName: z.string().nullable(),
+  title: z.string(),
+  mediaType: z.string().nullable(),
+  arrServiceId: z.number().int().nullable(),
+  sizeBytes: z.number().nullable(),
+  dryRun: z.boolean(),
+  success: z.boolean(),
+  details: z.record(z.string(), z.unknown()).nullable(),
+});
+export type ActionLogDto = z.infer<typeof ActionLogDto>;
+
+/** Values present in the library, for scope pickers and rule value suggestions. */
+export const MediaFacets = z.object({
+  libraries: z.array(z.object({ sectionId: z.string(), title: z.string(), type: MediaType })),
+  instances: z.array(z.object({ id: z.number().int(), name: z.string(), type: z.string() })),
+  values: z.record(z.string(), z.array(z.string())),
+});
+export type MediaFacets = z.infer<typeof MediaFacets>;

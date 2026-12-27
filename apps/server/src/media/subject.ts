@@ -1,0 +1,75 @@
+import type { MediaItemDto, RuleSubject } from '@evictarr/shared';
+import type { mediaItem } from '../db/schema.js';
+
+type Row = typeof mediaItem.$inferSelect;
+
+const maxIso = (a: string | null, b: string | null) => (!a ? b : !b ? a : a > b ? a : b);
+const strings = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const bool = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null);
+
+/** Flatten a cached media_item into what the rule engine evaluates. */
+export function toRuleSubject(row: Row): RuleSubject {
+  const f = row.facts ?? {};
+  return {
+    type: row.type,
+    title: row.title,
+    year: row.year,
+    matchStatus: row.matchStatus,
+    library: row.plexLibraryTitle,
+    plexAddedAt: row.plexAddedAt,
+    plexLastViewedAt: row.plexLastViewedAt,
+    plexViewCount: row.plexViewCount,
+    tautulliLastPlayed: row.tautulliLastPlayed,
+    tautulliPlayCount: row.tautulliPlayCount,
+    lastWatchedAt: maxIso(row.tautulliLastPlayed, row.plexLastViewedAt),
+    playCount: row.tautulliPlayCount ?? row.plexViewCount,
+    arrAddedAt: row.arrAddedAt,
+    sizeBytes: row.sizeBytes,
+    releaseDate: row.releaseDate,
+    arrInstance: str(f.arrInstance),
+    tags: strings(f.tags),
+    genres: strings(f.genres),
+    qualityProfile: str(f.qualityProfile),
+    monitored: bool(f.monitored),
+    status: str(f.status),
+    rating: num(f.rating),
+  };
+}
+
+export function toMediaDto(row: Row, serviceNames: Map<number, string>): MediaItemDto {
+  return {
+    id: row.id,
+    type: row.type,
+    title: row.title,
+    year: row.year,
+    tmdbId: row.tmdbId,
+    tvdbId: row.tvdbId,
+    imdbId: row.imdbId,
+    plexRatingKey: row.plexRatingKey,
+    plexLibraryTitle: row.plexLibraryTitle,
+    hasPoster: !!row.plexThumb,
+    plexAddedAt: row.plexAddedAt,
+    plexLastViewedAt: row.plexLastViewedAt,
+    plexViewCount: row.plexViewCount,
+    tautulliLastPlayed: row.tautulliLastPlayed,
+    tautulliPlayCount: row.tautulliPlayCount,
+    lastWatchedAt: maxIso(row.tautulliLastPlayed, row.plexLastViewedAt),
+    playCount: row.tautulliPlayCount ?? row.plexViewCount,
+    arrServiceId: row.arrServiceId,
+    arrServiceName: row.arrServiceId !== null ? (serviceNames.get(row.arrServiceId) ?? null) : null,
+    arrId: row.arrId,
+    sizeBytes: row.sizeBytes,
+    arrAddedAt: row.arrAddedAt,
+    matchStatus: row.matchStatus,
+    lastSyncedAt: row.lastSyncedAt,
+  };
+}
+
+/** Only items matched to exactly one Sonarr/Radarr item can be deleted. */
+export const isDeletable = (row: Pick<Row, 'matchStatus' | 'arrServiceId' | 'arrId'>) =>
+  (row.matchStatus === 'matched' || row.matchStatus === 'arr_only') &&
+  row.arrServiceId !== null &&
+  row.arrId !== null;

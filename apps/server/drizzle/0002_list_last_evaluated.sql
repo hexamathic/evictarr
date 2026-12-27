@@ -1,0 +1,1 @@
+ALTER TABLE `list` ADD `last_evaluated_at` text;

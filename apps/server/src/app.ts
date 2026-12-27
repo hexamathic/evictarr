@@ -15,6 +15,8 @@ import { serviceRoutes } from './routes/services.js';
 import { jobRoutes } from './routes/jobs.js';
 import { mediaRoutes } from './routes/media.js';
 import { settingsRoutes } from './routes/settings.js';
+import { listRoutes } from './routes/lists.js';
+import { activityRoutes } from './routes/activity.js';
 
 export type App = FastifyInstance;
 
@@ -57,6 +59,8 @@ export async function buildApp(ctx: AppContext, opts: BuildAppOptions = {}) {
       await api.register(mediaRoutes, { ctx });
       await api.register(jobRoutes, { ctx });
       await api.register(settingsRoutes, { ctx });
+      await api.register(listRoutes, { ctx });
+      await api.register(activityRoutes, { ctx });
     },
     { prefix: '/api' },
   );

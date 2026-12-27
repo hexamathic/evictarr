@@ -5,6 +5,8 @@ import { defaultSettings } from '@evictarr/shared';
 import * as schema from './schema.js';
 
 export type Db = BetterSQLite3Database<typeof schema> & { $client: Database.Database };
+/** A database or an open transaction: both support the same query builders. */
+export type DbOrTx = Db | Parameters<Parameters<Db['transaction']>[0]>[0];
 
 export function openDb(path: string, migrationsDir: string): Db {
   const sqlite = new Database(path);
