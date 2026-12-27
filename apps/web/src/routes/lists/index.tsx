@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { Clock, Film, Plus, Tv } from 'lucide-react';
+import { Clock, Film, Plus, Timer, Tv } from 'lucide-react';
 import { PageHeader } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,7 +38,14 @@ function ListsPage() {
                   )}
                   {l.name}
                 </div>
-                {!l.enabled && <Badge variant="outline">Disabled</Badge>}
+                <div className="flex gap-1">
+                  {l.actionConfig.autoDelete && l.enabled && (
+                    <Badge variant="warning" title="Items are deleted automatically when due">
+                      <Timer /> Auto-delete
+                    </Badge>
+                  )}
+                  {!l.enabled && <Badge variant="outline">Disabled</Badge>}
+                </div>
               </div>
               <div className="mt-4 flex items-baseline gap-2">
                 <span className="text-3xl font-semibold">{l.stats.active.toLocaleString()}</span>
@@ -53,7 +60,10 @@ function ListsPage() {
                   </span>
                 )}
                 {l.stats.whitelisted > 0 && <span>· {l.stats.whitelisted} whitelisted</span>}
-                <span>· delete after {l.actionConfig.deleteAfterDays} days</span>
+                <span>
+                  · {l.actionConfig.autoDelete ? 'deleted automatically after' : 'due after'}{' '}
+                  {l.actionConfig.deleteAfterDays} days
+                </span>
                 {l.actionConfig.stickyItems && <span>· sticky</span>}
               </div>
             </Card>

@@ -179,7 +179,9 @@ function SettingsForm({ settings }: { settings: Settings }) {
               Save limits
             </Button>
             <p className="basis-full text-xs text-muted-foreground">
-              A delete request over either limit is refused as a whole, in dry run too.
+              A delete you start by hand over either limit is refused as a whole, in dry run too.
+              Automatic deletion uses the same limits per 24 hours across all lists; anything over
+              them waits for a later run.
             </p>
           </form>
         </CardContent>

@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { SyncAnyway } from '@/components/sync-anyway';
 import { useJobRuns, useJobs, useRunJob } from '@/hooks/jobs';
 import { formatDateTime, formatRelative } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
 export const Route = createFileRoute('/system/tasks')({ component: TasksPage });
 
@@ -23,6 +24,7 @@ function TasksPage() {
   const { data: jobs = [] } = useJobs();
   const { data: runs = [] } = useJobRuns();
   const run = useRunJob();
+  const jobLabels = new Map(jobs.map((j) => [j.job as string, j.label]));
 
   return (
     <div className="pb-8">
@@ -37,6 +39,18 @@ function TasksPage() {
                   Last run: {j.lastRun ? formatRelative(j.lastRun.startedAt) : 'never'}
                   {j.nextRunAt && ` · Next: ${formatRelative(j.nextRunAt)}`}
                 </div>
+                {j.note && (
+                  <div
+                    className={cn(
+                      'mt-1 text-xs',
+                      j.job === 'auto-delete' && j.nextRunAt
+                        ? 'text-warning'
+                        : 'text-muted-foreground',
+                    )}
+                  >
+                    {j.note}
+                  </div>
+                )}
                 {j.job === 'sync' && (
                   <div className="mt-2">
                     <SyncAnyway job={j} />
@@ -73,7 +87,7 @@ function TasksPage() {
               <tbody>
                 {runs.map((r) => (
                   <tr key={r.id} className="border-b border-border/50 align-top">
-                    <td className="p-3">{r.job}</td>
+                    <td className="p-3">{jobLabels.get(r.job) ?? r.job}</td>
                     <td className="p-3">
                       <Badge variant={statusVariant[r.status]}>{r.status}</Badge>
                     </td>
@@ -107,16 +121,32 @@ function TasksPage() {
   );
 }
 
+const statLabels: Record<string, string> = {
+  matched: 'matched',
+  unmatched: 'unmatched',
+  ambiguous: 'ambiguous',
+  arrOnly: 'arr only',
+  removed: 'removed',
+  listItemsAdded: 'added to lists',
+  deleted: 'deleted',
+  wouldDelete: 'would delete',
+  skipped: 'skipped',
+  waiting: 'waiting for budget',
+};
+
 function RunStats({ stats }: { stats: Record<string, unknown> | null }) {
   if (!stats) return null;
-  const keys = ['matched', 'unmatched', 'ambiguous', 'arrOnly', 'removed'] as const;
   const warnings = Array.isArray(stats.warnings) ? (stats.warnings as string[]) : [];
+  const paused = typeof stats.paused === 'string' ? stats.paused : null;
   return (
     <div>
-      {keys
-        .filter((k) => typeof stats[k] === 'number')
-        .map((k) => `${k}: ${stats[k] as number}`)
+      {Object.entries(statLabels)
+        .filter(([k]) => typeof stats[k] === 'number' && (stats[k] as number) > 0)
+        .map(([k, label]) => `${label}: ${stats[k] as number}`)
         .join(' · ')}
+      {stats.dryRun === true && <span className="text-success"> (dry run)</span>}
+      {stats.forced === true && <div className="text-warning">Forced past the shrink check</div>}
+      {paused && <div className="text-warning">Paused: {paused}</div>}
       {warnings.map((w) => (
         <div key={w} className="text-warning">
           {w}

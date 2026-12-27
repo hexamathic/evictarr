@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef, RowSelectionState } from '@tanstack/react-table';
 import {
+  AlertTriangle,
   HelpCircle,
   Loader2,
   Pencil,
@@ -10,6 +11,7 @@ import {
   RotateCcw,
   ShieldCheck,
   ShieldOff,
+  Timer,
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -35,6 +37,8 @@ import {
   useListAction,
   useListItems,
 } from '@/hooks/lists';
+import { useJobs } from '@/hooks/jobs';
+import { useSettings } from '@/hooks/settings';
 import { api } from '@/lib/api';
 import { formatBytes, formatDateTime, formatRelative } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -73,6 +77,17 @@ function ListDetailPage() {
   const [dialog, setDialog] = useState<'delete' | 'whitelist' | null>(null);
   const [explainFor, setExplainFor] = useState<ListItemDto | null>(null);
   const selected = useMemo(() => items.filter((i) => selection[String(i.id)]), [items, selection]);
+  const { data: jobs } = useJobs();
+  const { data: settings } = useSettings();
+  const autoJob = jobs?.find((j) => j.job === 'auto-delete');
+  const autoState: AutoState =
+    !list?.actionConfig.autoDelete || !list.enabled
+      ? 'off'
+      : autoJob?.note
+        ? 'paused'
+        : (settings?.['deletion.dryRun'] ?? true)
+          ? 'dry'
+          : 'live';
   const selectedSize = selected.reduce((s, i) => s + (i.media.sizeBytes ?? 0), 0);
 
   const columns = useMemo<ColumnDef<ListItemDto>[]>(
@@ -83,17 +98,9 @@ function ListDetailPage() {
             id: 'deleteAt',
             accessorFn: (r) => r.deleteAt,
             header: 'Deletion date',
-            size: 130,
+            size: 190,
             sortingFn: nullsLast((r: ListItemDto) => r.deleteAt),
-            cell: ({ row }) => {
-              const d = row.original.deleteAt;
-              const overdue = d !== null && Date.parse(d) <= Date.now();
-              return (
-                <span title={formatDateTime(d)} className={cn(overdue && 'text-warning')}>
-                  {d ? (overdue ? 'due now' : formatRelative(d)) : '—'}
-                </span>
-              );
-            },
+            cell: ({ row }) => <Countdown deleteAt={row.original.deleteAt} auto={autoState} />,
           }
         : {
             id: 'status',
@@ -139,7 +146,7 @@ function ListDetailPage() {
         ),
       },
     ],
-    [status],
+    [status, autoState],
   );
 
   const report = (r: ListItemActionResult, verb: string) => {
@@ -158,8 +165,10 @@ function ListDetailPage() {
         description={
           <>
             {list.stats.active.toLocaleString()} items · {formatBytes(list.stats.activeSizeBytes)} ·
-            deleted {list.actionConfig.deleteAfterDays} days after joining
+            {list.actionConfig.autoDelete ? 'deleted automatically' : 'due'}{' '}
+            {list.actionConfig.deleteAfterDays} days after joining
             {list.lastEvaluatedAt && ` · evaluated ${formatRelative(list.lastEvaluatedAt)}`}
+            {list.schedule ? ` · on schedule ${list.schedule}` : ' · after every sync'}
           </>
         }
         actions={
@@ -199,6 +208,15 @@ function ListDetailPage() {
             </Button>
           </>
         }
+      />
+
+      <AutoDeleteBanner
+        state={autoState}
+        enabled={list.enabled}
+        autoDelete={list.actionConfig.autoDelete}
+        nextRunAt={autoJob?.nextRunAt ?? null}
+        note={autoJob?.note ?? null}
+        nextDeleteAt={list.stats.nextDeleteAt}
       />
 
       <div className="flex flex-wrap items-center gap-1 px-6 pb-3">
@@ -330,6 +348,100 @@ function ListDetailPage() {
       {explainFor && (
         <ExplainDialog listId={id} item={explainFor} onClose={() => setExplainFor(null)} />
       )}
+    </div>
+  );
+}
+
+/** How automatic deletion stands for this list. */
+type AutoState = 'off' | 'paused' | 'dry' | 'live';
+
+function Countdown({ deleteAt, auto }: { deleteAt: string | null; auto: AutoState }) {
+  if (!deleteAt) return <span>—</span>;
+  const overdue = Date.parse(deleteAt) <= Date.now();
+  const when = overdue ? 'due now' : formatRelative(deleteAt);
+  const note =
+    auto === 'off'
+      ? overdue
+        ? 'delete by hand'
+        : null
+      : auto === 'paused'
+        ? 'auto-delete paused'
+        : auto === 'dry'
+          ? overdue
+            ? 'dry run: logged only'
+            : 'auto (dry run)'
+          : overdue
+            ? 'at the next check'
+            : 'auto';
+  return (
+    <span
+      title={`${formatDateTime(deleteAt)}${auto === 'off' ? '' : ' · deleted automatically'}`}
+      className={cn('flex items-center gap-1.5', overdue && 'text-warning')}
+    >
+      {auto !== 'off' && <Timer className="size-3.5 shrink-0" aria-label="Automatic" />}
+      {when}
+      {note && <span className="text-xs text-muted-foreground">· {note}</span>}
+    </span>
+  );
+}
+
+function AutoDeleteBanner({
+  state,
+  enabled,
+  autoDelete,
+  nextRunAt,
+  note,
+  nextDeleteAt,
+}: {
+  state: AutoState;
+  enabled: boolean;
+  autoDelete: boolean;
+  nextRunAt: string | null;
+  note: string | null;
+  nextDeleteAt: string | null;
+}) {
+  if (!autoDelete) return null;
+  const base = 'mx-6 mb-3 flex items-start gap-2 rounded-md border px-3 py-2 text-sm';
+  if (!enabled) {
+    return (
+      <div className={cn(base, 'text-muted-foreground')} role="status">
+        <Timer className="mt-0.5 size-4 shrink-0" /> Auto-delete is on, but the list is disabled, so
+        nothing is deleted.
+      </div>
+    );
+  }
+  const next = nextDeleteAt ? ` The next item is due ${formatRelative(nextDeleteAt)}.` : '';
+  const check = nextRunAt ? ` Next check ${formatRelative(nextRunAt)}.` : '';
+  if (state === 'paused') {
+    return (
+      <div className={cn(base, 'border-warning/50 text-warning')} role="status">
+        <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+        <span>Automatic deletion is paused: {note}</span>
+      </div>
+    );
+  }
+  return (
+    <div
+      className={cn(base, state === 'live' ? 'border-destructive/50' : 'border-success/40')}
+      role="status"
+    >
+      <Timer className="mt-0.5 size-4 shrink-0" />
+      <span>
+        {state === 'dry' ? (
+          <>
+            Auto-delete is on, in <span className="text-success">dry run</span>: when an item's date
+            passes, Evictarr records in Activity what it would delete and deletes nothing.
+          </>
+        ) : (
+          <>
+            Auto-delete is on: when an item's date passes it is{' '}
+            <span className="text-destructive">deleted through Sonarr/Radarr</span>, after a fresh
+            check with Tautulli and Plex.
+          </>
+        )}
+        {next}
+        {check}
+      </span>
     </div>
   );
 }

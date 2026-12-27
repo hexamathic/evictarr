@@ -54,6 +54,14 @@ const columns: ColumnDef<ActionLogDto>[] = [
           : r.action === 'dry_run_delete'
             ? 'info'
             : 'secondary';
+      // Refused before anything was sent to Sonarr/Radarr (whitelisted, re-check, limits...).
+      if (!r.success && r.details?.skipped === true) {
+        return (
+          <Badge variant="outline" title="Nothing was sent to Sonarr/Radarr">
+            {r.action === 'dry_run_delete' ? 'Skipped (dry run)' : 'Skipped'}
+          </Badge>
+        );
+      }
       return (
         <Badge variant={variant}>
           {actionLabels[r.action]}
@@ -98,7 +106,11 @@ const columns: ColumnDef<ActionLogDto>[] = [
     accessorKey: 'actor',
     header: 'By',
     size: 110,
-    cell: ({ row }) => <span className="text-muted-foreground">{row.original.actor}</span>,
+    cell: ({ row }) => (
+      <span className="text-muted-foreground">
+        {row.original.actor === 'job:auto-delete' ? 'auto-delete' : row.original.actor}
+      </span>
+    ),
   },
 ];
 

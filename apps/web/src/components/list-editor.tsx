@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
+  AUTO_DELETE_MIN_DAYS,
   ListActionConfig,
   RuleTree,
   type ListDto,
@@ -20,6 +21,7 @@ import { NativeSelect } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useFacets, usePreview, useSaveList } from '@/hooks/lists';
+import { useSettings } from '@/hooks/settings';
 import { formatBytes } from '@/lib/format';
 import { ruleTemplates, withIds } from '@/lib/rules';
 import { cn } from '@/lib/utils';
@@ -30,9 +32,18 @@ interface FormState {
   plexSectionIds: string[];
   arrServiceIds: number[];
   rules: RuleGroup;
+  schedule: string | null;
   actionConfig: ListActionConfig;
   enabled: boolean;
 }
+
+/** Common evaluation schedules (cron, server time zone). */
+const schedulePresets = [
+  { value: '0 3 * * *', label: 'Every day at 03:00' },
+  { value: '0 3 * * 1', label: 'Every Monday at 03:00' },
+  { value: '0 */6 * * *', label: 'Every 6 hours' },
+  { value: '0 * * * *', label: 'Every hour' },
+];
 
 function initialState(list?: ListDto): FormState {
   if (list) {
@@ -42,6 +53,7 @@ function initialState(list?: ListDto): FormState {
       plexSectionIds: list.scope.plexSectionIds,
       arrServiceIds: list.scope.arrServiceIds,
       rules: withIds(list.rules),
+      schedule: list.schedule,
       actionConfig: list.actionConfig,
       enabled: list.enabled,
     };
@@ -52,6 +64,7 @@ function initialState(list?: ListDto): FormState {
     plexSectionIds: [],
     arrServiceIds: [],
     rules: ruleTemplates[0]!.build(),
+    schedule: null,
     actionConfig: ListActionConfig.parse({}),
     enabled: true,
   };
@@ -65,6 +78,12 @@ export function ListEditor({ list }: { list?: ListDto }) {
     setForm((f) => ({ ...f, actionConfig: { ...f.actionConfig, [k]: v } }));
 
   const { data: facets } = useFacets();
+  const { data: settings } = useSettings();
+  const [customSchedule, setCustomSchedule] = useState(
+    () => form.schedule !== null && !schedulePresets.some((p) => p.value === form.schedule),
+  );
+  const auto = form.actionConfig.autoDelete;
+  const daysTooShort = auto && form.actionConfig.deleteAfterDays < AUTO_DELETE_MIN_DAYS;
   const navigate = useNavigate();
   const save = useSaveList();
 
@@ -95,12 +114,13 @@ export function ListEditor({ list }: { list?: ListDto }) {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!ruleCheck.success) return;
+    if (!ruleCheck.success || daysTooShort) return;
     const input: ListInput = {
       name: form.name,
       mediaType: form.mediaType,
       scope: { plexSectionIds: form.plexSectionIds, arrServiceIds: form.arrServiceIds },
       rules: form.rules,
+      schedule: form.schedule,
       actionConfig: form.actionConfig,
       enabled: form.enabled,
     };
@@ -229,23 +249,59 @@ export function ListEditor({ list }: { list?: ListDto }) {
             <Input
               aria-label="Days until deletion"
               type="number"
-              min={0}
+              min={auto ? AUTO_DELETE_MIN_DAYS : 0}
               max={3650}
               className="w-20"
               value={form.actionConfig.deleteAfterDays}
               onChange={(e) =>
                 setAction('deleteAfterDays', Math.max(0, Number(e.target.value) || 0))
               }
+              aria-invalid={daysTooShort || undefined}
             />
             <span>days after they join the list</span>
+            {daysTooShort && (
+              <span className="basis-full text-xs text-destructive" role="alert">
+                Automatic deletion needs at least {AUTO_DELETE_MIN_DAYS} days, so there is time to
+                notice and whitelist.
+              </span>
+            )}
           </div>
           <Toggle
             id="auto-delete"
-            checked={form.actionConfig.autoDelete}
-            disabled
-            onChange={(v) => setAction('autoDelete', v)}
+            checked={auto}
+            onChange={(v) =>
+              setForm((f) => ({
+                ...f,
+                actionConfig: {
+                  ...f.actionConfig,
+                  autoDelete: v,
+                  // Start from the minimum rather than showing an error straight away.
+                  deleteAfterDays: v
+                    ? Math.max(f.actionConfig.deleteAfterDays, AUTO_DELETE_MIN_DAYS)
+                    : f.actionConfig.deleteAfterDays,
+                },
+              }))
+            }
             label="Delete automatically when the date passes"
-            hint="Automatic deletion arrives in the next version. Until then items are only deleted when you choose to."
+            hint={
+              auto ? (
+                <>
+                  Checked every hour and right after each sync. Right before deleting, Evictarr asks
+                  Tautulli and Plex again and skips anything watched since, whitelisted or no longer
+                  matching. At most {settings?.['deletion.maxItemsPerRun'] ?? '…'} items or{' '}
+                  {settings?.['deletion.maxGbPerRun'] ?? '…'} GB are deleted automatically per 24
+                  hours (Settings → General). Turning this on never schedules anything sooner than{' '}
+                  {AUTO_DELETE_MIN_DAYS} days from now.
+                  {(settings?.['deletion.dryRun'] ?? true) && (
+                    <span className="mt-1 block text-success">
+                      Dry run is on: it only records what it would delete.
+                    </span>
+                  )}
+                </>
+              ) : (
+                'Off: items stay on the list after their date until you delete or whitelist them.'
+              )
+            }
           />
           <Toggle
             id="import-exclusion"
@@ -266,8 +322,44 @@ export function ListEditor({ list }: { list?: ListDto }) {
             checked={form.enabled}
             onChange={(v) => set('enabled', v)}
             label="Enabled"
-            hint="Disabled lists are not re-evaluated after syncs."
+            hint="Disabled lists are not re-evaluated and never delete automatically."
           />
+          <div className="grid gap-2">
+            <Label htmlFor="schedule">Evaluate the rules</Label>
+            <div className="flex flex-wrap items-center gap-2">
+              <NativeSelect
+                id="schedule"
+                value={customSchedule ? 'custom' : (form.schedule ?? '')}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setCustomSchedule(v === 'custom');
+                  if (v === 'custom') set('schedule', form.schedule ?? '0 3 * * *');
+                  else set('schedule', v || null);
+                }}
+              >
+                <option value="">After every library sync</option>
+                {schedulePresets.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
+                <option value="custom">Custom (cron)…</option>
+              </NativeSelect>
+              {customSchedule && (
+                <Input
+                  aria-label="Cron expression"
+                  className="w-44 font-mono"
+                  value={form.schedule ?? ''}
+                  onChange={(e) => set('schedule', e.target.value)}
+                  placeholder="0 3 * * *"
+                />
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Against the synced copy of your library, in the server's time zone. A cron expression
+              has 5 fields: minute hour day month weekday.
+            </p>
+          </div>
         </CardContent>
       </Card>
 
@@ -317,7 +409,7 @@ export function ListEditor({ list }: { list?: ListDto }) {
         <Button type="button" variant="ghost" onClick={() => window.history.back()}>
           Cancel
         </Button>
-        <Button type="submit" disabled={save.isPending || !ruleCheck.success}>
+        <Button type="submit" disabled={save.isPending || !ruleCheck.success || daysTooShort}>
           {save.isPending && <Loader2 className="animate-spin" />}
           {list ? 'Save list' : 'Create list'}
         </Button>
@@ -382,7 +474,7 @@ function Toggle({
   checked: boolean;
   onChange: (v: boolean) => void;
   label: string;
-  hint?: string;
+  hint?: React.ReactNode;
   disabled?: boolean;
 }) {
   return (
@@ -398,7 +490,7 @@ function Toggle({
         <Label htmlFor={id} className={disabled ? 'opacity-60' : undefined}>
           {label}
         </Label>
-        {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+        {hint && <div className="mt-1 text-xs text-muted-foreground">{hint}</div>}
       </div>
     </div>
   );
