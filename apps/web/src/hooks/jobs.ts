@@ -1,0 +1,36 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { JobInfoDto, JobName, JobRunDto } from '@evictarr/shared';
+import { api } from '@/lib/api';
+
+export function useJobs() {
+  return useQuery({
+    queryKey: ['jobs'],
+    queryFn: () => api.get<JobInfoDto[]>('/jobs'),
+    // Poll quickly while something runs, slowly otherwise.
+    refetchInterval: (q) => (q.state.data?.some((j) => j.running) ? 1500 : 30_000),
+  });
+}
+
+export function useJobRuns() {
+  return useQuery({
+    queryKey: ['jobs', 'runs'],
+    queryFn: () => api.get<JobRunDto[]>('/jobs/runs?limit=50'),
+    refetchInterval: 10_000,
+  });
+}
+
+export function useRunJob() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (job: JobName) => api.post<{ started: true }>(`/jobs/${job}/run`),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['jobs'] }),
+  });
+}
+
+/**
+ * Sync job state with a callback when a run finishes, so pages can refetch their data.
+ */
+export function useSyncJob() {
+  const { data } = useJobs();
+  return data?.find((j) => j.job === 'sync');
+}
