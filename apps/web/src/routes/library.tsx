@@ -50,10 +50,9 @@ function LibraryPage() {
 
   const totals = useMemo(() => {
     const size = filtered.reduce((s, m) => s + (m.sizeBytes ?? 0), 0);
-    const problems = data.filter(
-      (m) => m.matchStatus === 'unmatched' || m.matchStatus === 'ambiguous',
-    ).length;
-    return { size, problems };
+    const unmatched = data.filter((m) => m.matchStatus === 'unmatched').length;
+    const ambiguous = data.filter((m) => m.matchStatus === 'ambiguous').length;
+    return { size, unmatched, ambiguous };
   }, [filtered, data]);
 
   return (
@@ -113,15 +112,22 @@ function LibraryPage() {
             </option>
           ))}
         </NativeSelect>
-        {totals.problems > 0 && status !== 'unmatched' && (
-          <button
-            type="button"
-            className="text-xs text-warning hover:underline"
-            onClick={() => void navigate({ search: (s) => ({ ...s, status: 'unmatched' }) })}
-          >
-            {totals.problems} item(s) can't be deleted because they aren't matched to Sonarr/Radarr
-          </button>
-        )}
+        {(['unmatched', 'ambiguous'] as const)
+          .filter((st) => totals[st] > 0 && status !== st)
+          .map((st) => (
+            <button
+              key={st}
+              type="button"
+              className="text-xs text-warning hover:underline"
+              title={matchStatusInfo[st].help}
+              onClick={() => void navigate({ search: (s) => ({ ...s, status: st }) })}
+            >
+              {totals[st].toLocaleString()}{' '}
+              {st === 'unmatched'
+                ? "can't be deleted: not in Sonarr/Radarr"
+                : "can't be deleted: ambiguous Sonarr/Radarr match"}
+            </button>
+          ))}
       </div>
       <div className="flex min-h-0 flex-1 flex-col px-6">
         {error ? (

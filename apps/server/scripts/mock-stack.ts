@@ -28,7 +28,11 @@ function extraMovies() {
       thumb: `/library/metadata/${10000 + i}/thumb/1`,
       addedAt: added,
       Guid: [{ id: `tmdb://${tmdb}` }],
-      Media: [{ Part: [{ file: `/data/media/movies/${title}/${title}.mkv` }] }],
+      Media: [
+        {
+          Part: [{ file: `/data/media/movies/${title}/${title}.mkv`, size: (1 + (i % 40)) * 1e9 }],
+        },
+      ],
     });
     if (i % 10 !== 0) {
       radarr.push({
@@ -41,10 +45,12 @@ function extraMovies() {
         added: new Date(added * 1000).toISOString(),
       });
     }
+    // Watched at some point between being added and now (never for every third item).
+    const watched = added + Math.floor(((now - added) * ((i * 7) % 10)) / 10);
     tautulli.push({
       rating_key: String(10000 + i),
-      last_played: i % 3 === 0 ? null : added + 86400 * (i % 30),
-      play_count: i % 3 === 0 ? 0 : i % 7,
+      last_played: i % 3 === 0 ? null : watched,
+      play_count: i % 3 === 0 ? 0 : 1 + (i % 7),
     });
   }
   return { plex, radarr, tautulli };
