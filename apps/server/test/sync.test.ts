@@ -334,6 +334,11 @@ describe('media, jobs and settings API', () => {
       'Unknown Show',
     ]);
     const series = (await app.inject('/api/media?type=series&q=break')).json();
+    // % and _ are literal in searches, not wildcards.
+    ctx.db.update(mediaItem).set({ title: '100% Wolf' }).where(eq(mediaItem.title, 'Tenet')).run();
+    const pct = (await app.inject('/api/media?q=100%25')).json();
+    expect(pct.map((m: { title: string }) => m.title)).toEqual(['100% Wolf']);
+    expect((await app.inject('/api/media?q=_')).json()).toEqual([]);
     expect(series.map((m: { title: string }) => m.title)).toEqual(['Breaking Bad']);
 
     const runs = (await app.inject('/api/jobs/runs')).json();
@@ -359,12 +364,34 @@ describe('media, jobs and settings API', () => {
       'deletion.dryRun': true,
       'sync.intervalHours': 6,
     });
+    // Turning dry run off needs the confirmation phrase, not only in the UI.
+    for (const confirm of [undefined, 'yes']) {
+      const refused = await app.inject({
+        method: 'PUT',
+        url: '/api/settings',
+        payload: { 'deletion.dryRun': false, confirm },
+      });
+      expect(refused.statusCode).toBe(400);
+    }
+    expect((await app.inject('/api/settings')).json()['deletion.dryRun']).toBe(true);
     const off = await app.inject({
       method: 'PUT',
       url: '/api/settings',
-      payload: { 'deletion.dryRun': false },
+      payload: { 'deletion.dryRun': false, confirm: 'Delete for real' },
     });
     expect(off.json()['deletion.dryRun']).toBe(false);
+    // Turning it back on never needs confirmation.
+    const on = await app.inject({
+      method: 'PUT',
+      url: '/api/settings',
+      payload: { 'deletion.dryRun': true },
+    });
+    expect(on.json()['deletion.dryRun']).toBe(true);
+    await app.inject({
+      method: 'PUT',
+      url: '/api/settings',
+      payload: { 'deletion.dryRun': false, confirm: 'delete for real' },
+    });
     // Saving another setting must not reset dry run or the caps to their defaults.
     const ok = await app.inject({
       method: 'PUT',

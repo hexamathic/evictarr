@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Settings, SettingsUpdate } from '@evictarr/shared';
+import { DRY_RUN_OFF_PHRASE, type Settings, type SettingsUpdate } from '@evictarr/shared';
 import { PageHeader } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -40,7 +40,8 @@ function GeneralPage() {
 function useSaveSettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: SettingsUpdate) => api.put<Settings>('/settings', body),
+    mutationFn: (body: SettingsUpdate & { confirm?: string }) =>
+      api.put<Settings>('/settings', body),
     onSuccess: (s) => {
       qc.setQueryData(['settings'], s);
       void qc.invalidateQueries({ queryKey: ['jobs'] });
@@ -49,7 +50,7 @@ function useSaveSettings() {
   });
 }
 
-const CONFIRM_PHRASE = 'delete for real';
+const CONFIRM_PHRASE = DRY_RUN_OFF_PHRASE;
 
 function SettingsForm({ settings }: { settings: Settings }) {
   const save = useSaveSettings();
@@ -197,7 +198,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
             onSubmit={(e) => {
               e.preventDefault();
               save.mutate(
-                { 'deletion.dryRun': false },
+                { 'deletion.dryRun': false, confirm: phrase },
                 {
                   onSuccess: () => {
                     toast.warning('Dry run is off. Deletions are live.');
