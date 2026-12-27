@@ -1,0 +1,264 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { and, eq } from 'drizzle-orm';
+import { buildApp, type App } from '../src/app.js';
+import type { AppContext } from '../src/context.js';
+import { jobRun, listItem } from '../src/db/schema.js';
+import { setSettings } from '../src/settings.js';
+import { server } from './msw/server.js';
+import { allHandlers } from './msw/handlers.js';
+import { addFixtureServices, createTestContext } from './helpers.js';
+
+let ctx: AppContext;
+let app: App;
+
+const DISCORD_SECRET = 'tok3n-SECRET-value';
+const DISCORD_URL = `https://discord.com/api/webhooks/1234/${DISCORD_SECRET}`;
+const HOOK_SECRET = 'hook-SECRET-9876';
+const HOOK_URL = `http://hooks.test/evictarr?token=${HOOK_SECRET}`;
+
+/** Bodies received by the fake webhook receivers (MSW only: nothing leaves the process). */
+let received: { to: 'discord' | 'webhook'; body: Record<string, unknown> }[];
+
+const receivers = () => [
+  http.post('https://discord.com/api/webhooks/:id/:token', async ({ request, params }) => {
+    if (params.token !== DISCORD_SECRET) return HttpResponse.json({}, { status: 401 });
+    received.push({ to: 'discord', body: (await request.json()) as Record<string, unknown> });
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post('http://hooks.test/evictarr', async ({ request }) => {
+    if (new URL(request.url).searchParams.get('token') !== HOOK_SECRET)
+      return HttpResponse.json({}, { status: 403 });
+    received.push({ to: 'webhook', body: (await request.json()) as Record<string, unknown> });
+    return HttpResponse.json({ ok: true });
+  }),
+];
+
+const add = async (payload: Record<string, unknown>) => {
+  const res = await app.inject({ method: 'POST', url: '/api/notifications', payload });
+  expect(res.statusCode, res.body).toBe(201);
+  return res.json() as { id: number; urlMasked: string };
+};
+
+const GB = 1024 ** 3;
+const bigMovies = {
+  kind: 'group',
+  combinator: 'and',
+  children: [{ kind: 'condition', field: 'arr.sizeOnDisk', op: 'gt', value: 10 * GB }],
+};
+
+beforeEach(async () => {
+  ctx = createTestContext();
+  received = [];
+  server.use(...allHandlers(), ...receivers());
+  app = await buildApp(ctx);
+});
+
+describe('notification settings API', () => {
+  it('never returns the webhook URL, only a masked form', async () => {
+    const created = await add({ type: 'discord', name: 'Discord', url: DISCORD_URL });
+    expect(created.urlMasked).toBe('https://discord.com/••••alue');
+    const list = await app.inject('/api/notifications');
+    const updated = await app.inject({
+      method: 'PUT',
+      url: `/api/notifications/${created.id}`,
+      payload: { name: 'Renamed', url: '', events: ['media.deleted'], enabled: true },
+    });
+    for (const body of [JSON.stringify(created), list.body, updated.body]) {
+      expect(body).not.toContain(DISCORD_SECRET);
+    }
+    // An empty URL kept the stored one.
+    const test = await app.inject({
+      method: 'POST',
+      url: '/api/notifications/test',
+      payload: { id: created.id, type: 'discord' },
+    });
+    expect(test.json()).toEqual({ ok: true, message: 'Test message sent' });
+    expect(received).toHaveLength(1);
+  });
+
+  it('checks Discord URLs and requires an event', async () => {
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/api/notifications',
+      payload: { type: 'discord', name: 'D', url: 'https://example.test/hook' },
+    });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().message).toMatch(/discord.com\/api\/webhooks/);
+    const noEvents = await app.inject({
+      method: 'POST',
+      url: '/api/notifications',
+      payload: { type: 'webhook', name: 'W', url: HOOK_URL, events: [] },
+    });
+    expect(noEvents.statusCode).toBe(400);
+    const withPassword = await app.inject({
+      method: 'POST',
+      url: '/api/notifications',
+      payload: { type: 'webhook', name: 'W', url: 'http://u:p@hooks.test/x' },
+    });
+    expect(withPassword.statusCode).toBe(400);
+  });
+
+  it('reports test failures without the URL', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/notifications/test',
+      payload: { type: 'webhook', url: 'http://hooks.test/evictarr?token=wrong-SECRET' },
+    });
+    expect(res.json()).toEqual({ ok: false, message: 'Notification "Test" failed: HTTP 403' });
+    server.use(http.post('http://down.test/hook', () => HttpResponse.error()));
+    const down = await app.inject({
+      method: 'POST',
+      url: '/api/notifications/test',
+      payload: { type: 'webhook', url: 'http://down.test/hook?token=other-SECRET' },
+    });
+    expect(down.json().ok).toBe(false);
+    expect(down.body).not.toContain('SECRET');
+    expect(down.body).not.toContain('down.test');
+  });
+
+  it('does not follow redirects (the body would go elsewhere)', async () => {
+    server.use(
+      http.post(
+        'http://hooks.test/moved',
+        () => new HttpResponse(null, { status: 307, headers: { Location: 'http://evil.test/' } }),
+      ),
+    );
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/notifications/test',
+      payload: { type: 'webhook', url: 'http://hooks.test/moved' },
+    });
+    expect(res.json().message).toMatch(/redirected/);
+  });
+
+  it('deletes a target', async () => {
+    const created = await add({ type: 'webhook', name: 'W', url: HOOK_URL });
+    expect(
+      (await app.inject({ method: 'DELETE', url: `/api/notifications/${created.id}` })).statusCode,
+    ).toBe(204);
+    expect((await app.inject('/api/notifications')).json()).toEqual([]);
+  });
+});
+
+describe('notifications from jobs', () => {
+  beforeEach(async () => {
+    await addFixtureServices(ctx);
+    await ctx.scheduler.trigger('sync', 'manual');
+  });
+
+  const createList = async (over: Record<string, unknown> = {}) => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/lists',
+      payload: {
+        name: 'Big movies',
+        mediaType: 'movie',
+        rules: bigMovies,
+        actionConfig: { autoDelete: true, deleteAfterDays: 7 },
+        ...over,
+      },
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    return res.json() as { id: number };
+  };
+
+  it('sends "items added" after a sync adds items to a list, to subscribed targets only', async () => {
+    await add({ type: 'webhook', name: 'W', url: HOOK_URL, events: ['list.itemsAdded'] });
+    await add({ type: 'discord', name: 'D', url: DISCORD_URL, events: ['media.deleted'] });
+    await add({ type: 'webhook', name: 'Off', url: HOOK_URL, enabled: false });
+    // Saved with enabled: false, so nothing is evaluated until the sync.
+    const list = await createList({ enabled: false });
+    await app.inject({
+      method: 'PUT',
+      url: `/api/lists/${list.id}`,
+      payload: {
+        name: 'Big movies',
+        mediaType: 'movie',
+        rules: bigMovies,
+        actionConfig: { autoDelete: false, deleteAfterDays: 30 },
+        enabled: true,
+      },
+    });
+    received = [];
+    ctx.db.delete(listItem).run();
+    await ctx.scheduler.trigger('sync', 'manual');
+    expect(received).toHaveLength(1);
+    expect(received[0]).toMatchObject({
+      to: 'webhook',
+      body: { event: 'list.itemsAdded', title: '4 items added to "Big movies"' },
+    });
+  });
+
+  it('sends "would have been deleted" after an auto-delete dry run', async () => {
+    await add({ type: 'discord', name: 'D', url: DISCORD_URL });
+    const list = await createList();
+    ctx.db
+      .update(listItem)
+      .set({
+        addedAt: new Date(Date.now() - 10 * 86_400_000).toISOString(),
+        deleteAt: new Date(Date.now() - 3600_000).toISOString(),
+      })
+      .where(eq(listItem.listId, list.id))
+      .run();
+    received = [];
+    await ctx.scheduler.trigger('auto-delete', 'manual');
+    expect(received).toHaveLength(1);
+    const embed = (received[0]!.body.embeds as { title: string }[])[0]!;
+    expect(embed.title).toBe('Dry run: 3 items would have been deleted automatically');
+    // Nothing new is due on the next run, so nothing is sent.
+    received = [];
+    await ctx.scheduler.trigger('auto-delete', 'manual');
+    expect(received).toHaveLength(0);
+  });
+
+  it('a failing webhook does not fail the job; the warning has no URL', async () => {
+    await add({
+      type: 'webhook',
+      name: 'Broken',
+      url: 'http://hooks.test/evictarr?token=wrong-SECRET',
+    });
+    setSettings(ctx.db, { 'deletion.dryRun': true });
+    const list = await createList();
+    ctx.db
+      .update(listItem)
+      .set({
+        addedAt: new Date(Date.now() - 10 * 86_400_000).toISOString(),
+        deleteAt: new Date(Date.now() - 3600_000).toISOString(),
+      })
+      .where(and(eq(listItem.listId, list.id)))
+      .run();
+    const run = await ctx.scheduler.trigger('auto-delete', 'manual');
+    expect(run.status).toBe('success');
+    expect(run.stats?.warnings).toContain('Notification "Broken" failed: HTTP 403');
+    const stored = ctx.db.select().from(jobRun).all();
+    expect(JSON.stringify(stored)).not.toContain('SECRET');
+  });
+
+  it('sends "deleted" after a real manual delete', async () => {
+    await add({ type: 'webhook', name: 'W', url: HOOK_URL, events: ['media.deleted'] });
+    setSettings(ctx.db, { 'deletion.dryRun': false });
+    const list = await createList({ actionConfig: { autoDelete: false, deleteAfterDays: 30 } });
+    const items = (await app.inject(`/api/lists/${list.id}/items`)).json() as {
+      media: { id: number; title: string; arrServiceName: string | null };
+    }[];
+    const tenet = items.find((i) => i.media.title === 'Tenet')!;
+    await app.inject({
+      method: 'POST',
+      url: `/api/lists/${list.id}/items/actions`,
+      payload: {
+        action: 'delete',
+        mediaItemIds: [tenet.media.id],
+        addImportExclusion: false,
+        expectDryRun: false,
+      },
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(received).toEqual([
+      expect.objectContaining({
+        to: 'webhook',
+        body: expect.objectContaining({ title: '1 item deleted by hand' }),
+      }),
+    ]);
+  });
+});

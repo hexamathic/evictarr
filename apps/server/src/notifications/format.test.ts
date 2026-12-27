@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { maskUrl } from '@evictarr/shared';
+import { deletedMessage, itemsAddedMessage, toDiscord, toWebhook } from './format.js';
+
+const GB = 1024 ** 3;
+
+describe('itemsAddedMessage', () => {
+  it('is null when nothing was added', () => {
+    expect(itemsAddedMessage([])).toBeNull();
+    expect(itemsAddedMessage([{ listName: 'A', autoDelete: false, items: [] }])).toBeNull();
+  });
+
+  it.each([
+    [
+      'one list',
+      [
+        {
+          listName: 'Old',
+          autoDelete: true,
+          items: [{ title: 'X', sizeBytes: GB, deleteAt: '2025-02-01T00:00:00Z' }],
+        },
+      ],
+      '1 item added to "Old"',
+      'Old: 1 (deleted automatically)',
+      'Old · 1.0 GB · deleted on 2025-02-01',
+    ],
+    [
+      'two lists',
+      [
+        {
+          listName: 'A',
+          autoDelete: false,
+          items: [{ title: 'X', sizeBytes: null, deleteAt: null }],
+        },
+        {
+          listName: 'B',
+          autoDelete: false,
+          items: [{ title: 'Y', sizeBytes: 2 * GB, deleteAt: null }],
+        },
+      ],
+      '2 items added to 2 lists',
+      'A: 1 (to review) · B: 1 (to review)',
+      'A · unknown size · due no date',
+    ],
+  ])('%s', (_name, groups, title, summary, firstDetail) => {
+    const msg = itemsAddedMessage(groups)!;
+    expect(msg.title).toBe(title);
+    expect(msg.summary).toBe(summary);
+    expect(msg.items[0]!.detail).toBe(firstDetail);
+  });
+});
+
+describe('deletedMessage', () => {
+  const item = (ok: boolean, gb = 1) => ({
+    title: 'T',
+    listName: 'L',
+    sizeBytes: gb * GB,
+    ok,
+    message: ok ? 'Deleted' : 'Whitelisted',
+  });
+
+  it.each([
+    [false, true, [item(true), item(true, 2)], '2 items deleted automatically', '3.0 GB freed'],
+    [
+      true,
+      true,
+      [item(true), item(false)],
+      'Dry run: 1 item would have been deleted automatically',
+      '1.0 GB would be freed · 1 skipped or failed (see Activity)',
+    ],
+    [false, false, [item(true)], '1 item deleted by hand', '1.0 GB freed'],
+  ])('dryRun %s, automatic %s', (dryRun, automatic, items, title, summary) => {
+    const msg = deletedMessage({ dryRun, automatic, items })!;
+    expect(msg.title).toBe(title);
+    expect(msg.summary).toBe(summary);
+  });
+
+  it('is null when nothing was deleted', () => {
+    expect(deletedMessage({ dryRun: false, automatic: true, items: [item(false)] })).toBeNull();
+  });
+});
+
+describe('toDiscord', () => {
+  it('builds one embed, escapes markdown, never pings, and caps the item list', () => {
+    const msg = itemsAddedMessage([
+      {
+        listName: 'L',
+        autoDelete: false,
+        items: Array.from({ length: 20 }, (_, i) => ({
+          title: i === 0 ? '@everyone *bold* `x`' : `Movie ${i}`,
+          sizeBytes: GB,
+          deleteAt: null,
+        })),
+      },
+    ])!;
+    const body = toDiscord(msg);
+    expect(body.allowed_mentions).toEqual({ parse: [] });
+    expect(body.embeds).toHaveLength(1);
+    const d = body.embeds[0]!.description;
+    expect(d).toContain('@everyone \\*bold\\* \\`x\\`');
+    expect(d).toContain('…and 5 more');
+    expect(d.length).toBeLessThanOrEqual(4096);
+  });
+});
+
+describe('toWebhook', () => {
+  it('has stable top-level fields', () => {
+    const body = toWebhook(
+      deletedMessage({
+        dryRun: true,
+        automatic: true,
+        items: [{ title: 'T', listName: null, sizeBytes: 0, ok: true, message: '' }],
+      })!,
+    );
+    expect(body).toMatchObject({ event: 'media.deleted', dryRun: true, items: [{ title: 'T' }] });
+    expect(typeof body.sentAt).toBe('string');
+  });
+});
+
+describe('maskUrl', () => {
+  it.each([
+    ['https://discord.com/api/webhooks/123/abcdefSECRET', 'https://discord.com/••••CRET'],
+    ['http://hooks.local:8080/x?token=zzzz9', 'http://hooks.local:8080/••••zzz9'],
+  ])('%s', (url, masked) => {
+    expect(maskUrl(url)).toBe(masked);
+    expect(maskUrl(url)).not.toContain('SECRET');
+  });
+});

@@ -99,7 +99,11 @@ export function serviceNames(db: Db): Map<number, string> {
 }
 
 /** Evaluate a list against the cache and apply the diff in one transaction. */
-export function evaluateList(db: Db, row: ListRow, now = new Date()): ListEvaluationResult {
+export function evaluateList(
+  db: Db,
+  row: ListRow,
+  now = new Date(),
+): ListEvaluationResult & { addedMediaItemIds: number[] } {
   return db.transaction((tx) => {
     const { matching } = matchingItems(tx, row, now.getTime());
     const existing = tx
@@ -146,8 +150,14 @@ export function evaluateList(db: Db, row: ListRow, now = new Date()): ListEvalua
     const count = (s: string) =>
       diff.insert.filter((i) => i.status === s).length +
       diff.update.filter((u) => u.status === s).length;
+    const byRow = new Map(existing.map((e) => [e.id, e.mediaItemId]));
+    const addedMediaItemIds = [
+      ...diff.insert.filter((i) => i.status === 'active').map((i) => i.mediaItemId),
+      ...diff.update.filter((u) => u.status === 'active').map((u) => byRow.get(u.id)!),
+    ];
     return {
       listId: row.id,
+      addedMediaItemIds,
       matched: matching.length,
       added: count('active'),
       removed: count('removed'),
@@ -167,7 +177,7 @@ export function evaluateAllLists(db: Db, now = new Date(), only?: (l: ListRow) =
     .where(eq(list.enabled, true))
     .all()
     .filter((l) => !only || only(l));
-  const results: ListEvaluationResult[] = [];
+  const results: ReturnType<typeof evaluateList>[] = [];
   const errors: string[] = [];
   for (const l of lists) {
     try {

@@ -29,6 +29,7 @@ import {
 } from '../lists/list-repo.js';
 import { toMediaDto, toRuleSubject } from '../media/subject.js';
 import { scheduleProblem } from '../lists/schedule.js';
+import { notifyDeleted } from '../notifications/events.js';
 import { NotFoundError } from '../services/service-repo.js';
 
 const IdParams = z.object({ id: z.coerce.number().int() });
@@ -101,7 +102,10 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
   app.post(
     '/lists/:id/evaluate',
     { schema: { params: IdParams, response: { 200: ListEvaluationResult } } },
-    async (req) => evaluateList(db, getList(db, req.params.id)),
+    async (req) => {
+      const { addedMediaItemIds: _ids, ...result } = evaluateList(db, getList(db, req.params.id));
+      return result;
+    },
   );
 
   app.get(
@@ -206,6 +210,26 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
             },
             'delete requested',
           );
+          // Real deletes only: a manual dry run is shown to the user right away.
+          if (!result.dryRun) {
+            const sizes = new Map(
+              db
+                .select({ id: mediaItem.id, sizeBytes: mediaItem.sizeBytes })
+                .from(mediaItem)
+                .where(inArray(mediaItem.id, body.mediaItemIds))
+                .all()
+                .map((m) => [m.id, m.sizeBytes]),
+            );
+            void notifyDeleted(db, {
+              dryRun: false,
+              automatic: false,
+              items: result.results.map((r) => ({
+                ...r,
+                listName: l.name,
+                sizeBytes: sizes.get(r.mediaItemId) ?? null,
+              })),
+            }).then((errors) => errors.forEach((e) => req.log.warn(e)));
+          }
           return result;
         }
         case 'whitelist':

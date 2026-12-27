@@ -10,6 +10,7 @@ import { scheduleDueAt } from '../lists/schedule.js';
 import { enabledServices } from '../services/service-repo.js';
 import { autoDeleteLists, autoDeletePause, runAutoDelete } from './auto-delete.js';
 import { isJobRunning, lastRun, runJob, toJobRunDto } from './runner.js';
+import { notifyDeleted, notifyItemsAdded } from '../notifications/events.js';
 
 const HOUR = 60 * 60 * 1000;
 const RETRY_AFTER_FAILURE_MS = HOUR;
@@ -53,10 +54,11 @@ const jobs: Record<JobName, JobDef> = {
     run: async (db, input, { now }) => {
       const stats = await runSync(db, { force: input.force });
       const lists = evaluateAllLists(db, now, (l) => !hasSchedule(l));
+      const notifyErrors = await notifyItemsAdded(db, lists.results);
       return {
         ...stats,
         ...evaluationStats(lists),
-        warnings: [...stats.warnings, ...lists.errors],
+        warnings: [...stats.warnings, ...lists.errors, ...notifyErrors],
       };
     },
     idleReason: (db) =>
@@ -68,8 +70,14 @@ const jobs: Record<JobName, JobDef> = {
   'auto-delete': {
     label: 'Automatic deletion',
     run: async (db, _input, { now }) => {
-      const { items: _items, ...stats } = await runAutoDelete(db, now.getTime());
-      return stats;
+      const { items, ...stats } = await runAutoDelete(db, now.getTime());
+      // Sent after the run, outside the media lock.
+      const notifyErrors = await notifyDeleted(db, {
+        dryRun: stats.dryRun,
+        automatic: true,
+        items,
+      });
+      return { ...stats, warnings: [...stats.warnings, ...notifyErrors] };
     },
     idleReason: (db) =>
       autoDeleteLists(db).length === 0 ? 'No enabled list has auto-delete on' : null,
@@ -79,12 +87,17 @@ const jobs: Record<JobName, JobDef> = {
   lists: {
     label: 'Scheduled list evaluation',
     // Scheduled runs evaluate the lists whose cron time has passed; "Run now" evaluates every
-    // enabled list.
+    // enabled list that has its own schedule.
     run: async (db, _input, { trigger, now }) => {
-      const lists = evaluateAllLists(db, now, (l) =>
-        trigger === 'manual' ? true : listDueAt(l) !== null && listDueAt(l)! <= now.getTime(),
+      const lists = evaluateAllLists(
+        db,
+        now,
+        (l) =>
+          hasSchedule(l) &&
+          (trigger === 'manual' || (listDueAt(l) !== null && listDueAt(l)! <= now.getTime())),
       );
-      return { ...evaluationStats(lists), warnings: lists.errors };
+      const notifyErrors = await notifyItemsAdded(db, lists.results);
+      return { ...evaluationStats(lists), warnings: [...lists.errors, ...notifyErrors] };
     },
     idleReason: (db) =>
       scheduledLists(db).length === 0 ? 'No enabled list has its own schedule' : null,

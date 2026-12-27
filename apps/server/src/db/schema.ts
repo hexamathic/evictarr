@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { ListActionConfig, ListScope, RuleTree } from '@evictarr/shared';
+import type { ListActionConfig, ListScope, NotificationEvent, RuleTree } from '@evictarr/shared';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
@@ -167,6 +167,18 @@ export const jobRun = sqliteTable(
   },
   (t) => [index('job_run_job_started_idx').on(t.job, t.startedAt)],
 );
+
+/** Discord / generic webhook targets. `url` is a secret, like service API keys. */
+export const notification = sqliteTable('notification', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  type: text('type', { enum: ['discord', 'webhook'] }).notNull(),
+  name: text('name').notNull(),
+  url: text('url').notNull(),
+  events: text('events', { mode: 'json' }).$type<NotificationEvent[]>().notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  createdAt: timestamp('created_at').notNull().default(now),
+  updatedAt: timestamp('updated_at').notNull().default(now),
+});
 
 export const setting = sqliteTable('setting', {
   key: text('key').primaryKey(),
