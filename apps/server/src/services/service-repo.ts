@@ -1,0 +1,91 @@
+import { and, eq } from 'drizzle-orm';
+import {
+  maskSecret,
+  singleInstanceServiceTypes,
+  type ServiceDto,
+  type ServiceInput,
+  type ServiceType,
+  type ServiceUpdate,
+} from '@evictarr/shared';
+import type { Db } from '../db/client.js';
+import { service } from '../db/schema.js';
+
+export type ServiceRow = typeof service.$inferSelect;
+
+export class ServiceConflictError extends Error {
+  readonly statusCode = 409;
+}
+export class NotFoundError extends Error {
+  readonly statusCode = 404;
+}
+
+export function toServiceDto(row: ServiceRow): ServiceDto {
+  return {
+    id: row.id,
+    type: row.type,
+    name: row.name,
+    url: row.url,
+    apiKeyMasked: maskSecret(row.apiKey),
+    enabled: row.enabled,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+const normaliseUrl = (url: string) => url.trim().replace(/\/+$/, '');
+
+export function listServices(db: Db): ServiceRow[] {
+  return db.select().from(service).orderBy(service.type, service.name).all();
+}
+
+export function enabledServices(db: Db, type?: ServiceType): ServiceRow[] {
+  return db
+    .select()
+    .from(service)
+    .where(
+      type ? and(eq(service.enabled, true), eq(service.type, type)) : eq(service.enabled, true),
+    )
+    .all();
+}
+
+export function getService(db: Db, id: number): ServiceRow {
+  const row = db.select().from(service).where(eq(service.id, id)).get();
+  if (!row) throw new NotFoundError(`Service ${id} not found`);
+  return row;
+}
+
+export function createService(db: Db, input: ServiceInput): ServiceRow {
+  if (singleInstanceServiceTypes.includes(input.type)) {
+    const existing = db.select().from(service).where(eq(service.type, input.type)).get();
+    if (existing) {
+      throw new ServiceConflictError(`Only one ${input.type} service can be configured`);
+    }
+  }
+  return db
+    .insert(service)
+    .values({ ...input, url: normaliseUrl(input.url) })
+    .returning()
+    .get();
+}
+
+export function updateService(db: Db, id: number, input: ServiceUpdate): ServiceRow {
+  const current = getService(db, id);
+  return db
+    .update(service)
+    .set({
+      name: input.name,
+      url: normaliseUrl(input.url),
+      enabled: input.enabled,
+      // Empty key = keep the stored key (the UI only ever sees a masked value).
+      apiKey: input.apiKey ? input.apiKey : current.apiKey,
+      updatedAt: new Date().toISOString(),
+    })
+    .where(eq(service.id, id))
+    .returning()
+    .get();
+}
+
+export function deleteService(db: Db, id: number): void {
+  getService(db, id);
+  db.delete(service).where(eq(service.id, id)).run();
+}

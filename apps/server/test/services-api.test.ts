@@ -1,0 +1,101 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { buildApp, type App } from '../src/app.js';
+import { server } from './msw/server.js';
+import { plexHandlers, sonarrHandlers } from './msw/handlers.js';
+import * as f from './msw/fixtures.js';
+import { createTestContext } from './helpers.js';
+
+let app: App;
+beforeEach(async () => {
+  app = await buildApp(createTestContext());
+  server.use(...sonarrHandlers(), ...plexHandlers());
+});
+
+const sonarr = { type: 'sonarr', name: 'Sonarr', url: `${f.SONARR_URL}/`, apiKey: f.SONARR_KEY };
+
+describe('services API', () => {
+  it('creates, lists and masks the API key', async () => {
+    const created = await app.inject({ method: 'POST', url: '/api/services', payload: sonarr });
+    expect(created.statusCode).toBe(201);
+    const body = created.json();
+    expect(body).toMatchObject({ type: 'sonarr', url: f.SONARR_URL, enabled: true });
+    expect(body.apiKeyMasked).toBe('••••0001');
+    expect(JSON.stringify(body)).not.toContain(f.SONARR_KEY);
+
+    const list = await app.inject('/api/services');
+    expect(list.json()).toHaveLength(1);
+    expect(list.body).not.toContain(f.SONARR_KEY);
+  });
+
+  it('allows several Sonarr instances but only one Plex', async () => {
+    await app.inject({ method: 'POST', url: '/api/services', payload: sonarr });
+    const second = await app.inject({
+      method: 'POST',
+      url: '/api/services',
+      payload: { ...sonarr, name: 'Sonarr Anime' },
+    });
+    expect(second.statusCode).toBe(201);
+
+    const plex = { type: 'plex', name: 'Plex', url: f.PLEX_URL, apiKey: f.PLEX_TOKEN };
+    expect(
+      (await app.inject({ method: 'POST', url: '/api/services', payload: plex })).statusCode,
+    ).toBe(201);
+    const dup = await app.inject({ method: 'POST', url: '/api/services', payload: plex });
+    expect(dup.statusCode).toBe(409);
+  });
+
+  it('validates input', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/services',
+      payload: { ...sonarr, url: 'not a url' },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toBe('ValidationError');
+  });
+
+  it('keeps the stored key when updating with an empty key', async () => {
+    const { id } = (
+      await app.inject({ method: 'POST', url: '/api/services', payload: sonarr })
+    ).json();
+    const upd = await app.inject({
+      method: 'PUT',
+      url: `/api/services/${id}`,
+      payload: { name: 'Renamed', url: f.SONARR_URL, apiKey: '', enabled: false },
+    });
+    expect(upd.json()).toMatchObject({ name: 'Renamed', enabled: false, apiKeyMasked: '••••0001' });
+    const test = await app.inject({ method: 'POST', url: `/api/services/${id}/test` });
+    expect(test.json()).toMatchObject({ ok: true });
+  });
+
+  it('tests unsaved configs, falling back to the stored key for an id', async () => {
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/api/services/test',
+      payload: { type: 'sonarr', url: f.SONARR_URL, apiKey: 'wrong' },
+    });
+    expect(bad.json()).toMatchObject({ ok: false });
+
+    const { id } = (
+      await app.inject({ method: 'POST', url: '/api/services', payload: sonarr })
+    ).json();
+    const withStored = await app.inject({
+      method: 'POST',
+      url: '/api/services/test',
+      payload: { id, type: 'sonarr', url: f.SONARR_URL },
+    });
+    expect(withStored.json()).toMatchObject({ ok: true, message: 'Sonarr 4.0.10.2544' });
+  });
+
+  it('deletes services and 404s on unknown ids', async () => {
+    const { id } = (
+      await app.inject({ method: 'POST', url: '/api/services', payload: sonarr })
+    ).json();
+    expect((await app.inject({ method: 'DELETE', url: `/api/services/${id}` })).statusCode).toBe(
+      204,
+    );
+    expect((await app.inject({ method: 'DELETE', url: `/api/services/${id}` })).statusCode).toBe(
+      404,
+    );
+  });
+});
