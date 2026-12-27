@@ -63,6 +63,10 @@ export function ServiceDialog({
   const [enabled, setEnabled] = useState(service?.enabled ?? true);
   const [result, setResult] = useState<ServiceTestResult | null>(null);
 
+  // The stored key is only reused at the same address; a new URL needs the key again.
+  const sameUrl = !!service && url.trim().replace(/\/+$/, '') === service.url;
+  const keyRequired = !sameUrl;
+
   const save = useSaveService();
   const test = useTestService();
   const remove = useDeleteService();
@@ -129,8 +133,8 @@ export function ServiceDialog({
               autoComplete="off"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
-              placeholder={service ? `${service.apiKeyMasked} (leave empty to keep)` : ''}
-              required={!service}
+              placeholder={sameUrl ? `${service.apiKeyMasked} (leave empty to keep)` : ''}
+              required={keyRequired}
             />
             <p className="text-xs text-muted-foreground">{d.keyHelp}</p>
           </div>
@@ -181,7 +185,7 @@ export function ServiceDialog({
                 type="button"
                 variant="outline"
                 onClick={runTest}
-                disabled={test.isPending || (!apiKey && !service)}
+                disabled={test.isPending || (!apiKey && keyRequired)}
               >
                 {test.isPending && <Loader2 className="animate-spin" />}
                 Test

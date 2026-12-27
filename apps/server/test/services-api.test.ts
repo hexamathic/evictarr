@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp, type App } from '../src/app.js';
 import { server } from './msw/server.js';
-import { plexHandlers, sonarrHandlers } from './msw/handlers.js';
+import { plexHandlers, requestLog, sonarrHandlers } from './msw/handlers.js';
 import * as f from './msw/fixtures.js';
 import { createTestContext } from './helpers.js';
 
@@ -85,6 +85,47 @@ describe('services API', () => {
       payload: { id, type: 'sonarr', url: f.SONARR_URL },
     });
     expect(withStored.json()).toMatchObject({ ok: true, message: 'Sonarr 4.0.10.2544' });
+  });
+
+  it('never sends a stored key to another address or another kind of service', async () => {
+    const { id } = (
+      await app.inject({ method: 'POST', url: '/api/services', payload: sonarr })
+    ).json();
+    requestLog.length = 0;
+    for (const payload of [
+      { id, type: 'sonarr', url: 'http://elsewhere.test:8989' },
+      { id, type: 'tautulli', url: f.SONARR_URL },
+    ]) {
+      const res = await app.inject({ method: 'POST', url: '/api/services/test', payload });
+      expect(res.json()).toMatchObject({ ok: false, message: /API key or token again/ });
+    }
+    // Nothing was sent anywhere (an unmocked request would also fail the test).
+    expect(requestLog).toHaveLength(0);
+
+    const moved = await app.inject({
+      method: 'PUT',
+      url: `/api/services/${id}`,
+      payload: { name: 'Sonarr', url: 'http://elsewhere.test:8989', apiKey: '', enabled: true },
+    });
+    expect(moved.statusCode).toBe(400);
+    expect(moved.json().message).toMatch(/again when changing the URL/);
+    // With the key entered again it is fine.
+    const ok = await app.inject({
+      method: 'PUT',
+      url: `/api/services/${id}`,
+      payload: { name: 'Sonarr', url: 'http://elsewhere.test:8989', apiKey: 'k', enabled: true },
+    });
+    expect(ok.statusCode).toBe(200);
+  });
+
+  it('rejects URLs with a user name or password in them', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/services',
+      payload: { ...sonarr, url: 'http://user:secret@sonarr.test:8989' },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.body).not.toContain('secret');
   });
 
   it('deletes services and 404s on unknown ids', async () => {

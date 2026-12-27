@@ -8,6 +8,7 @@ import {
   TautulliClient,
   testConnection,
 } from '../src/integrations/index.js';
+import { describeFetchError } from '../src/integrations/http.js';
 import { server } from './msw/server.js';
 import * as f from './msw/fixtures.js';
 import {
@@ -202,5 +203,32 @@ describe('URLs', () => {
     server.use(...tautulliHandlers());
     await new TautulliClient({ url: `${f.TAUTULLI_URL}/`, apiKey: f.TAUTULLI_KEY }).getInfo();
     expect(new URL(requestLog.at(-1)!.url).pathname).toBe('/api/v2');
+  });
+});
+
+describe('HttpClient safety', () => {
+  it('does not follow redirects, so keys and deletes never go elsewhere', async () => {
+    server.use(
+      http.get(`${f.SONARR_URL}/api/v3/series`, () =>
+        HttpResponse.text('', {
+          status: 307,
+          headers: { Location: 'http://evil.test/api/v3/series' },
+        }),
+      ),
+    );
+    const client = new SonarrClient({ url: f.SONARR_URL, apiKey: f.SONARR_KEY });
+    await expect(client.getSeries()).rejects.toThrow(
+      'Sonarr redirected to http://evil.test; enter the final URL instead',
+    );
+    // Had it followed, MSW would have failed on the unmocked evil.test request instead.
+  });
+
+  it('never puts URLs (with the Tautulli apikey) into network error messages', () => {
+    const err = new TypeError(
+      `Request cannot be constructed from a URL that includes credentials: http://u:p@t.test/api/v2?apikey=${f.TAUTULLI_KEY}&cmd=x`,
+    );
+    const msg = describeFetchError(err);
+    expect(msg).not.toContain(f.TAUTULLI_KEY);
+    expect(msg).toContain('<url>');
   });
 });

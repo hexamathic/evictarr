@@ -10,6 +10,7 @@ import {
 import type { AppContext } from '../context.js';
 import { testConnection } from '../integrations/index.js';
 import {
+  canReuseStoredKey,
   createService,
   deleteService,
   getService,
@@ -51,7 +52,13 @@ export const serviceRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (
     async (req) => {
       const { id, type, url } = req.body;
       let apiKey = req.body.apiKey;
-      if (!apiKey && id !== undefined) apiKey = getService(db, id).apiKey;
+      if (!apiKey && id !== undefined) {
+        const stored = getService(db, id);
+        if (!canReuseStoredKey(stored, type, url)) {
+          return { ok: false, message: 'Enter the API key or token again for a new URL' };
+        }
+        apiKey = stored.apiKey;
+      }
       if (!apiKey) return { ok: false, message: 'An API key or token is required' };
       return testConnection(type, { url, apiKey });
     },

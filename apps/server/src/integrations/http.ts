@@ -69,6 +69,9 @@ export class HttpClient {
         method: init.method ?? 'GET',
         headers: { Accept: 'application/json', ...this.opts.headers, ...init.headers },
         signal: AbortSignal.timeout(this.timeoutMs),
+        // Never follow redirects: fetch would resend the key headers (and a DELETE) to wherever
+        // the server points.
+        redirect: 'manual',
       });
     } catch (err) {
       const reason =
@@ -80,6 +83,20 @@ export class HttpClient {
         `Could not reach ${this.opts.service} at ${safeOrigin(url)}: ${reason}`,
         undefined,
         { cause: err },
+      );
+    }
+    if (res.status >= 300 && res.status < 400) {
+      const to = res.headers.get('location');
+      let where = '';
+      try {
+        if (to) where = ` to ${new URL(to, url).origin}`;
+      } catch {
+        // Unparseable location: leave it out.
+      }
+      throw new IntegrationError(
+        this.opts.service,
+        `${this.opts.service} redirected${where}; enter the final URL instead`,
+        res.status,
       );
     }
     if (!res.ok) {
@@ -135,13 +152,19 @@ function safeOrigin(url: URL): string {
   return url.origin;
 }
 
-function describeFetchError(err: unknown): string {
+/**
+ * A short reason for a network error. Messages from fetch can contain the full request URL
+ * (with the Tautulli apikey in its query), so URLs are always cut out.
+ */
+export function describeFetchError(err: unknown): string {
   if (err instanceof Error) {
     const cause = (err as { cause?: { code?: string; message?: string } }).cause;
-    return cause?.code ?? cause?.message ?? err.message;
+    return redactUrls(cause?.code ?? cause?.message ?? err.message);
   }
-  return String(err);
+  return redactUrls(String(err));
 }
+
+const redactUrls = (s: string) => s.replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '<url>');
 
 /** Convert a unix timestamp in seconds (as number or string) to ISO, or null. */
 export function unixToIso(value: number | string | null | undefined): string | null {

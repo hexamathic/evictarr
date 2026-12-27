@@ -18,7 +18,15 @@ const url = z
   .string()
   .trim()
   .url()
-  .refine((v) => /^https?:\/\//i.test(v), 'URL must start with http:// or https://');
+  .refine((v) => /^https?:\/\//i.test(v), 'URL must start with http:// or https://')
+  .refine((v) => {
+    try {
+      const u = new URL(v);
+      return !u.username && !u.password;
+    } catch {
+      return false;
+    }
+  }, 'Remove the user name and password from the URL');
 
 export const ServiceInput = z.object({
   type: ServiceType,

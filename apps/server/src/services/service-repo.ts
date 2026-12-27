@@ -15,6 +15,23 @@ export type ServiceRow = typeof service.$inferSelect;
 export class ServiceConflictError extends Error {
   readonly statusCode = 409;
 }
+/** The stored key would be sent to a different server than the one it was entered for. */
+export class KeyReentryError extends Error {
+  readonly statusCode = 400;
+}
+
+/**
+ * The stored key may only be reused for the same kind of service at the same address, so it can
+ * never be sent somewhere else (a different host, or a different service's test).
+ */
+export function canReuseStoredKey(
+  stored: Pick<ServiceRow, 'type' | 'url'>,
+  type: string,
+  url: string,
+): boolean {
+  return stored.type === type && normaliseUrl(stored.url) === normaliseUrl(url);
+}
+
 export class NotFoundError extends Error {
   readonly statusCode = 404;
 }
@@ -70,6 +87,9 @@ export function createService(db: Db, input: ServiceInput): ServiceRow {
 
 export function updateService(db: Db, id: number, input: ServiceUpdate): ServiceRow {
   const current = getService(db, id);
+  if (!input.apiKey && !canReuseStoredKey(current, current.type, input.url)) {
+    throw new KeyReentryError('Enter the API key or token again when changing the URL');
+  }
   return db
     .update(service)
     .set({
