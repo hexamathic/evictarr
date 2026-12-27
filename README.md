@@ -2,7 +2,7 @@
 
 A self-hosted app in the style of the *arr apps that connects to Sonarr, Radarr, Tautulli and Plex and finds media that should be deleted.
 
-> **Status:** early development (Phase 2 of [the plan](docs/PLAN.md)): service connections, library sync and a Library browser. Lists, rules and deletion are coming next.
+> **Status:** early development (Phase 3 of [the plan](docs/PLAN.md)): service connections, library sync, rule-based lists with live preview, and manual whitelist/delete through Sonarr/Radarr. Automatic deletion and Plex collections are coming next.
 
 Global **dry-run mode is on by default**. Nothing is ever deleted until you turn it off in Settings, and deletions always go through the Sonarr/Radarr API.
 
