@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { eq } from 'drizzle-orm';
 import { buildApp, type App } from '../src/app.js';
 import type { AppContext } from '../src/context.js';
-import { actionLog, exclusion, listItem, mediaItem } from '../src/db/schema.js';
+import { actionLog, exclusion, list, listItem, mediaItem } from '../src/db/schema.js';
 import { runSync } from '../src/sync/sync-job.js';
 import { getSettings, setSettings } from '../src/settings.js';
 import { deleteMediaItems } from '../src/actions/delete.js';
@@ -241,6 +241,41 @@ describe('lists', () => {
       204,
     );
     expect(ctx.db.select().from(listItem).all()).toHaveLength(0);
+  });
+});
+
+describe('list schedules', () => {
+  const lastEvaluated = (id: number) =>
+    ctx.db.select().from(list).where(eq(list.id, id)).get()!.lastEvaluatedAt;
+
+  it('evaluates scheduled lists on their cron time, not after every sync', async () => {
+    const scheduled = await createList({ schedule: '0 3 * * *' });
+    const follows = await createList({ name: 'Follows sync' });
+    expect(ctx.scheduler.isDue('lists')).toBe(false); // just evaluated on save
+
+    const before = lastEvaluated(scheduled.id);
+    await ctx.scheduler.trigger('sync', 'manual');
+    expect(lastEvaluated(scheduled.id)).toBe(before);
+    expect(lastEvaluated(follows.id)).not.toBe(lastEvaluated(scheduled.id));
+
+    // Last evaluated two days ago: 03:00 has passed since, so the next tick evaluates it.
+    const old = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    ctx.db.update(list).set({ lastEvaluatedAt: old }).where(eq(list.id, scheduled.id)).run();
+    expect(ctx.scheduler.isDue('lists')).toBe(true);
+    await ctx.scheduler.tick();
+    expect(lastEvaluated(scheduled.id)! > old).toBe(true);
+    expect(ctx.scheduler.isDue('lists')).toBe(false);
+    const info = ctx.scheduler.info().find((j) => j.job === 'lists');
+    expect(info?.nextRunAt).not.toBeNull();
+  });
+
+  it('is idle without scheduled lists', async () => {
+    await createList();
+    expect(ctx.scheduler.isDue('lists')).toBe(false);
+    expect(ctx.scheduler.info().find((j) => j.job === 'lists')).toMatchObject({
+      nextRunAt: null,
+      note: 'No enabled list has its own schedule',
+    });
   });
 });
 
