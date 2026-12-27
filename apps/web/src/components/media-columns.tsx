@@ -1,0 +1,89 @@
+import type { ColumnDef } from '@tanstack/react-table';
+import type { MediaItemDto } from '@evictarr/shared';
+import { nullsLast } from '@/components/data-table';
+import { MatchBadge } from '@/components/match-badge';
+import { Poster } from '@/components/poster';
+import { formatBytes, formatDateTime, formatRelative } from '@/lib/format';
+
+/** Media columns for any row type that carries a MediaItemDto. */
+export function mediaColumns<T>(get: (row: T) => MediaItemDto): ColumnDef<T>[] {
+  return [
+    {
+      id: 'poster',
+      header: '',
+      size: 44,
+      enableSorting: false,
+      cell: ({ row }) => <Poster item={get(row.original)} />,
+    },
+    {
+      id: 'title',
+      accessorFn: (r) => get(r).title,
+      header: 'Title',
+      size: 0,
+      sortingFn: (a, b) => get(a.original).title.localeCompare(get(b.original).title),
+      cell: ({ row }) => {
+        const m = get(row.original);
+        return (
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="truncate font-medium" title={m.title}>
+                {m.title}
+              </span>
+              {m.year && <span className="shrink-0 text-muted-foreground">({m.year})</span>}
+            </div>
+            <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+              <span>{m.type === 'movie' ? 'Movie' : 'Series'}</span>
+              {m.plexLibraryTitle && <span>· {m.plexLibraryTitle}</span>}
+              {m.arrServiceName && <span>· {m.arrServiceName}</span>}
+              <MatchBadge status={m.matchStatus} />
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      id: 'size',
+      accessorFn: (r) => get(r).sizeBytes,
+      header: 'Size',
+      size: 90,
+      sortDescFirst: true,
+      sortingFn: nullsLast((r: T) => get(r).sizeBytes),
+      cell: ({ row }) => formatBytes(get(row.original).sizeBytes),
+    },
+    {
+      id: 'lastWatched',
+      accessorFn: (r) => get(r).lastWatchedAt,
+      header: 'Last watched',
+      size: 130,
+      sortingFn: nullsLast((r: T) => get(r).lastWatchedAt),
+      cell: ({ row }) => {
+        const v = get(row.original).lastWatchedAt;
+        return <span title={formatDateTime(v)}>{formatRelative(v)}</span>;
+      },
+    },
+    {
+      id: 'plays',
+      accessorFn: (r) => get(r).playCount,
+      header: 'Plays',
+      size: 70,
+      sortDescFirst: true,
+      sortingFn: nullsLast((r: T) => get(r).playCount),
+      cell: ({ row }) => get(row.original).playCount ?? '—',
+    },
+  ];
+}
+
+export function addedColumn<T>(get: (row: T) => MediaItemDto): ColumnDef<T> {
+  const added = (m: MediaItemDto) => m.plexAddedAt ?? m.arrAddedAt;
+  return {
+    id: 'added',
+    accessorFn: (r) => added(get(r)),
+    header: 'Added',
+    size: 120,
+    sortingFn: nullsLast((r: T) => added(get(r))),
+    cell: ({ row }) => {
+      const v = added(get(row.original));
+      return <span title={formatDateTime(v)}>{formatRelative(v)}</span>;
+    },
+  };
+}

@@ -1,0 +1,194 @@
+import { useRef, useState, type ReactNode } from 'react';
+import {
+  flexRender,
+  getCoreRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type ColumnDef,
+  type RowSelectionState,
+  type SortingState,
+} from '@tanstack/react-table';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { ArrowDown, ArrowUp } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+const ROW_HEIGHT = 60;
+
+export interface DataTableProps<T> {
+  data: T[];
+  /** Column `size` in px; size 0 = flexible width. */
+  columns: ColumnDef<T>[];
+  getRowId: (row: T) => string;
+  initialSorting?: SortingState;
+  /** Enables a checkbox column. */
+  selection?: { value: RowSelectionState; onChange: (v: RowSelectionState) => void };
+  empty?: ReactNode;
+}
+
+/** Virtualised, sortable table: renders only visible rows, so lists of thousands stay fast. */
+export function DataTable<T>({
+  data,
+  columns,
+  getRowId,
+  initialSorting = [],
+  selection,
+  empty,
+}: DataTableProps<T>) {
+  const [sorting, setSorting] = useState<SortingState>(initialSorting);
+  const allColumns: ColumnDef<T>[] = selection
+    ? [
+        {
+          id: '__select',
+          size: 36,
+          enableSorting: false,
+          header: ({ table }) => (
+            <Checkbox
+              aria-label="Select all"
+              checked={table.getIsAllRowsSelected()}
+              indeterminate={table.getIsSomeRowsSelected()}
+              onChange={table.getToggleAllRowsSelectedHandler()}
+            />
+          ),
+          cell: ({ row }) => (
+            <Checkbox
+              aria-label="Select row"
+              checked={row.getIsSelected()}
+              onChange={row.getToggleSelectedHandler()}
+            />
+          ),
+        },
+        ...columns,
+      ]
+    : columns;
+
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table is not compiler-safe; this component is not memoised by the compiler.
+  const table = useReactTable({
+    data,
+    columns: allColumns,
+    state: { sorting, ...(selection ? { rowSelection: selection.value } : {}) },
+    onSortingChange: setSorting,
+    enableRowSelection: !!selection,
+    onRowSelectionChange: (updater) => {
+      if (!selection) return;
+      selection.onChange(typeof updater === 'function' ? updater(selection.value) : updater);
+    },
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getRowId,
+  });
+  const rows = table.getRowModel().rows;
+  const gridTemplate = allColumns.map((c) => (c.size ? `${c.size}px` : 'minmax(0,1fr)')).join(' ');
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_HEIGHT,
+    overscan: 10,
+  });
+
+  return (
+    <div
+      className="flex min-h-0 flex-1 flex-col rounded-lg border bg-card"
+      role="table"
+      aria-rowcount={rows.length}
+    >
+      <div role="rowgroup" className="border-b">
+        {table.getHeaderGroups().map((hg) => (
+          <div
+            key={hg.id}
+            role="row"
+            className="grid items-center gap-3 px-3 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground"
+            style={{ gridTemplateColumns: gridTemplate }}
+          >
+            {hg.headers.map((h) => {
+              const sorted = h.column.getIsSorted();
+              return (
+                <div
+                  key={h.id}
+                  role="columnheader"
+                  aria-sort={sorted ? (sorted === 'asc' ? 'ascending' : 'descending') : undefined}
+                >
+                  {h.column.getCanSort() ? (
+                    <button
+                      type="button"
+                      onClick={h.column.getToggleSortingHandler()}
+                      className="inline-flex items-center gap-1 uppercase hover:text-foreground"
+                    >
+                      {flexRender(h.column.columnDef.header, h.getContext())}
+                      {sorted === 'asc' && <ArrowUp className="size-3" />}
+                      {sorted === 'desc' && <ArrowDown className="size-3" />}
+                    </button>
+                  ) : (
+                    flexRender(h.column.columnDef.header, h.getContext())
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      <div ref={scrollRef} role="rowgroup" className="min-h-0 flex-1 overflow-auto">
+        {rows.length === 0 && empty ? (
+          <div className="p-10 text-center text-sm text-muted-foreground">{empty}</div>
+        ) : (
+          <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+            {virtualizer.getVirtualItems().map((v) => {
+              const row = rows[v.index]!;
+              return (
+                <div
+                  key={row.id}
+                  role="row"
+                  aria-selected={selection ? row.getIsSelected() : undefined}
+                  className={cn(
+                    'absolute inset-x-0 grid items-center gap-3 border-b border-border/50 px-3 text-sm hover:bg-accent/40',
+                    row.getIsSelected() && 'bg-primary/10',
+                  )}
+                  style={{
+                    height: v.size,
+                    transform: `translateY(${v.start}px)`,
+                    gridTemplateColumns: gridTemplate,
+                  }}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <div key={cell.id} role="cell" className="min-w-0">
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Checkbox({
+  indeterminate,
+  ...props
+}: React.InputHTMLAttributes<HTMLInputElement> & { indeterminate?: boolean }) {
+  return (
+    <input
+      type="checkbox"
+      ref={(el) => {
+        if (el) el.indeterminate = !!indeterminate && !props.checked;
+      }}
+      className="size-4 cursor-pointer accent-[var(--primary)]"
+      {...props}
+    />
+  );
+}
+
+/** Sort comparator that keeps nulls last in both directions' natural order. */
+export const nullsLast =
+  <T,>(get: (row: T) => string | number | null | undefined) =>
+  (a: { original: T }, b: { original: T }) => {
+    const x = get(a.original) ?? null;
+    const y = get(b.original) ?? null;
+    if (x === y) return 0;
+    if (x === null) return 1;
+    if (y === null) return -1;
+    return x < y ? -1 : 1;
+  };

@@ -1,7 +1,8 @@
 /**
  * A fake Plex / Tautulli / Sonarr / Radarr stack for trying Evictarr locally without real servers.
- * Serves the test fixtures over HTTP. GET only: every other method gets 405, so nothing here can
- * ever behave like a delete.
+ * Serves the test fixtures over HTTP. Sonarr/Radarr DELETE /series/:id and /movie/:id are
+ * simulated in memory (the item disappears until the mock restarts); nothing touches disk.
+ * Every other non-GET method gets 405.
  *
  *   pnpm dev:mock        then add the services printed below in Settings -> Services
  */
@@ -59,6 +60,9 @@ const extra = extraMovies();
 
 type Handler = (url: URL, req: IncomingMessage) => unknown;
 
+/** Per-port in-memory item lists that DELETE removes from. */
+const deletes: Record<number, { kind: 'series' | 'movie'; items: unknown[] }> = {};
+
 function serve(
   name: string,
   port: number,
@@ -71,11 +75,25 @@ function serve(
       res.writeHead(status, { 'Content-Type': type });
       res.end(typeof body === 'string' ? body : JSON.stringify(body));
     };
-    if (req.method !== 'GET') return send(405, { error: 'mock stack is read-only' });
+    const del = deletes[port];
+    if (req.method === 'DELETE' && del) {
+      if (!auth(url, req)) return send(401, { error: 'Unauthorized' });
+      const m = new RegExp(`^/api/v3/${del.kind}/(\\d+)$`).exec(url.pathname);
+      const idx = m ? del.items.findIndex((i) => (i as { id: number }).id === Number(m[1])) : -1;
+      if (idx < 0) return send(404, { message: 'NotFound' });
+      const [gone] = del.items.splice(idx, 1);
+      console.log(
+        `${name}: simulated delete of "${(gone as { title: string }).title}" (${url.search})`,
+      );
+      return send(200, {});
+    }
+    if (req.method !== 'GET')
+      return send(405, { error: 'mock stack only supports GET and simulated deletes' });
     if (!auth(url, req)) return send(401, { error: 'Unauthorized' });
     const route = Object.keys(routes).find((r) => new RegExp(`^${r}$`).test(url.pathname));
     if (!route) return send(404, { error: `no mock for ${url.pathname}` });
     const body = routes[route]!(url, req);
+    if (body === null) return send(404, { message: 'NotFound' });
     if (typeof body === 'string' && body.startsWith('<svg'))
       return send(200, body, 'image/svg+xml');
     return send(200, body);
@@ -134,27 +152,32 @@ serve('Tautulli', 7482, (u) => u.searchParams.get('apikey') === f.TAUTULLI_KEY, 
   },
 });
 
-const arr = (appName: string, key: string, kind: 'series' | 'movie', items: unknown[]) =>
-  [
-    (_u: URL, r: IncomingMessage) => r.headers['x-api-key'] === key,
-    {
-      '/api/v3/system/status': () => ({
-        appName,
-        version: appName === 'Sonarr' ? '4.0.10-mock' : '5.14.0-mock',
-      }),
-      [`/api/v3/${kind}`]: () => items,
-      '/api/v3/tag': () => f.arrTags,
-      '/api/v3/qualityprofile': () => f.arrQualityProfiles,
-    },
-  ] as const;
+function arr(
+  port: number,
+  name: string,
+  appName: string,
+  key: string,
+  kind: 'series' | 'movie',
+  initial: unknown[],
+) {
+  const items = structuredClone(initial);
+  deletes[port] = { kind, items };
+  serve(name, port, (_u, r) => r.headers['x-api-key'] === key, {
+    '/api/v3/system/status': () => ({
+      appName,
+      version: appName === 'Sonarr' ? '4.0.10-mock' : '5.14.0-mock',
+    }),
+    [`/api/v3/${kind}`]: () => items,
+    [`/api/v3/${kind}/(\\d+)`]: (url) =>
+      items.find((i) => (i as { id: number }).id === Number(url.pathname.split('/').pop())) ?? null,
+    '/api/v3/tag': () => f.arrTags,
+    '/api/v3/qualityprofile': () => f.arrQualityProfiles,
+  });
+}
 
-serve('Sonarr', 7483, ...arr('Sonarr', f.SONARR_KEY, 'series', f.sonarrSeries));
-serve(
-  'Radarr',
-  7484,
-  ...arr('Radarr', f.RADARR_KEY, 'movie', [...f.radarrMovies, ...extra.radarr]),
-);
-serve('Radarr 4K', 7485, ...arr('Radarr', f.RADARR4K_KEY, 'movie', f.radarr4kMovies));
+arr(7483, 'Sonarr', 'Sonarr', f.SONARR_KEY, 'series', f.sonarrSeries);
+arr(7484, 'Radarr', 'Radarr', f.RADARR_KEY, 'movie', [...f.radarrMovies, ...extra.radarr]);
+arr(7485, 'Radarr 4K', 'Radarr', f.RADARR4K_KEY, 'movie', f.radarr4kMovies);
 
 console.log(`
 Add these in Settings -> Services (or run: pnpm --filter @evictarr/server dev:mock:seed):
