@@ -127,7 +127,14 @@ export const actionLog = sqliteTable(
     id: integer('id').primaryKey({ autoIncrement: true }),
     ts: timestamp('ts').notNull().default(now),
     action: text('action', {
-      enum: ['delete', 'dry_run_delete', 'whitelist', 'unwhitelist', 'reset_timer'],
+      enum: [
+        'delete',
+        'delete_attempt',
+        'dry_run_delete',
+        'whitelist',
+        'unwhitelist',
+        'reset_timer',
+      ],
     }).notNull(),
     /** "user:<name>", "job:auto-delete", ... */
     actor: text('actor').notNull(),

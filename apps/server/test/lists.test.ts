@@ -343,15 +343,17 @@ describe('delete', () => {
     });
     expect(del!.headers.get('x-api-key')).toBe(f.RADARR_KEY);
 
-    expect(logs()).toEqual([
-      expect.objectContaining({
-        action: 'delete',
-        dryRun: false,
-        success: true,
-        arrId: 1,
-        sizeBytes: 12e9,
-      }),
-    ]);
+    const [attempt, done] = logs();
+    expect(logs()).toHaveLength(2);
+    expect(attempt).toMatchObject({ action: 'delete_attempt', dryRun: false, success: false });
+    expect(done).toMatchObject({
+      action: 'delete',
+      dryRun: false,
+      success: true,
+      arrId: 1,
+      sizeBytes: 12e9,
+      details: expect.objectContaining({ attemptId: attempt!.id }),
+    });
     expect(media('Inception', services.radarr.id).removedAt).not.toBeNull();
     expect((await items(list.id, 'deleted')).map((r) => r.media.id)).toEqual([inception.id]);
   });
@@ -475,10 +477,16 @@ describe('delete', () => {
       failed: 1,
       results: [{ message: 'Radarr returned HTTP 500' }],
     });
+    const [attempt] = logs();
     expect(logs()).toEqual([
+      expect.objectContaining({ action: 'delete_attempt' }),
       expect.objectContaining({
+        action: 'delete',
         success: false,
-        details: expect.objectContaining({ error: 'Radarr returned HTTP 500' }),
+        details: expect.objectContaining({
+          error: 'Radarr returned HTTP 500',
+          attemptId: attempt!.id,
+        }),
       }),
     ]);
     expect((await items(list.id, 'active')).some((r) => r.media.id === inception.id)).toBe(true);
@@ -669,6 +677,63 @@ describe('delete refusals', () => {
     await Promise.all([deleting, syncing]);
     expect(media('Inception', services.radarr.id)?.removedAt ?? 'gone').not.toBeNull();
     expect((await items(list.id)).find((r) => r.media.id === inception.id)?.status).toBe('deleted');
+  });
+});
+
+describe('delete attempts', () => {
+  beforeEach(() => setSettings(ctx.db, { 'deletion.dryRun': false }));
+
+  it('writes the attempt row before the DELETE reaches Radarr', async () => {
+    const seen: string[][] = [];
+    server.use(
+      http.delete(`${f.RADARR_URL}/api/v3/movie/:id`, () => {
+        seen.push(logs().map((l) => l.action));
+        return new HttpResponse(null, { status: 200 });
+      }),
+    );
+    const list = await createList();
+    await act(list.id, {
+      action: 'delete',
+      mediaItemIds: [media('Inception', services.radarr.id).id],
+      addImportExclusion: false,
+    });
+    expect(seen).toEqual([['delete_attempt']]);
+  });
+
+  it('writes no attempt when the delete is refused before the request', async () => {
+    const list = await createList();
+    await act(list.id, {
+      action: 'delete',
+      mediaItemIds: [media('Home Video').id],
+      addImportExclusion: false,
+    });
+    expect(logs().map((l) => l.action)).toEqual(['delete']);
+  });
+
+  it('activity hides attempts with an outcome and shows ones without', async () => {
+    const list = await createList();
+    await act(list.id, {
+      action: 'delete',
+      mediaItemIds: [media('Inception', services.radarr.id).id],
+      addImportExclusion: false,
+    });
+    // As if the process had stopped right after sending a DELETE.
+    ctx.db
+      .insert(actionLog)
+      .values({
+        action: 'delete_attempt',
+        actor: 'job:auto-delete',
+        title: 'Tenet (2020)',
+        dryRun: false,
+        success: false,
+        details: { service: 'Radarr' },
+      })
+      .run();
+    const res = (await app.inject('/api/activity')).json();
+    expect(res.map((r: { action: string; title: string }) => `${r.action} ${r.title}`)).toEqual([
+      'delete_attempt Tenet (2020)',
+      'delete Inception (2010)',
+    ]);
   });
 });
 

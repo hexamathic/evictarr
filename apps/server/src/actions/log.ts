@@ -4,7 +4,7 @@ import { actionLog, type mediaItem } from '../db/schema.js';
 
 type MediaRow = typeof mediaItem.$inferSelect;
 
-/** Append to the immutable audit log. */
+/** Append to the immutable audit log. Returns the new row's id. */
 export function logAction(
   db: DbOrTx,
   entry: {
@@ -16,8 +16,9 @@ export function logAction(
     success: boolean;
     details?: Record<string, unknown>;
   },
-): void {
-  db.insert(actionLog)
+): number {
+  return db
+    .insert(actionLog)
     .values({
       action: entry.action,
       actor: entry.actor,
@@ -32,7 +33,8 @@ export function logAction(
       success: entry.success,
       details: entry.details ?? null,
     })
-    .run();
+    .returning({ id: actionLog.id })
+    .get().id;
 }
 
 /** Log a delete request for an id that is not in the cache, so refused ids are auditable too. */

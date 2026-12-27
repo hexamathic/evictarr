@@ -163,6 +163,12 @@ export type ListItemActionResult = z.infer<typeof ListItemActionResult>;
 
 export const ActionLogAction = z.enum([
   'delete',
+  /**
+   * Written right before a real DELETE is sent to Sonarr/Radarr. The outcome follows as a
+   * `delete` row with `details.attemptId`; an attempt without one means the process stopped in
+   * between and the result is unknown.
+   */
+  'delete_attempt',
   'dry_run_delete',
   'whitelist',
   'unwhitelist',

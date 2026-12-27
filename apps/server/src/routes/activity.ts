@@ -1,5 +1,5 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { ActionLogAction, ActionLogDto } from '@evictarr/shared';
 import type { AppContext } from '../context.js';
@@ -28,7 +28,16 @@ export const activityRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async 
       return ctx.db
         .select()
         .from(actionLog)
-        .where(req.query.action ? eq(actionLog.action, req.query.action) : undefined)
+        .where(
+          and(
+            req.query.action ? eq(actionLog.action, req.query.action) : undefined,
+            // An attempt with a recorded outcome adds nothing to the outcome row; show only the
+            // ones without (the process stopped between the DELETE and the result).
+            sql`NOT (${actionLog.action} = 'delete_attempt' AND EXISTS (
+              SELECT 1 FROM action_log o
+              WHERE json_extract(o.details, '$.attemptId') = ${actionLog.id}))`,
+          ),
+        )
         .orderBy(desc(actionLog.id))
         .limit(req.query.limit)
         .all()

@@ -56,7 +56,8 @@ export interface DeleteRequest {
  * - Before deleting, the arr item is fetched and its ids and path compared with the cache, so a
  *   stale or reused arr id can never delete the wrong title. Missing ids fail closed.
  * - Deletes and syncs never overlap (mediaLock), so a sync cannot resurrect a deleted item.
- * - Every attempt, successful or not, is written to action_log.
+ * - Every attempt, successful or not, is written to action_log. A real DELETE is preceded by a
+ *   `delete_attempt` row, so even a crash right after the request leaves a trace.
  */
 export async function deleteMediaItems(db: Db, req: DeleteRequest): Promise<ListItemActionResult> {
   return mediaLock.tryRun('A library sync or another delete is running; try again shortly', () =>
@@ -177,21 +178,42 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<ListItemActionResu
       continue;
     }
 
+    /** Set once the attempt row is written, right before the DELETE goes out. */
+    let attemptId: number | null = null;
     try {
-      const size = await verifyAndDelete(row, svc, req.addImportExclusion, (bytes) => {
-        if (usedBytes + bytes > maxBytes) {
-          throw new DeleteRefusedError(
-            `Sonarr/Radarr now reports ${(bytes / GB).toFixed(1)} GB, which would exceed the ${settings['deletion.maxGbPerRun']} GB limit for this run`,
-          );
-        }
-      });
+      const size = await verifyAndDelete(
+        row,
+        svc,
+        req.addImportExclusion,
+        (bytes) => {
+          if (usedBytes + bytes > maxBytes) {
+            throw new DeleteRefusedError(
+              `Sonarr/Radarr now reports ${(bytes / GB).toFixed(1)} GB, which would exceed the ${settings['deletion.maxGbPerRun']} GB limit for this run`,
+            );
+          }
+        },
+        (bytes) => {
+          // Logged before the request, so a crash between the DELETE and the result row can
+          // never leave a real delete unrecorded (the log is append-only, so the outcome is a
+          // second row pointing back here).
+          attemptId = logAction(db, {
+            action: 'delete_attempt',
+            actor: req.actor,
+            media: { ...row, sizeBytes: bytes },
+            listId: req.listId,
+            dryRun: false,
+            success: false,
+            details: { service: svc.name, request },
+          });
+        },
+      );
       usedBytes += size;
     } catch (err) {
       fail(
         err instanceof IntegrationError || err instanceof DeleteRefusedError
           ? err.message
           : 'Unexpected error while deleting',
-        { service: svc.name, request },
+        { service: svc.name, request, ...(attemptId !== null ? { attemptId } : {}) },
       );
       continue;
     }
@@ -205,7 +227,12 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<ListItemActionResu
         listId: req.listId,
         dryRun: false,
         success: true,
-        details: { service: svc.name, request, addImportExclusion: req.addImportExclusion },
+        details: {
+          service: svc.name,
+          request,
+          addImportExclusion: req.addImportExclusion,
+          attemptId,
+        },
       });
       tx.update(listItem)
         .set({ status: 'deleted', updatedAt: ts })
@@ -294,6 +321,7 @@ async function verifyAndDelete(
   svc: ServiceRow,
   addImportExclusion: boolean,
   checkSize: (bytes: number) => void,
+  beforeDelete: (bytes: number) => void,
 ): Promise<number> {
   const conn = { url: svc.url, apiKey: svc.apiKey };
   if (row.type === 'movie') {
@@ -303,6 +331,7 @@ async function verifyAndDelete(
     if (problem) throw new DeleteRefusedError(problem);
     const bytes = current.sizeOnDisk ?? row.sizeBytes!;
     checkSize(bytes);
+    beforeDelete(bytes);
     await client.deleteMovie(row.arrId!, { addImportExclusion });
     return bytes;
   }
@@ -312,6 +341,7 @@ async function verifyAndDelete(
   if (problem) throw new DeleteRefusedError(problem);
   const bytes = current.statistics?.sizeOnDisk ?? row.sizeBytes!;
   checkSize(bytes);
+  beforeDelete(bytes);
   await client.deleteSeries(row.arrId!, { addImportListExclusion: addImportExclusion });
   return bytes;
 }

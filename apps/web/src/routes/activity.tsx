@@ -13,6 +13,7 @@ export const Route = createFileRoute('/activity')({ component: ActivityPage });
 
 const actionLabels: Record<ActionLogAction, string> = {
   delete: 'Deleted',
+  delete_attempt: 'Delete sent, no result',
   dry_run_delete: 'Would delete (dry run)',
   whitelist: 'Whitelisted',
   unwhitelist: 'Whitelist removed',
@@ -36,6 +37,16 @@ const columns: ColumnDef<ActionLogDto>[] = [
     size: 190,
     cell: ({ row }) => {
       const r = row.original;
+      if (r.action === 'delete_attempt') {
+        return (
+          <Badge
+            variant="warning"
+            title="Evictarr stopped between sending the DELETE and recording the result. Check Sonarr/Radarr; the next sync shows whether it is gone."
+          >
+            {actionLabels[r.action]}
+          </Badge>
+        );
+      }
       const variant = !r.success
         ? 'destructive'
         : r.action === 'delete'
