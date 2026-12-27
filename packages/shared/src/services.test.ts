@@ -30,3 +30,17 @@ describe('defaultSettings', () => {
     expect(defaultSettings['deletion.dryRun']).toBe(true);
   });
 });
+
+describe('SettingsUpdate', () => {
+  it('only contains the keys that were sent (no defaults filled in)', async () => {
+    const { SettingsUpdate } = await import('./settings.js');
+    expect(SettingsUpdate.parse({ 'sync.intervalHours': 12 })).toEqual({
+      'sync.intervalHours': 12,
+    });
+  });
+  it('rejects unknown keys and out-of-range caps', async () => {
+    const { SettingsUpdate } = await import('./settings.js');
+    expect(SettingsUpdate.safeParse({ nope: 1 }).success).toBe(false);
+    expect(SettingsUpdate.safeParse({ 'deletion.maxItemsPerRun': 0 }).success).toBe(false);
+  });
+});
