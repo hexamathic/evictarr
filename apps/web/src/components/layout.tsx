@@ -35,6 +35,7 @@ const nav: NavItem[] = [
     children: [
       { to: '/settings/services', label: 'Services' },
       { to: '/settings/general', label: 'General' },
+      { to: '/settings/notifications', label: 'Notifications' },
     ],
   },
   { label: 'System', icon: <Server />, children: [{ to: '/system/tasks', label: 'Tasks' }] },
