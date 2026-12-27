@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { JobInfoDto, JobName, JobRunDto } from '@evictarr/shared';
+import type { JobInfoDto, JobName, JobRunDto, JobRunInput } from '@evictarr/shared';
 import { api } from '@/lib/api';
 
 export function useJobs() {
@@ -22,7 +22,10 @@ export function useJobRuns() {
 export function useRunJob() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (job: JobName) => api.post<{ started: true }>(`/jobs/${job}/run`),
+    mutationFn: (job: JobName | { job: JobName; input: JobRunInput }) =>
+      typeof job === 'string'
+        ? api.post<{ started: true }>(`/jobs/${job}/run`)
+        : api.post<{ started: true }>(`/jobs/${job.job}/run`, job.input),
     onSettled: () => qc.invalidateQueries({ queryKey: ['jobs'] }),
   });
 }

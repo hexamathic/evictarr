@@ -43,3 +43,14 @@ export const JobInfoDto = z.object({
   lastRun: JobRunDto.nullable(),
 });
 export type JobInfoDto = z.infer<typeof JobInfoDto>;
+
+/** Errors of a sync that was stopped because a source returned far less than before. */
+export const SYNC_SHRINK_ERROR_PREFIX = 'Sync stopped: ';
+
+export const JobRunInput = z
+  .object({
+    /** Sync only: accept a source returning far fewer items than the last successful sync. */
+    force: z.boolean().optional(),
+  })
+  .strict();
+export type JobRunInput = z.infer<typeof JobRunInput>;

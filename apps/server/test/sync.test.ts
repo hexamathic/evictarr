@@ -167,6 +167,24 @@ describe('runSync', () => {
     expect(active()).toHaveLength(before);
   });
 
+  it('stops when a source suddenly returns nothing, unless forced', async () => {
+    addAllServices();
+    const first = await ctx.scheduler.trigger('sync', 'manual');
+    expect(first.status).toBe('success');
+    const before = active().length;
+
+    // Plex lost access to its libraries: every item would look removed and unwatched.
+    server.use(...plexHandlers(f.PLEX_URL, f.PLEX_TOKEN, { '1': [], '2': [] }));
+    const stopped = await ctx.scheduler.trigger('sync', 'manual');
+    expect(stopped.status).toBe('failed');
+    expect(stopped.error).toMatch(/^Sync stopped: Plex returned 0 items, 6 last time/);
+    expect(active()).toHaveLength(before);
+
+    const forced = await ctx.scheduler.trigger('sync', 'manual', { force: true });
+    expect(forced.status).toBe('success');
+    expect(active().every((r) => r.plexRatingKey === null)).toBe(true);
+  });
+
   it('fails clearly with no services, and warns when Plex/Tautulli are missing', async () => {
     await expect(runSync(ctx.db)).rejects.toThrow(/No services/);
     createService(ctx.db, {

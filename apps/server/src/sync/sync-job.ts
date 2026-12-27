@@ -1,10 +1,11 @@
 import { eq } from 'drizzle-orm';
-import type { SyncStats } from '@evictarr/shared';
+import { SYNC_SHRINK_ERROR_PREFIX, type SyncStats } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { mediaItem } from '../db/schema.js';
 import { PlexClient, RadarrClient, SonarrClient, TautulliClient } from '../integrations/index.js';
 import type { TautulliMediaInfoRow } from '../integrations/tautulli/client.js';
 import { mediaLock } from '../jobs/media-lock.js';
+import { lastRun } from '../jobs/runner.js';
 import { enabledServices, type ServiceRow } from '../services/service-repo.js';
 import {
   matchMedia,
@@ -178,14 +179,59 @@ export function upsertMedia(db: Db, records: MediaRecord[], now = new Date().toI
   });
 }
 
-export async function runSync(db: Db): Promise<SyncStats> {
-  // Fetch and write under the media lock, so a delete can't happen between the two and be undone.
-  return mediaLock.run(() => syncLocked(db));
+export interface SyncOptions {
+  /** Accept sources that returned far fewer items than the last successful sync. */
+  force?: boolean;
 }
 
-async function syncLocked(db: Db): Promise<SyncStats> {
+export async function runSync(db: Db, opts: SyncOptions = {}): Promise<SyncStats> {
+  // Fetch and write under the media lock, so a delete can't happen between the two and be undone.
+  return mediaLock.run(() => syncLocked(db, opts));
+}
+
+/** Counts per source that are compared with the last successful sync. */
+const sourceCounts = (data: FetchedData) => ({
+  plexItems: data.plex.reduce((n, s) => n + s.items.length, 0),
+  arrItems: data.arr.reduce((n, a) => n + a.items.length, 0),
+  tautulliRows: data.tautulli.length,
+});
+const sourceLabels: Record<keyof ReturnType<typeof sourceCounts>, string> = {
+  plexItems: 'Plex',
+  arrItems: 'Sonarr/Radarr',
+  tautulliRows: 'Tautulli',
+};
+
+/**
+ * A source that suddenly returns nothing or under half of what it returned last time is far more
+ * likely broken (a token that lost library access, an unmounted disk) than right. Writing it
+ * would mark most of the library as removed or unwatched, which then feeds deletion rules.
+ */
+export function shrinkProblem(
+  previous: Partial<Record<string, unknown>> | null | undefined,
+  current: ReturnType<typeof sourceCounts>,
+): string | null {
+  if (!previous) return null;
+  const problems: string[] = [];
+  for (const key of Object.keys(current) as (keyof typeof current)[]) {
+    const before = typeof previous[key] === 'number' ? (previous[key] as number) : null;
+    const now = current[key];
+    if (before === null || before === 0) continue;
+    if (now === 0 || (before >= 10 && now < before / 2)) {
+      problems.push(`${sourceLabels[key]} returned ${now} items, ${before} last time`);
+    }
+  }
+  return problems.length
+    ? `${SYNC_SHRINK_ERROR_PREFIX}${problems.join('; ')}. The cache was not changed. Check the services, or run the sync anyway if this is expected.`
+    : null;
+}
+
+async function syncLocked(db: Db, opts: SyncOptions): Promise<SyncStats> {
   const started = Date.now();
   const data = await fetchAll(db);
+  if (!opts.force) {
+    const problem = shrinkProblem(lastRun(db, 'sync', 'success')?.stats, sourceCounts(data));
+    if (problem) throw new SyncError(problem);
+  }
   const records = matchMedia(data);
   const { removed } = upsertMedia(db, records);
   const count = (s: MediaRecord['matchStatus']) =>

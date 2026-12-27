@@ -1,6 +1,6 @@
 import { Cron } from 'croner';
 import type { FastifyBaseLogger } from 'fastify';
-import type { JobInfoDto, JobName, JobRunDto, JobTrigger } from '@evictarr/shared';
+import type { JobInfoDto, JobName, JobRunDto, JobRunInput, JobTrigger } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { getSetting } from '../settings.js';
 import { runSync } from '../sync/sync-job.js';
@@ -13,7 +13,7 @@ const RETRY_AFTER_FAILURE_MS = HOUR;
 
 interface JobDef {
   label: string;
-  run: (db: Db) => Promise<Record<string, unknown>>;
+  run: (db: Db, input: JobRunInput) => Promise<Record<string, unknown>>;
   /** Interval between scheduled runs, read fresh each tick so setting changes apply at once. */
   intervalMs: (db: Db) => number;
 }
@@ -22,8 +22,8 @@ const jobs: Record<JobName, JobDef> = {
   sync: {
     label: 'Library sync',
     // Lists are re-evaluated after every successful sync, against the fresh cache.
-    run: async (db) => {
-      const stats = await runSync(db);
+    run: async (db, input) => {
+      const stats = await runSync(db, { force: input.force });
       const lists = evaluateAllLists(db);
       return {
         ...stats,
@@ -101,9 +101,9 @@ export class Scheduler {
     }
   }
 
-  async trigger(job: JobName, trigger: JobTrigger): Promise<JobRunDto> {
-    this.log?.info({ job, trigger }, 'job started');
-    const run = await runJob(this.db, job, trigger, () => jobs[job].run(this.db));
+  async trigger(job: JobName, trigger: JobTrigger, input: JobRunInput = {}): Promise<JobRunDto> {
+    this.log?.info({ job, trigger, ...input }, 'job started');
+    const run = await runJob(this.db, job, trigger, () => jobs[job].run(this.db, input));
     if (run.status === 'failed') this.log?.warn({ job, error: run.error }, 'job failed');
     else this.log?.info({ job, stats: run.stats }, 'job finished');
     return run;
