@@ -1,0 +1,13 @@
+services:
+  evictarr:
+    image: ghcr.io/hexamathic/evictarr:latest
+    container_name: evictarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Etc/UTC
+    volumes:
+      - ./config:/config
+    ports:
+      - 7474:7474
+    restart: unless-stopped
