@@ -125,7 +125,19 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
             )
             .all()
         : [];
-      const exByMedia = new Map(exclusions.map((e) => [e.mediaItemId, e]));
+      // Several exclusions can cover one item (global and this list): show the one that lasts
+      // longest, preferring global on a tie.
+      const lasts = (e: (typeof exclusions)[number]) => e.expiresAt ?? '9999';
+      const exByMedia = new Map<number, (typeof exclusions)[number]>();
+      for (const e of exclusions) {
+        const cur = exByMedia.get(e.mediaItemId);
+        if (
+          !cur ||
+          lasts(e) > lasts(cur) ||
+          (lasts(e) === lasts(cur) && e.listId === null && cur.listId !== null)
+        )
+          exByMedia.set(e.mediaItemId, e);
+      }
       const names = serviceNames(db);
       return rows.map(({ item, media }) => {
         const ex = item.status === 'whitelisted' ? exByMedia.get(media.id) : undefined;

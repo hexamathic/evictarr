@@ -240,6 +240,20 @@ describe('whitelist', () => {
     expect(preview.json().whitelisted).toBe(1);
   });
 
+  it('shows the longest-lasting whitelist when an item has a global and a list entry', async () => {
+    const list = await createList();
+    const tenet = media('Tenet');
+    await act(list.id, { action: 'whitelist', mediaItemIds: [tenet.id], scope: 'global' });
+    await act(list.id, {
+      action: 'whitelist',
+      mediaItemIds: [tenet.id],
+      scope: 'list',
+      expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+    });
+    const row = (await items(list.id, 'whitelisted')).find((r) => r.media.id === tenet.id)!;
+    expect(row.exclusion).toMatchObject({ global: true });
+  });
+
   it('unwhitelisting puts the item back on the list', async () => {
     const list = await createList();
     const tenet = media('Tenet');

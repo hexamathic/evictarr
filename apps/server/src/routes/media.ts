@@ -1,5 +1,5 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { and, eq, isNull, like, or, type SQL } from 'drizzle-orm';
+import { and, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { MediaFacets, MediaItemDto, MediaQuery } from '@evictarr/shared';
 import { toMediaDto } from '../media/subject.js';
@@ -23,7 +23,13 @@ export const mediaRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (ap
       if (status) where.push(eq(mediaItem.matchStatus, status));
       if (q?.trim()) {
         const term = `%${q.trim().replace(/[%_]/g, (c) => `\\${c}`)}%`;
-        where.push(or(like(mediaItem.title, term), like(mediaItem.imdbId, term)));
+        // SQLite has no default escape character for LIKE; name it so \% and \_ are literal.
+        where.push(
+          or(
+            sql`${mediaItem.title} LIKE ${term} ESCAPE '\\'`,
+            sql`${mediaItem.imdbId} LIKE ${term} ESCAPE '\\'`,
+          ),
+        );
       }
       const rows = db
         .select()

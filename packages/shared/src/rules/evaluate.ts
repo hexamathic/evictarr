@@ -1,6 +1,10 @@
 import { getField, type FieldValue, type RuleSubject } from './fields.js';
 import type { RuleCondition, RuleGroup, RuleNode } from './tree.js';
 
+/** Exclusive end of a range: a date-only end ("2024-06-30") includes that whole day. */
+const endOf = (v: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(v) ? Date.parse(v) + DAY_MS : Date.parse(v) + 1;
+
 const DAY_MS = 86_400_000;
 
 export interface ConditionExplanation {
@@ -49,12 +53,13 @@ export function evaluateCondition(
       const t = Date.parse(actual as string);
       if (Number.isNaN(t)) break;
       if (c.op === 'olderThanDays') result = t < now - (v as number) * DAY_MS;
-      else if (c.op === 'withinDays') result = t >= now - (v as number) * DAY_MS;
+      // "In the last N days" is about the past: a future date (an upcoming release) is not in it.
+      else if (c.op === 'withinDays') result = t >= now - (v as number) * DAY_MS && t <= now;
       else if (c.op === 'before') result = t < Date.parse(v as string);
       else if (c.op === 'after') result = t > Date.parse(v as string);
       else if (c.op === 'between') {
         const [a, b] = v as [string, string];
-        result = t >= Date.parse(a) && t <= Date.parse(b);
+        result = t >= Date.parse(a) && t < endOf(b);
       }
       break;
     }

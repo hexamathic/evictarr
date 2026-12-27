@@ -56,6 +56,17 @@ describe('evaluateCondition', () => {
     ['before', cond('arr.releaseDate', 'before', '2011-01-01'), true],
     ['after', cond('arr.releaseDate', 'after', '2011-01-01'), false],
     ['between dates', cond('arr.releaseDate', 'between', ['2010-01-01', '2010-12-31']), true],
+    [
+      'between includes the whole end day',
+      cond('watch.lastWatched', 'between', ['2025-01-01', daysAgo(190).slice(0, 10)]),
+      true,
+    ],
+    [
+      'between with a full timestamp end is exact',
+      cond('arr.releaseDate', 'between', ['2010-01-01', '2010-07-14T23:59:59.000Z']),
+      false,
+    ],
+
     ['date isEmpty on set date', cond('watch.lastWatched', 'isEmpty'), false],
     ['date isNotEmpty', cond('watch.lastWatched', 'isNotEmpty'), true],
     // number
@@ -113,6 +124,14 @@ describe('evaluateCondition', () => {
     ])('%o', (c, expected) => {
       expect(check(c, never)).toBe(expected);
     });
+  });
+
+  it('withinDays does not match future dates (an upcoming release)', () => {
+    const upcoming = subject({ releaseDate: new Date(NOW + 5 * 86_400_000).toISOString() });
+    expect(check(cond('arr.releaseDate', 'withinDays', 30), upcoming)).toBe(false);
+    expect(
+      check(cond('arr.releaseDate', 'withinDays', 30), subject({ releaseDate: daysAgo(5) })),
+    ).toBe(true);
   });
 
   it('does not match unknown fields', () => {
