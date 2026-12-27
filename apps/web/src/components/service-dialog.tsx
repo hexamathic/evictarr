@@ -101,7 +101,9 @@ export function ServiceDialog({
               {service ? 'Edit' : 'Add'} {serviceTypeLabels[type]}
             </DialogTitle>
             <DialogDescription>
-              Evictarr only reads from this service in this version.
+              {type === 'sonarr' || type === 'radarr'
+                ? 'Evictarr reads your library from here and deletes through it only when you ask (never while dry run is on).'
+                : 'Evictarr only reads from this service.'}
             </DialogDescription>
           </DialogHeader>
 
