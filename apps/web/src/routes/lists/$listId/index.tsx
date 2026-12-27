@@ -100,7 +100,8 @@ function ListDetailPage() {
             header: 'Deletion date',
             size: 190,
             sortingFn: nullsLast((r: ListItemDto) => r.deleteAt),
-            cell: ({ row }) => <Countdown deleteAt={row.original.deleteAt} auto={autoState} />,
+            // Rendered per cell (like the other columns), so the countdown is current on every render.
+            cell: ({ row }) => countdown(row.original.deleteAt, autoState),
           }
         : {
             id: 'status',
@@ -355,7 +356,7 @@ function ListDetailPage() {
 /** How automatic deletion stands for this list. */
 type AutoState = 'off' | 'paused' | 'dry' | 'live';
 
-function Countdown({ deleteAt, auto }: { deleteAt: string | null; auto: AutoState }) {
+function countdown(deleteAt: string | null, auto: AutoState) {
   if (!deleteAt) return <span>—</span>;
   const overdue = Date.parse(deleteAt) <= Date.now();
   const when = overdue ? 'due now' : formatRelative(deleteAt);
