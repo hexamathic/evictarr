@@ -1,0 +1,198 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import {
+  IntegrationError,
+  PlexClient,
+  RadarrClient,
+  SonarrClient,
+  TautulliClient,
+  testConnection,
+} from '../src/integrations/index.js';
+import { server } from './msw/server.js';
+import * as f from './msw/fixtures.js';
+import {
+  plexHandlers,
+  radarrHandlers,
+  requestLog,
+  sonarrHandlers,
+  tautulliHandlers,
+} from './msw/handlers.js';
+
+beforeEach(() => {
+  requestLog.length = 0;
+});
+
+describe('SonarrClient', () => {
+  beforeEach(() => server.use(...sonarrHandlers()));
+
+  it('sends the API key header and parses series', async () => {
+    const client = new SonarrClient({ url: `${f.SONARR_URL}/`, apiKey: f.SONARR_KEY });
+    const series = await client.getSeries();
+    expect(series).toHaveLength(3);
+    expect(series[0]).toMatchObject({ title: 'Breaking Bad', tvdbId: 81189 });
+    expect(series[0]?.statistics?.sizeOnDisk).toBe(150_000_000_000);
+    expect(requestLog[0]?.headers.get('x-api-key')).toBe(f.SONARR_KEY);
+    // Trailing slash in the configured URL is handled.
+    expect(requestLog[0]?.url).toBe(`${f.SONARR_URL}/api/v3/series`);
+  });
+
+  it('reads tags and quality profiles', async () => {
+    const client = new SonarrClient({ url: f.SONARR_URL, apiKey: f.SONARR_KEY });
+    expect(await client.getTags()).toEqual(f.arrTags);
+    expect((await client.getQualityProfiles()).map((p) => p.name)).toEqual([
+      'HD-1080p',
+      'Ultra-HD',
+    ]);
+  });
+
+  it('maps 401 to an IntegrationError with a hint', async () => {
+    const client = new SonarrClient({ url: f.SONARR_URL, apiKey: 'wrong' });
+    await expect(client.getSeries()).rejects.toThrow(IntegrationError);
+    await expect(client.getSeries()).rejects.toThrow(/HTTP 401 \(check the API key/);
+  });
+});
+
+describe('RadarrClient', () => {
+  it('parses movies including files and ratings', async () => {
+    server.use(...radarrHandlers());
+    const movies = await new RadarrClient({ url: f.RADARR_URL, apiKey: f.RADARR_KEY }).getMovies();
+    expect(movies).toHaveLength(5);
+    expect(movies[0]).toMatchObject({ tmdbId: 27205, hasFile: true, sizeOnDisk: 12_000_000_000 });
+    expect(movies[0]?.movieFile?.path).toContain('Inception');
+  });
+
+  it('rejects responses with an unexpected shape', async () => {
+    server.use(
+      http.get(`${f.RADARR_URL}/api/v3/movie`, () => HttpResponse.json({ not: 'a list' })),
+    );
+    await expect(
+      new RadarrClient({ url: f.RADARR_URL, apiKey: f.RADARR_KEY }).getMovies(),
+    ).rejects.toThrow(/Unexpected response from Radarr/);
+  });
+
+  it('reports non-JSON responses (wrong URL)', async () => {
+    server.use(
+      http.get(`${f.RADARR_URL}/api/v3/movie`, () => HttpResponse.text('<html>login</html>')),
+    );
+    await expect(
+      new RadarrClient({ url: f.RADARR_URL, apiKey: f.RADARR_KEY }).getMovies(),
+    ).rejects.toThrow(/did not return JSON/);
+  });
+});
+
+describe('TautulliClient', () => {
+  beforeEach(() => server.use(...tautulliHandlers()));
+
+  it('passes the apikey as a query param and parses libraries', async () => {
+    const libs = await new TautulliClient({
+      url: f.TAUTULLI_URL,
+      apiKey: f.TAUTULLI_KEY,
+    }).getLibraries();
+    expect(libs.map((l) => l.section_id)).toEqual([1, 2]);
+    const url = new URL(requestLog[0]!.url);
+    expect(url.searchParams.get('apikey')).toBe(f.TAUTULLI_KEY);
+    expect(url.searchParams.get('cmd')).toBe('get_libraries');
+  });
+
+  it('pages through get_library_media_info and normalises numbers', async () => {
+    const client = new TautulliClient({ url: f.TAUTULLI_URL, apiKey: f.TAUTULLI_KEY, pageSize: 2 });
+    const rows = await client.getLibraryMediaInfo(1);
+    expect(rows.map((r) => r.rating_key)).toEqual(['101', '102', '103']);
+    expect(rows[0]?.play_count).toBe(3);
+    expect(rows[1]?.year).toBe(1999);
+    expect(rows[2]?.last_played).toBeNull();
+    const starts = requestLog.map((r) => new URL(r.url).searchParams.get('start'));
+    expect(starts).toEqual(['0', '2']);
+  });
+
+  it('turns a Tautulli error envelope into an IntegrationError', async () => {
+    server.use(
+      http.get(`${f.TAUTULLI_URL}/api/v2`, () =>
+        HttpResponse.json({ response: { result: 'error', message: 'Bad section_id', data: {} } }),
+      ),
+    );
+    await expect(
+      new TautulliClient({ url: f.TAUTULLI_URL, apiKey: f.TAUTULLI_KEY }).getLibraryMediaInfo(9),
+    ).rejects.toThrow(/Bad section_id/);
+  });
+});
+
+describe('PlexClient', () => {
+  beforeEach(() => server.use(...plexHandlers()));
+
+  it('sends the token header and returns movie/show sections only', async () => {
+    const sections = await new PlexClient({ url: f.PLEX_URL, apiKey: f.PLEX_TOKEN }).getSections();
+    expect(sections.map((s) => s.title)).toEqual(['Movies', 'TV Shows']);
+    expect(requestLog[0]?.headers.get('x-plex-token')).toBe(f.PLEX_TOKEN);
+    expect(requestLog[0]?.headers.get('accept')).toBe('application/json');
+  });
+
+  it('pages through section items and requests GUIDs', async () => {
+    const client = new PlexClient({ url: f.PLEX_URL, apiKey: f.PLEX_TOKEN, pageSize: 3 });
+    const items = await client.getSectionItems('1');
+    expect(items.map((i) => i.ratingKey)).toEqual(['101', '102', '103', '104']);
+    const q = requestLog.map((r) => new URL(r.url).searchParams);
+    expect(q.map((p) => p.get('X-Plex-Container-Start'))).toEqual(['0', '3']);
+    expect(q[0]?.get('includeGuids')).toBe('1');
+  });
+
+  it('fetches thumbnails through the transcoder', async () => {
+    const res = await new PlexClient({ url: f.PLEX_URL, apiKey: f.PLEX_TOKEN }).getThumb(
+      '/library/metadata/101/thumb/1',
+    );
+    expect(res.headers.get('content-type')).toBe('image/png');
+    expect(new URL(requestLog[0]!.url).searchParams.get('url')).toBe(
+      '/library/metadata/101/thumb/1',
+    );
+  });
+});
+
+describe('testConnection', () => {
+  beforeEach(() =>
+    server.use(...sonarrHandlers(), ...radarrHandlers(), ...tautulliHandlers(), ...plexHandlers()),
+  );
+
+  it('reports versions on success', async () => {
+    await expect(
+      testConnection('sonarr', { url: f.SONARR_URL, apiKey: f.SONARR_KEY }),
+    ).resolves.toEqual({
+      ok: true,
+      message: 'Sonarr 4.0.10.2544',
+      version: '4.0.10.2544',
+    });
+    await expect(
+      testConnection('tautulli', { url: f.TAUTULLI_URL, apiKey: f.TAUTULLI_KEY }),
+    ).resolves.toMatchObject({ ok: true, message: 'Tautulli v2.14.6' });
+    await expect(
+      testConnection('plex', { url: f.PLEX_URL, apiKey: f.PLEX_TOKEN }),
+    ).resolves.toMatchObject({
+      ok: true,
+      message: 'Plex Media Server 1.41.3.9314-a0bfb8370 (TestPlex)',
+    });
+  });
+
+  it('detects a Radarr URL configured as Sonarr', async () => {
+    const r = await testConnection('sonarr', { url: f.RADARR_URL, apiKey: f.RADARR_KEY });
+    expect(r).toMatchObject({ ok: false, message: expect.stringMatching(/points to Radarr/) });
+  });
+
+  it('never throws, and reports auth failures', async () => {
+    const r = await testConnection('plex', { url: f.PLEX_URL, apiKey: 'bad' });
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/401/);
+  });
+
+  it('reports network errors without leaking the key', async () => {
+    server.use(http.get(`${f.SONARR_URL}/api/v3/system/status`, () => HttpResponse.error()));
+    const r = await testConnection('sonarr', { url: f.SONARR_URL, apiKey: f.SONARR_KEY });
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/Could not reach Sonarr at http:\/\/sonarr.test:8989/);
+    expect(r.message).not.toContain(f.SONARR_KEY);
+  });
+});
+
+describe('MSW safety net', () => {
+  it('fails requests that have no handler instead of hitting the network', async () => {
+    await expect(fetch('http://real-sonarr.invalid/api/v3/series')).rejects.toThrow();
+  });
+});
