@@ -12,6 +12,9 @@ import type { AppContext } from './context.js';
 import { IntegrationError } from './integrations/http.js';
 import { healthRoutes } from './routes/health.js';
 import { serviceRoutes } from './routes/services.js';
+import { jobRoutes } from './routes/jobs.js';
+import { mediaRoutes } from './routes/media.js';
+import { settingsRoutes } from './routes/settings.js';
 
 export type App = FastifyInstance;
 
@@ -51,6 +54,9 @@ export async function buildApp(ctx: AppContext, opts: BuildAppOptions = {}) {
     async (api) => {
       await api.register(healthRoutes, { ctx });
       await api.register(serviceRoutes, { ctx });
+      await api.register(mediaRoutes, { ctx });
+      await api.register(jobRoutes, { ctx });
+      await api.register(settingsRoutes, { ctx });
     },
     { prefix: '/api' },
   );
