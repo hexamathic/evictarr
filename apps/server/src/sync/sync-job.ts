@@ -1,4 +1,4 @@
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 import { SyncSourceCounts, type SyncStats } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { actionLog, mediaItem } from '../db/schema.js';
@@ -296,4 +296,23 @@ async function syncLocked(db: Db, opts: SyncOptions): Promise<SyncStats> {
     sources,
     warnings: data.warnings,
   };
+}
+
+/**
+ * True when deletable items in the cache predate `facts.arrIds` (added for the delete identity
+ * check). Those items are refused until the next sync, so a sync runs on start after upgrading.
+ */
+export function cacheNeedsResync(db: Db): boolean {
+  return !!db
+    .select({ id: mediaItem.id })
+    .from(mediaItem)
+    .where(
+      and(
+        isNull(mediaItem.removedAt),
+        isNotNull(mediaItem.arrId),
+        sql`json_extract(${mediaItem.facts}, '$.arrIds') IS NULL`,
+      ),
+    )
+    .limit(1)
+    .get();
 }

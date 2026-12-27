@@ -5,7 +5,7 @@ import { buildApp } from '../src/app.js';
 import type { AppContext } from '../src/context.js';
 import { actionLog, jobRun, mediaItem } from '../src/db/schema.js';
 import { createService } from '../src/services/service-repo.js';
-import { runSync, upsertMedia } from '../src/sync/sync-job.js';
+import { cacheNeedsResync, runSync, upsertMedia } from '../src/sync/sync-job.js';
 import { JobAlreadyRunningError, failInterruptedRuns, runJob } from '../src/jobs/runner.js';
 import type { MediaRecord } from '../src/sync/match.js';
 import { server } from './msw/server.js';
@@ -234,6 +234,19 @@ describe('runSync', () => {
       payload: { force: true, extra: 1 },
     });
     expect(bad.statusCode).toBe(400);
+  });
+
+  it('notices a cache from before arr ids were stored, until the next sync', async () => {
+    addAllServices();
+    expect(cacheNeedsResync(ctx.db)).toBe(false); // empty cache
+    await runSync(ctx.db);
+    expect(cacheNeedsResync(ctx.db)).toBe(false);
+    const tenet = active().find((r) => r.title === 'Tenet')!;
+    const { arrIds: _ids, ...facts } = tenet.facts;
+    ctx.db.update(mediaItem).set({ facts }).where(eq(mediaItem.id, tenet.id)).run();
+    expect(cacheNeedsResync(ctx.db)).toBe(true);
+    await runSync(ctx.db);
+    expect(cacheNeedsResync(ctx.db)).toBe(false);
   });
 
   it('fails clearly with no services, and warns when Plex/Tautulli are missing', async () => {

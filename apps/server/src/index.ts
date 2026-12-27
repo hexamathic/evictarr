@@ -3,7 +3,8 @@ import { openDb } from './db/client.js';
 import { buildApp } from './app.js';
 import { version } from './version.js';
 import { Scheduler } from './jobs/scheduler.js';
-import { failInterruptedRuns } from './jobs/runner.js';
+import { failInterruptedRuns, isJobRunning } from './jobs/runner.js';
+import { cacheNeedsResync } from './sync/sync-job.js';
 
 async function main() {
   const config = loadConfig();
@@ -32,8 +33,15 @@ async function main() {
 
   await app.listen({ port: config.port, host: config.host });
   // EVICTARR_DISABLE_SCHEDULER=1 is used by the e2e tests, so no background sync races them.
-  if (process.env.EVICTARR_DISABLE_SCHEDULER !== '1') ctx.scheduler.start();
-  else app.log.warn('Scheduler disabled (EVICTARR_DISABLE_SCHEDULER=1)');
+  if (process.env.EVICTARR_DISABLE_SCHEDULER !== '1') {
+    ctx.scheduler.start();
+    if (cacheNeedsResync(db) && !isJobRunning(db, 'sync')) {
+      app.log.info('The media cache is from an older version; syncing now');
+      ctx.scheduler
+        .trigger('sync', 'startup')
+        .catch((err) => app.log.error({ err }, 'startup sync failed'));
+    }
+  } else app.log.warn('Scheduler disabled (EVICTARR_DISABLE_SCHEDULER=1)');
   app.log.info(
     `Evictarr ${version} listening on ${config.host}:${config.port} (config: ${config.configDir})`,
   );
