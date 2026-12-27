@@ -145,3 +145,8 @@ Changes and clarifications made during implementation. Newest at the bottom.
 7. **Node version.** Node 22 is the supported and shipped runtime (Docker, CI, `.nvmrc`); `engines` is `>=22` so local development also works on newer Node.
 8. **HTTP client.** The integration clients use the built-in `fetch` (Node 22) behind a small wrapper rather than `undici`/`ofetch`: no extra dependency, and MSW intercepts it directly.
 9. **TypeScript 6.0.x** is pinned because typescript-eslint does not support TypeScript 7 yet.
+10. **Scheduling is tick-based.** Instead of one cron expression per job that has to be rebuilt when settings change, a croner tick every 5 minutes starts any job whose interval has passed since its last run in `job_run`. This survives restarts, applies interval changes at once, and retries a failed sync after at most an hour. A sync also runs shortly after startup if one is due.
+11. **A sync is all-or-nothing.** If any enabled service fails, the sync aborts and the cache is left unchanged. A partial sync (for example with Tautulli down) would make items look unwatched, which must never feed deletion rules.
+12. **Stable media ids.** During upsert a row is identified by Plex ratingKey first, then by its arr item. An item keeps its id (and later its list memberships) when Plex re-keys it or when it moves between `arr_only` and Plex.
+13. **Dev mock stack.** `pnpm dev:mock` serves the test fixtures as fake Plex/Tautulli/Sonarr/Radarr instances (GET only; anything else returns 405), so the app can be tried end to end without a real media server.
+14. **TanStack Table v8** is used rather than the brand-new v9 major, to keep the API stable for contributors.

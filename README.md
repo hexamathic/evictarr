@@ -27,7 +27,16 @@ Then open http://localhost:7474 and add your services under **Settings → Servi
 
 ## Development
 
-See [CLAUDE.md](CLAUDE.md) for commands and layout.
+Requires Node 22+ and pnpm 10.
+
+```sh
+pnpm install
+pnpm dev        # API on :7474, UI on :5173
+pnpm dev:mock   # optional: a fake Plex/Tautulli/Sonarr/Radarr stack to try it without real servers
+pnpm test
+```
+
+See [CLAUDE.md](CLAUDE.md) for all commands and the repo layout.
 
 ## License
 
