@@ -55,6 +55,23 @@ describe('evaluateCondition', () => {
     ['withinDays: not within 30', cond('watch.lastWatched', 'withinDays', 30), false],
     ['before', cond('arr.releaseDate', 'before', '2011-01-01'), true],
     ['after', cond('arr.releaseDate', 'after', '2011-01-01'), false],
+    // releaseDate is 2010-07-15T00:00Z: date-only values mean whole days.
+    [
+      'after a date-only day excludes that day',
+      cond('arr.releaseDate', 'after', '2010-07-15'),
+      false,
+    ],
+    ['after the day before', cond('arr.releaseDate', 'after', '2010-07-14'), true],
+    [
+      'before a date-only day excludes that day',
+      cond('arr.releaseDate', 'before', '2010-07-15'),
+      false,
+    ],
+    [
+      'after an exact earlier timestamp',
+      cond('arr.releaseDate', 'after', '2010-07-14T23:59:59Z'),
+      true,
+    ],
     ['between dates', cond('arr.releaseDate', 'between', ['2010-01-01', '2010-12-31']), true],
     [
       'between includes the whole end day',

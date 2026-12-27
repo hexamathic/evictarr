@@ -33,12 +33,12 @@ export const Settings = z.object({
 export type Settings = z.infer<typeof Settings>;
 export type SettingKey = keyof Settings;
 
+/** Typed by the user to turn dry run off; the server requires it too. */
+export const DRY_RUN_OFF_PHRASE = 'delete for real';
+
 /**
  * A partial update. Built from the fields without defaults on purpose: zod 4 fills defaults in
  * `.partial()`, which would silently reset dry run and the caps whenever any setting is saved.
  */
-/** Typed by the user to turn dry run off; the server requires it too. */
-export const DRY_RUN_OFF_PHRASE = 'delete for real';
-
 export const SettingsUpdate = z.object(settingFields).partial().strict();
 export type SettingsUpdate = z.infer<typeof SettingsUpdate>;

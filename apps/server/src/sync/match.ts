@@ -40,10 +40,10 @@ export interface MatchInput {
   arr: ArrInstanceInput[];
 }
 
-/** A normalised Sonarr/Radarr item. */
 /** The ids Sonarr/Radarr itself has, kept for the identity check before a delete. */
 const arrIdsOf = (c: ArrCandidate) => ({ tmdbId: c.tmdbId, tvdbId: c.tvdbId, imdbId: c.imdbId });
 
+/** A normalised Sonarr/Radarr item. */
 export interface ArrCandidate {
   serviceId: number;
   serviceName: string;

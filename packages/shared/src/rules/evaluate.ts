@@ -56,7 +56,9 @@ export function evaluateCondition(
       // "In the last N days" is about the past: a future date (an upcoming release) is not in it.
       else if (c.op === 'withinDays') result = t >= now - (v as number) * DAY_MS && t <= now;
       else if (c.op === 'before') result = t < Date.parse(v as string);
-      else if (c.op === 'after') result = t > Date.parse(v as string);
+      // Date-only values mean whole days: "after 2024-06-30" starts on 1 July, like the end of
+      // "between". A full timestamp is compared exactly.
+      else if (c.op === 'after') result = t >= endOf(v as string);
       else if (c.op === 'between') {
         const [a, b] = v as [string, string];
         result = t >= Date.parse(a) && t < endOf(b);
