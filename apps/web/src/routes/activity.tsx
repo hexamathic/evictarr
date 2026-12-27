@@ -1,0 +1,132 @@
+import { useMemo, useState } from 'react';
+import { createFileRoute } from '@tanstack/react-router';
+import type { ColumnDef } from '@tanstack/react-table';
+import type { ActionLogAction, ActionLogDto } from '@evictarr/shared';
+import { DataTable } from '@/components/data-table';
+import { PageHeader } from '@/components/page';
+import { Badge } from '@/components/ui/badge';
+import { NativeSelect } from '@/components/ui/select';
+import { useActivity } from '@/hooks/lists';
+import { formatBytes, formatDateTime, formatRelative } from '@/lib/format';
+
+export const Route = createFileRoute('/activity')({ component: ActivityPage });
+
+const actionLabels: Record<ActionLogAction, string> = {
+  delete: 'Deleted',
+  dry_run_delete: 'Would delete (dry run)',
+  whitelist: 'Whitelisted',
+  unwhitelist: 'Whitelist removed',
+  reset_timer: 'Timer reset',
+};
+
+const columns: ColumnDef<ActionLogDto>[] = [
+  {
+    id: 'ts',
+    accessorKey: 'ts',
+    header: 'When',
+    size: 140,
+    cell: ({ row }) => (
+      <span title={formatDateTime(row.original.ts)}>{formatRelative(row.original.ts)}</span>
+    ),
+  },
+  {
+    id: 'action',
+    accessorKey: 'action',
+    header: 'Action',
+    size: 190,
+    cell: ({ row }) => {
+      const r = row.original;
+      const variant = !r.success
+        ? 'destructive'
+        : r.action === 'delete'
+          ? 'warning'
+          : r.action === 'dry_run_delete'
+            ? 'info'
+            : 'secondary';
+      return (
+        <Badge variant={variant}>
+          {actionLabels[r.action]}
+          {!r.success && ' · failed'}
+        </Badge>
+      );
+    },
+  },
+  {
+    id: 'title',
+    accessorKey: 'title',
+    header: 'Title',
+    size: 0,
+    cell: ({ row }) => {
+      const r = row.original;
+      const d = r.details ?? {};
+      const note =
+        (d.error as string) ??
+        (d.wouldRequest as string) ??
+        (d.request as string) ??
+        (d.reason as string) ??
+        '';
+      return (
+        <div className="min-w-0">
+          <div className="truncate font-medium">{r.title}</div>
+          <div className="truncate text-xs text-muted-foreground" title={note}>
+            {[r.listName && `list: ${r.listName}`, note].filter(Boolean).join(' · ')}
+          </div>
+        </div>
+      );
+    },
+  },
+  {
+    id: 'size',
+    accessorKey: 'sizeBytes',
+    header: 'Size',
+    size: 90,
+    cell: ({ row }) => formatBytes(row.original.sizeBytes),
+  },
+  {
+    id: 'actor',
+    accessorKey: 'actor',
+    header: 'By',
+    size: 110,
+    cell: ({ row }) => <span className="text-muted-foreground">{row.original.actor}</span>,
+  },
+];
+
+function ActivityPage() {
+  const { data = [], isLoading } = useActivity();
+  const [action, setAction] = useState<ActionLogAction | ''>('');
+  const filtered = useMemo(
+    () => (action ? data.filter((r) => r.action === action) : data),
+    [data, action],
+  );
+  return (
+    <div className="flex h-full flex-col pb-6">
+      <PageHeader
+        title="Activity"
+        description="Every delete, dry run and whitelist action. This log cannot be edited or cleared."
+        actions={
+          <NativeSelect
+            aria-label="Action"
+            value={action}
+            onChange={(e) => setAction(e.target.value as ActionLogAction | '')}
+          >
+            <option value="">All actions</option>
+            {Object.entries(actionLabels).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </NativeSelect>
+        }
+      />
+      <div className="flex min-h-0 flex-1 flex-col px-6">
+        <DataTable
+          data={filtered}
+          columns={columns}
+          getRowId={(r) => String(r.id)}
+          initialSorting={[{ id: 'ts', desc: true }]}
+          empty={isLoading ? 'Loading…' : 'Nothing has happened yet.'}
+        />
+      </div>
+    </div>
+  );
+}

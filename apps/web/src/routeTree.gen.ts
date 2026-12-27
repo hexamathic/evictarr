@@ -10,20 +10,40 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ActivityRouteImport } from './routes/activity'
 import { Route as LibraryRouteImport } from './routes/library'
+import { Route as ListsIndexRouteImport } from './routes/lists/index'
+import { Route as ListsNewRouteImport } from './routes/lists/new'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsGeneralRouteImport } from './routes/settings/general'
 import { Route as SettingsServicesRouteImport } from './routes/settings/services'
 import { Route as SystemTasksRouteImport } from './routes/system/tasks'
+import { Route as ListsListIdIndexRouteImport } from './routes/lists/$listId/index'
+import { Route as ListsListIdEditRouteImport } from './routes/lists/$listId/edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ActivityRoute = ActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LibraryRoute = LibraryRouteImport.update({
   id: '/library',
   path: '/library',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ListsIndexRoute = ListsIndexRouteImport.update({
+  id: '/lists/',
+  path: '/lists/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ListsNewRoute = ListsNewRouteImport.update({
+  id: '/lists/new',
+  path: '/lists/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
@@ -46,66 +66,111 @@ const SystemTasksRoute = SystemTasksRouteImport.update({
   path: '/system/tasks',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ListsListIdIndexRoute = ListsListIdIndexRouteImport.update({
+  id: '/lists/$listId/',
+  path: '/lists/$listId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ListsListIdEditRoute = ListsListIdEditRouteImport.update({
+  id: '/lists/$listId/edit',
+  path: '/lists/$listId/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/activity': typeof ActivityRoute
   '/library': typeof LibraryRoute
+  '/lists/new': typeof ListsNewRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/services': typeof SettingsServicesRoute
   '/system/tasks': typeof SystemTasksRoute
+  '/lists/': typeof ListsIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/lists/$listId/edit': typeof ListsListIdEditRoute
+  '/lists/$listId/': typeof ListsListIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/activity': typeof ActivityRoute
   '/library': typeof LibraryRoute
+  '/lists/new': typeof ListsNewRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/services': typeof SettingsServicesRoute
   '/system/tasks': typeof SystemTasksRoute
+  '/lists': typeof ListsIndexRoute
   '/settings': typeof SettingsIndexRoute
+  '/lists/$listId/edit': typeof ListsListIdEditRoute
+  '/lists/$listId': typeof ListsListIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/activity': typeof ActivityRoute
   '/library': typeof LibraryRoute
+  '/lists/new': typeof ListsNewRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/services': typeof SettingsServicesRoute
   '/system/tasks': typeof SystemTasksRoute
+  '/lists/': typeof ListsIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/lists/$listId/edit': typeof ListsListIdEditRoute
+  '/lists/$listId/': typeof ListsListIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/activity'
     | '/library'
+    | '/lists/new'
     | '/settings/general'
     | '/settings/services'
     | '/system/tasks'
+    | '/lists/'
     | '/settings/'
+    | '/lists/$listId/edit'
+    | '/lists/$listId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/activity'
     | '/library'
+    | '/lists/new'
     | '/settings/general'
     | '/settings/services'
     | '/system/tasks'
+    | '/lists'
     | '/settings'
+    | '/lists/$listId/edit'
+    | '/lists/$listId'
   id:
     | '__root__'
     | '/'
+    | '/activity'
     | '/library'
+    | '/lists/new'
     | '/settings/general'
     | '/settings/services'
     | '/system/tasks'
+    | '/lists/'
     | '/settings/'
+    | '/lists/$listId/edit'
+    | '/lists/$listId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ActivityRoute: typeof ActivityRoute
   LibraryRoute: typeof LibraryRoute
+  ListsNewRoute: typeof ListsNewRoute
   SettingsGeneralRoute: typeof SettingsGeneralRoute
   SettingsServicesRoute: typeof SettingsServicesRoute
   SystemTasksRoute: typeof SystemTasksRoute
+  ListsIndexRoute: typeof ListsIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
+  ListsListIdEditRoute: typeof ListsListIdEditRoute
+  ListsListIdIndexRoute: typeof ListsListIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -117,11 +182,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/activity': {
+      id: '/activity'
+      path: '/activity'
+      fullPath: '/activity'
+      preLoaderRoute: typeof ActivityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/library': {
       id: '/library'
       path: '/library'
       fullPath: '/library'
       preLoaderRoute: typeof LibraryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lists/': {
+      id: '/lists/'
+      path: '/lists'
+      fullPath: '/lists/'
+      preLoaderRoute: typeof ListsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lists/new': {
+      id: '/lists/new'
+      path: '/lists/new'
+      fullPath: '/lists/new'
+      preLoaderRoute: typeof ListsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/': {
@@ -152,16 +238,35 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SystemTasksRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lists/$listId/': {
+      id: '/lists/$listId/'
+      path: '/lists/$listId'
+      fullPath: '/lists/$listId/'
+      preLoaderRoute: typeof ListsListIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lists/$listId/edit': {
+      id: '/lists/$listId/edit'
+      path: '/lists/$listId/edit'
+      fullPath: '/lists/$listId/edit'
+      preLoaderRoute: typeof ListsListIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ActivityRoute: ActivityRoute,
   LibraryRoute: LibraryRoute,
+  ListsNewRoute: ListsNewRoute,
   SettingsGeneralRoute: SettingsGeneralRoute,
   SettingsServicesRoute: SettingsServicesRoute,
   SystemTasksRoute: SystemTasksRoute,
+  ListsIndexRoute: ListsIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,
+  ListsListIdEditRoute: ListsListIdEditRoute,
+  ListsListIdIndexRoute: ListsListIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

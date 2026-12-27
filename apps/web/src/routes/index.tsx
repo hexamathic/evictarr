@@ -25,7 +25,12 @@ function Overview() {
             </CardDescription>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
-            Lists, rules and deletion arrive in the next phase. Dry run is on by default.
+            Then create a{' '}
+            <Link to="/lists/new" className="text-primary hover:underline">
+              list
+            </Link>{' '}
+            to find media to remove. Dry run is on by default, so nothing is deleted until you turn
+            it off in Settings → General.
           </CardContent>
         </Card>
       </div>

@@ -27,8 +27,8 @@ interface NavItem {
 const nav: NavItem[] = [
   { to: '/', label: 'Overview', icon: <Gauge /> },
   { to: '/library', label: 'Library', icon: <Library /> },
-  { label: 'Lists', icon: <ListChecks />, disabledHint: 'Coming in Phase 3' },
-  { label: 'Activity', icon: <Activity />, disabledHint: 'Coming in Phase 3' },
+  { to: '/lists', label: 'Lists', icon: <ListChecks /> },
+  { to: '/activity', label: 'Activity', icon: <Activity /> },
   {
     label: 'Settings',
     icon: <Settings />,
