@@ -24,9 +24,9 @@ Local data lives in `.dev-config/` (gitignored); set `EVICTARR_CONFIG_DIR` to ch
   - `db/` Drizzle schema and client (migrations run on start, default settings seeded); `drizzle/` SQL migrations
   - `integrations/` typed clients (`http.ts` fetch wrapper; `sonarr`, `radarr`, `tautulli`, `plex`); `testConnection()`
   - `sync/` `match.ts` (pure matching logic), `sync-job.ts` (fetch + upsert), `guids.ts`, `paths.ts`
-  - `jobs/` `runner.ts` (job_run + DB lock), `scheduler.ts` (croner tick)
+  - `jobs/` `runner.ts` (job_run + DB lock), `scheduler.ts` (croner tick), `media-lock.ts` (syncs and deletes never overlap)
   - `lists/` `diff.ts` (pure list membership diff), `evaluate-list.ts` (evaluate, preview, exclusions), `list-repo.ts`
-  - `actions/` `delete.ts` (the only delete path: dry run, caps, identity check, action_log), `whitelist.ts`, `log.ts`
+  - `actions/` `delete.ts` (the only delete path: dry run, caps, whitelists, identity check, action_log), `whitelist.ts`, `log.ts`
   - `media/subject.ts` maps a media_item row to the rule subject and the API DTO
   - `routes/` health, services, media (+ poster proxy, facets), jobs, settings, lists, activity
 - `apps/server/test`: MSW server/fixtures/handlers and integration tests
