@@ -59,14 +59,6 @@ export interface DeleteRequest {
  * - Every attempt, successful or not, is written to action_log.
  */
 export async function deleteMediaItems(db: Db, req: DeleteRequest): Promise<ListItemActionResult> {
-  const settings = getSettings(db);
-  if (req.expectDryRun !== undefined && req.expectDryRun !== settings['deletion.dryRun']) {
-    throw new DryRunChangedError(
-      settings['deletion.dryRun']
-        ? 'Dry run was turned on since you opened this dialog. Nothing was deleted; try again.'
-        : 'Dry run was turned off since you opened this dialog, so this would delete files for real. Nothing was done; check and try again.',
-    );
-  }
   return mediaLock.tryRun('A library sync or another delete is running; try again shortly', () =>
     runDelete(db, req),
   );
@@ -75,6 +67,14 @@ export async function deleteMediaItems(db: Db, req: DeleteRequest): Promise<List
 async function runDelete(db: Db, req: DeleteRequest): Promise<ListItemActionResult> {
   const settings = getSettings(db);
   const startedDry = settings['deletion.dryRun'];
+  // Checked inside the lock, from the same read the batch starts with.
+  if (req.expectDryRun !== undefined && req.expectDryRun !== startedDry) {
+    throw new DryRunChangedError(
+      startedDry
+        ? 'Dry run was turned on since you opened this dialog. Nothing was deleted; try again.'
+        : 'Dry run was turned off since you opened this dialog, so this would delete files for real. Nothing was done; check and try again.',
+    );
+  }
   const ids = [...new Set(req.mediaItemIds)];
   const rows = ids.length
     ? db.select().from(mediaItem).where(inArray(mediaItem.id, ids)).all()

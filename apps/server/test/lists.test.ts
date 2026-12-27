@@ -624,6 +624,26 @@ describe('delete refusals', () => {
     expect(deleteRequests()).toHaveLength(0);
   });
 
+  it('refuses when the Sonarr series has moved to another folder', async () => {
+    const wire = f.sonarrSeries.find((x) => x.title === 'The Wire')!;
+    server.use(
+      http.get(`${f.SONARR_URL}/api/v3/series/2`, () =>
+        HttpResponse.json({ ...wire, path: '/tv-archive/The Wire' }),
+      ),
+    );
+    const list = await createList({
+      mediaType: 'series',
+      rules: {
+        kind: 'group',
+        combinator: 'and',
+        children: [{ kind: 'condition', field: 'arr.status', op: 'eq', value: 'ended' }],
+      },
+    });
+    const res = await del(list.id, [media('The Wire').id]);
+    expect(res.json().results[0].message).toMatch(/has moved to \/tv-archive\/The Wire/);
+    expect(deleteRequests()).toHaveLength(0);
+  });
+
   it('refuses while a sync or another delete holds the media lock', async () => {
     const list = await createList();
     let release!: () => void;
