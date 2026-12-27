@@ -8,7 +8,9 @@
     "build": "tsup && node scripts/copy-assets.mjs",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "dev:mock": "tsx scripts/mock-stack.ts",
+    "dev:mock:seed": "tsx scripts/mock-seed.ts"
   },
   "dependencies": {
     "@evictarr/shared": "workspace:*",

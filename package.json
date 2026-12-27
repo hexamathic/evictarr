@@ -17,7 +17,8 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:generate": "pnpm --filter @evictarr/server db:generate"
+    "db:generate": "pnpm --filter @evictarr/server db:generate",
+    "dev:mock": "pnpm --filter @evictarr/server dev:mock"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

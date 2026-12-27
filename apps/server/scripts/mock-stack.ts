@@ -1,0 +1,160 @@
+/**
+ * A fake Plex / Tautulli / Sonarr / Radarr stack for trying Evictarr locally without real servers.
+ * Serves the test fixtures over HTTP. GET only: every other method gets 405, so nothing here can
+ * ever behave like a delete.
+ *
+ *   pnpm dev:mock        then add the services printed below in Settings -> Services
+ */
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import * as f from '../test/msw/fixtures.js';
+
+const generated = Number(process.env.MOCK_ITEMS ?? 0);
+
+/** Optional extra generated movies (MOCK_ITEMS=5000) to try the virtualised table. */
+function extraMovies() {
+  const plex: unknown[] = [];
+  const radarr: unknown[] = [];
+  const tautulli: unknown[] = [];
+  const now = Math.floor(Date.now() / 1000);
+  for (let i = 0; i < generated; i++) {
+    const tmdb = 900000 + i;
+    const title = `Generated Movie ${String(i + 1).padStart(5, '0')}`;
+    const added = now - (i % 900) * 86400;
+    plex.push({
+      ratingKey: String(10000 + i),
+      type: 'movie',
+      title,
+      year: 1980 + (i % 45),
+      thumb: `/library/metadata/${10000 + i}/thumb/1`,
+      addedAt: added,
+      Guid: [{ id: `tmdb://${tmdb}` }],
+      Media: [{ Part: [{ file: `/data/media/movies/${title}/${title}.mkv` }] }],
+    });
+    if (i % 10 !== 0) {
+      radarr.push({
+        id: 1000 + i,
+        title,
+        tmdbId: tmdb,
+        path: `/movies/${title}`,
+        hasFile: true,
+        sizeOnDisk: (1 + (i % 40)) * 1e9,
+        added: new Date(added * 1000).toISOString(),
+      });
+    }
+    tautulli.push({
+      rating_key: String(10000 + i),
+      last_played: i % 3 === 0 ? null : added + 86400 * (i % 30),
+      play_count: i % 3 === 0 ? 0 : i % 7,
+    });
+  }
+  return { plex, radarr, tautulli };
+}
+const extra = extraMovies();
+
+type Handler = (url: URL, req: IncomingMessage) => unknown;
+
+function serve(
+  name: string,
+  port: number,
+  auth: (url: URL, req: IncomingMessage) => boolean,
+  routes: Record<string, Handler>,
+) {
+  createServer((req: IncomingMessage, res: ServerResponse) => {
+    const url = new URL(req.url ?? '/', `http://localhost:${port}`);
+    const send = (status: number, body: unknown, type = 'application/json') => {
+      res.writeHead(status, { 'Content-Type': type });
+      res.end(typeof body === 'string' ? body : JSON.stringify(body));
+    };
+    if (req.method !== 'GET') return send(405, { error: 'mock stack is read-only' });
+    if (!auth(url, req)) return send(401, { error: 'Unauthorized' });
+    const route = Object.keys(routes).find((r) => new RegExp(`^${r}$`).test(url.pathname));
+    if (!route) return send(404, { error: `no mock for ${url.pathname}` });
+    const body = routes[route]!(url, req);
+    if (typeof body === 'string' && body.startsWith('<svg'))
+      return send(200, body, 'image/svg+xml');
+    return send(200, body);
+  }).listen(port, () => console.log(`${name.padEnd(10)} http://localhost:${port}`));
+}
+
+const page = <T>(all: T[], url: URL, startKey: string, sizeKey: string) => {
+  const start = Number(url.searchParams.get(startKey) ?? 0);
+  const size = Number(url.searchParams.get(sizeKey) ?? all.length);
+  return all.slice(start, start + size);
+};
+
+const poster = (seed: string) => {
+  const hue = [...seed].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="hsl(${hue} 45% 35%)"/><text x="100" y="160" font-size="28" text-anchor="middle" fill="white" font-family="sans-serif">${seed.replace(/\D/g, '').slice(-5)}</text></svg>`;
+};
+
+const sections: Record<string, unknown[]> = {
+  '1': [...f.plexMovies, ...extra.plex],
+  '2': f.plexShows,
+};
+serve('Plex', 7481, (_u, r) => r.headers['x-plex-token'] === f.PLEX_TOKEN, {
+  '/': () => f.plexServerRoot,
+  '/library/sections': () => f.plexSections,
+  '/library/sections/(\\d+)/all': (url) => {
+    const all = sections[url.pathname.split('/')[3]!] ?? [];
+    const items = page(all, url, 'X-Plex-Container-Start', 'X-Plex-Container-Size');
+    return { MediaContainer: { size: items.length, totalSize: all.length, Metadata: items } };
+  },
+  '/photo/:/transcode': (url) => poster(url.searchParams.get('url') ?? ''),
+});
+
+const mediaInfo: Record<string, unknown[]> = {
+  '1': [...f.tautulliMediaInfo['1']!, ...extra.tautulli],
+  '2': f.tautulliMediaInfo['2']!,
+};
+serve('Tautulli', 7482, (u) => u.searchParams.get('apikey') === f.TAUTULLI_KEY, {
+  '/api/v2': (url) => {
+    const ok = (data: unknown) => ({ response: { result: 'success', message: null, data } });
+    switch (url.searchParams.get('cmd')) {
+      case 'get_tautulli_info':
+        return ok({ tautulli_version: 'v2.14.6-mock' });
+      case 'get_libraries':
+        return ok(f.tautulliLibraries);
+      case 'get_library_media_info': {
+        const rows = mediaInfo[url.searchParams.get('section_id') ?? ''] ?? [];
+        return ok({
+          recordsTotal: rows.length,
+          recordsFiltered: rows.length,
+          data: page(rows, url, 'start', 'length'),
+        });
+      }
+      default:
+        return { response: { result: 'error', message: 'unknown cmd', data: {} } };
+    }
+  },
+});
+
+const arr = (appName: string, key: string, kind: 'series' | 'movie', items: unknown[]) =>
+  [
+    (_u: URL, r: IncomingMessage) => r.headers['x-api-key'] === key,
+    {
+      '/api/v3/system/status': () => ({
+        appName,
+        version: appName === 'Sonarr' ? '4.0.10-mock' : '5.14.0-mock',
+      }),
+      [`/api/v3/${kind}`]: () => items,
+      '/api/v3/tag': () => f.arrTags,
+      '/api/v3/qualityprofile': () => f.arrQualityProfiles,
+    },
+  ] as const;
+
+serve('Sonarr', 7483, ...arr('Sonarr', f.SONARR_KEY, 'series', f.sonarrSeries));
+serve(
+  'Radarr',
+  7484,
+  ...arr('Radarr', f.RADARR_KEY, 'movie', [...f.radarrMovies, ...extra.radarr]),
+);
+serve('Radarr 4K', 7485, ...arr('Radarr', f.RADARR4K_KEY, 'movie', f.radarr4kMovies));
+
+console.log(`
+Add these in Settings -> Services (or run: pnpm --filter @evictarr/server dev:mock:seed):
+  Plex       http://localhost:7481  token ${f.PLEX_TOKEN}
+  Tautulli   http://localhost:7482  key   ${f.TAUTULLI_KEY}
+  Sonarr     http://localhost:7483  key   ${f.SONARR_KEY}
+  Radarr     http://localhost:7484  key   ${f.RADARR_KEY}
+  Radarr 4K  http://localhost:7485  key   ${f.RADARR4K_KEY}
+${generated ? `Serving ${generated} extra generated movies.` : 'Set MOCK_ITEMS=5000 to add generated movies.'}`);
