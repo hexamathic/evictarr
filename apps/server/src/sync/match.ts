@@ -41,6 +41,9 @@ export interface MatchInput {
 }
 
 /** A normalised Sonarr/Radarr item. */
+/** The ids Sonarr/Radarr itself has, kept for the identity check before a delete. */
+const arrIdsOf = (c: ArrCandidate) => ({ tmdbId: c.tmdbId, tvdbId: c.tvdbId, imdbId: c.imdbId });
+
 export interface ArrCandidate {
   serviceId: number;
   serviceName: string;
@@ -245,6 +248,11 @@ export function matchMedia(input: MatchInput): MediaRecord[] {
 
   const claimed = new Set<string>();
   const records: MediaRecord[] = [];
+  /** Plex records matched to each arr item, to catch several Plex items claiming one. */
+  const matchedBy = new Map<
+    string,
+    { record: MediaRecord; plexSize: number; candidate: ArrCandidate }[]
+  >();
 
   for (const section of input.plex) {
     const type: MediaType | null =
@@ -272,6 +280,7 @@ export function matchMedia(input: MatchInput): MediaRecord[] {
       const arr = resolution.status === 'matched' ? resolution.candidate : null;
 
       const facts: Record<string, unknown> = { ...(arr?.facts ?? {}) };
+      if (arr) facts.arrIds = arrIdsOf(arr);
       if (item.leafCount !== undefined) facts.episodeCount ??= item.leafCount;
       if (item.viewedLeafCount !== undefined) facts.watchedEpisodeCount = item.viewedLeafCount;
       if (resolution.status === 'ambiguous') {
@@ -283,7 +292,7 @@ export function matchMedia(input: MatchInput): MediaRecord[] {
         }));
       }
 
-      records.push({
+      const record: MediaRecord = {
         type,
         title: item.title,
         year: item.year ?? arr?.year ?? null,
@@ -308,6 +317,40 @@ export function matchMedia(input: MatchInput): MediaRecord[] {
         releaseDate: arr?.releaseDate ?? isoOrNull(item.originallyAvailableAt),
         matchStatus: resolution.status,
         facts,
+      };
+      records.push(record);
+      if (arr) {
+        const k = arrKey(arr);
+        matchedBy.set(k, [...(matchedBy.get(k) ?? []), { record, plexSize, candidate: arr }]);
+      }
+    }
+  }
+
+  // The same Sonarr/Radarr item in several Plex items (the title is in two libraries, or Plex
+  // has a duplicate): deleting one would delete the files of all of them, and the size would be
+  // counted twice. Flag them as ambiguous instead of guessing which one is meant.
+  for (const claims of matchedBy.values()) {
+    if (claims.length < 2) continue;
+    for (const { record, plexSize } of claims) {
+      const { arrIds: _ids, ...facts } = record.facts;
+      Object.assign(record, {
+        matchStatus: 'ambiguous',
+        arrServiceId: null,
+        arrId: null,
+        arrPath: null,
+        sizeBytes: plexSize > 0 ? plexSize : null,
+        facts: {
+          ...facts,
+          duplicateInPlex: claims.length,
+          arrCandidates: [
+            {
+              serviceId: claims[0]!.candidate.serviceId,
+              serviceName: claims[0]!.candidate.serviceName,
+              arrId: claims[0]!.candidate.arrId,
+              path: claims[0]!.candidate.path,
+            },
+          ],
+        },
       });
     }
   }
@@ -338,7 +381,7 @@ export function matchMedia(input: MatchInput): MediaRecord[] {
       arrAddedAt: c.addedAt,
       releaseDate: c.releaseDate,
       matchStatus: 'arr_only',
-      facts: c.facts,
+      facts: { ...c.facts, arrIds: arrIdsOf(c) },
     });
   }
 

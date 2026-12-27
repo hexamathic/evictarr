@@ -173,6 +173,34 @@ describe('matchMedia', () => {
     expect(counts).toEqual({ matched: 3, unmatched: 2, ambiguous: 1, arr_only: 3 });
   });
 
+  it("keeps Sonarr/Radarr's own ids for the delete identity check", () => {
+    expect(byTitle(records, 'Inception', 'matched').facts.arrIds).toEqual({
+      tmdbId: 27205,
+      tvdbId: null,
+      imdbId: 'tt1375666',
+    });
+    expect(byTitle(records, 'Tenet', 'arr_only').facts.arrIds).toMatchObject({ tmdbId: 577922 });
+  });
+
+  it('flags several Plex items claiming one arr item as ambiguous, without arr data', () => {
+    const movies = parse(PlexMetadata, f.plexMovies);
+    const matrix = movies.find((m) => m.title === 'The Matrix')!;
+    const input = scenario();
+    input.plex.push({
+      sectionId: '9',
+      sectionTitle: 'Kids Movies',
+      sectionType: 'movie',
+      items: [{ ...matrix, ratingKey: '901' }],
+    });
+    const dupes = matchMedia(input).filter((r) => r.title === 'The Matrix');
+    expect(dupes).toHaveLength(2);
+    for (const r of dupes) {
+      expect(r).toMatchObject({ matchStatus: 'ambiguous', arrServiceId: null, arrId: null });
+      expect(r.facts).toMatchObject({ duplicateInPlex: 2, arrCandidates: [{ arrId: 2 }] });
+      expect(r.facts.arrIds).toBeUndefined();
+    }
+  });
+
   it('does not match movies to series ids or vice versa', () => {
     // Inception has tvdb://525 in Plex; that must never match a Sonarr series with tvdb 525.
     const out = matchMedia(
