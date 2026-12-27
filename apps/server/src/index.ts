@@ -31,7 +31,9 @@ async function main() {
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
   await app.listen({ port: config.port, host: config.host });
-  ctx.scheduler.start();
+  // EVICTARR_DISABLE_SCHEDULER=1 is used by the e2e tests, so no background sync races them.
+  if (process.env.EVICTARR_DISABLE_SCHEDULER !== '1') ctx.scheduler.start();
+  else app.log.warn('Scheduler disabled (EVICTARR_DISABLE_SCHEDULER=1)');
   app.log.info(
     `Evictarr ${version} listening on ${config.host}:${config.port} (config: ${config.configDir})`,
   );

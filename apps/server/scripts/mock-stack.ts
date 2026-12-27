@@ -10,6 +10,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import * as f from '../test/msw/fixtures.js';
 
 const generated = Number(process.env.MOCK_ITEMS ?? 0);
+/** Plex on BASE, Tautulli +1, Sonarr +2, Radarr +3, Radarr 4K +4. The e2e tests use 7491. */
+const BASE = Number(process.env.MOCK_PORT_BASE ?? 7481);
 
 /** Optional extra generated movies (MOCK_ITEMS=5000) to try the virtualised table. */
 function extraMovies() {
@@ -115,7 +117,7 @@ const sections: Record<string, unknown[]> = {
   '1': [...f.plexMovies, ...extra.plex],
   '2': f.plexShows,
 };
-serve('Plex', 7481, (_u, r) => r.headers['x-plex-token'] === f.PLEX_TOKEN, {
+serve('Plex', BASE, (_u, r) => r.headers['x-plex-token'] === f.PLEX_TOKEN, {
   '/': () => f.plexServerRoot,
   '/library/sections': () => f.plexSections,
   '/library/sections/(\\d+)/all': (url) => {
@@ -130,7 +132,7 @@ const mediaInfo: Record<string, unknown[]> = {
   '1': [...f.tautulliMediaInfo['1']!, ...extra.tautulli],
   '2': f.tautulliMediaInfo['2']!,
 };
-serve('Tautulli', 7482, (u) => u.searchParams.get('apikey') === f.TAUTULLI_KEY, {
+serve('Tautulli', BASE + 1, (u) => u.searchParams.get('apikey') === f.TAUTULLI_KEY, {
   '/api/v2': (url) => {
     const ok = (data: unknown) => ({ response: { result: 'success', message: null, data } });
     switch (url.searchParams.get('cmd')) {
@@ -175,15 +177,15 @@ function arr(
   });
 }
 
-arr(7483, 'Sonarr', 'Sonarr', f.SONARR_KEY, 'series', f.sonarrSeries);
-arr(7484, 'Radarr', 'Radarr', f.RADARR_KEY, 'movie', [...f.radarrMovies, ...extra.radarr]);
-arr(7485, 'Radarr 4K', 'Radarr', f.RADARR4K_KEY, 'movie', f.radarr4kMovies);
+arr(BASE + 2, 'Sonarr', 'Sonarr', f.SONARR_KEY, 'series', f.sonarrSeries);
+arr(BASE + 3, 'Radarr', 'Radarr', f.RADARR_KEY, 'movie', [...f.radarrMovies, ...extra.radarr]);
+arr(BASE + 4, 'Radarr 4K', 'Radarr', f.RADARR4K_KEY, 'movie', f.radarr4kMovies);
 
 console.log(`
 Add these in Settings -> Services (or run: pnpm --filter @evictarr/server dev:mock:seed):
-  Plex       http://localhost:7481  token ${f.PLEX_TOKEN}
-  Tautulli   http://localhost:7482  key   ${f.TAUTULLI_KEY}
-  Sonarr     http://localhost:7483  key   ${f.SONARR_KEY}
-  Radarr     http://localhost:7484  key   ${f.RADARR_KEY}
-  Radarr 4K  http://localhost:7485  key   ${f.RADARR4K_KEY}
+  Plex       http://localhost:${BASE + 0}  token ${f.PLEX_TOKEN}
+  Tautulli   http://localhost:${BASE + 1}  key   ${f.TAUTULLI_KEY}
+  Sonarr     http://localhost:${BASE + 2}  key   ${f.SONARR_KEY}
+  Radarr     http://localhost:${BASE + 3}  key   ${f.RADARR_KEY}
+  Radarr 4K  http://localhost:${BASE + 4}  key   ${f.RADARR4K_KEY}
 ${generated ? `Serving ${generated} extra generated movies.` : 'Set MOCK_ITEMS=5000 to add generated movies.'}`);

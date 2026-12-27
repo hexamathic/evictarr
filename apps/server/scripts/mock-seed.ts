@@ -2,20 +2,31 @@
 import * as f from '../test/msw/fixtures.js';
 
 const api = process.env.EVICTARR_API_URL ?? 'http://localhost:7474';
+const BASE = Number(process.env.MOCK_PORT_BASE ?? 7481);
 const services = [
-  { type: 'plex', name: 'Plex (mock)', url: 'http://localhost:7481', apiKey: f.PLEX_TOKEN },
+  { type: 'plex', name: 'Plex (mock)', url: `http://localhost:${BASE + 0}`, apiKey: f.PLEX_TOKEN },
   {
     type: 'tautulli',
     name: 'Tautulli (mock)',
-    url: 'http://localhost:7482',
+    url: `http://localhost:${BASE + 1}`,
     apiKey: f.TAUTULLI_KEY,
   },
-  { type: 'sonarr', name: 'Sonarr (mock)', url: 'http://localhost:7483', apiKey: f.SONARR_KEY },
-  { type: 'radarr', name: 'Radarr (mock)', url: 'http://localhost:7484', apiKey: f.RADARR_KEY },
+  {
+    type: 'sonarr',
+    name: 'Sonarr (mock)',
+    url: `http://localhost:${BASE + 2}`,
+    apiKey: f.SONARR_KEY,
+  },
+  {
+    type: 'radarr',
+    name: 'Radarr (mock)',
+    url: `http://localhost:${BASE + 3}`,
+    apiKey: f.RADARR_KEY,
+  },
   {
     type: 'radarr',
     name: 'Radarr 4K (mock)',
-    url: 'http://localhost:7485',
+    url: `http://localhost:${BASE + 4}`,
     apiKey: f.RADARR4K_KEY,
   },
 ];
