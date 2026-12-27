@@ -13,7 +13,11 @@ if [ "$(id -u)" = "0" ]; then
   if [ "$(id -u node)" != "$PUID" ]; then
     usermod -o -u "$PUID" node
   fi
-  chown -R node:node /config
+  # Only walk /config when ownership is off (a recursive chown is slow with many backups).
+  if [ "$(stat -c %u:%g /config)" != "$PUID:$PGID" ] || \
+    [ -n "$(find /config \( ! -user "$PUID" -o ! -group "$PGID" \) -print -quit)" ]; then
+    chown -R node:node /config
+  fi
   echo "Running Evictarr as uid=$PUID gid=$PGID"
   exec gosu node "$@"
 fi

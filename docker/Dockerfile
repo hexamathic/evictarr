@@ -40,6 +40,6 @@ RUN chmod +x /entrypoint.sh && mkdir -p /config
 VOLUME /config
 EXPOSE 7474
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
-  CMD node -e "fetch('http://127.0.0.1:7474/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:${EVICTARR_PORT:-7474}/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["node", "dist/index.js"]
