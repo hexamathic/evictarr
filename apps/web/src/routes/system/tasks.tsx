@@ -61,6 +61,7 @@ function TasksPage() {
                 size="sm"
                 variant="secondary"
                 disabled={j.running}
+                aria-label={`Run ${j.label} now`}
                 onClick={() => run.mutate(j.job, { onError: (e) => toast.error(e.message) })}
               >
                 {j.running ? <Loader2 className="animate-spin" /> : <Play />}

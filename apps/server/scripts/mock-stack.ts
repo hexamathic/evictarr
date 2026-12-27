@@ -2,7 +2,8 @@
  * A fake Plex / Tautulli / Sonarr / Radarr stack for trying Evictarr locally without real servers.
  * Serves the test fixtures over HTTP. Sonarr/Radarr DELETE /series/:id and /movie/:id are
  * simulated in memory (the item disappears until the mock restarts); nothing touches disk.
- * Every other non-GET method gets 405.
+ * Every other non-GET method gets 405. A webhook receiver on BASE+5 accepts POST /hook/<anything>
+ * and lists what it received at GET /received, for trying notifications.
  *
  *   pnpm dev:mock        then add the services printed below in Settings -> Services
  */
@@ -10,7 +11,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import * as f from '../test/msw/fixtures.js';
 
 const generated = Number(process.env.MOCK_ITEMS ?? 0);
-/** Plex on BASE, Tautulli +1, Sonarr +2, Radarr +3, Radarr 4K +4. The e2e tests use 7491. */
+/** Plex on BASE, Tautulli +1, Sonarr +2, Radarr +3, Radarr 4K +4, webhook +5. e2e uses 7491. */
 const BASE = Number(process.env.MOCK_PORT_BASE ?? 7481);
 
 /** Optional extra generated movies (MOCK_ITEMS=5000) to try the virtualised table. */
@@ -198,6 +199,30 @@ arr(BASE + 2, 'Sonarr', 'Sonarr', f.SONARR_KEY, 'series', f.sonarrSeries);
 arr(BASE + 3, 'Radarr', 'Radarr', f.RADARR_KEY, 'movie', [...f.radarrMovies, ...extra.radarr]);
 arr(BASE + 4, 'Radarr 4K', 'Radarr', f.RADARR4K_KEY, 'movie', f.radarr4kMovies);
 
+// Webhook receiver for notifications (Discord-style or generic JSON). Keeps the last 100 bodies.
+const received: { path: string; body: unknown; at: string }[] = [];
+createServer((req, res) => {
+  const url = new URL(req.url ?? '/', `http://localhost:${BASE + 5}`);
+  const send = (status: number, body: unknown) => {
+    res.writeHead(status, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(body));
+  };
+  if (req.method === 'GET' && url.pathname === '/received') return send(200, received);
+  if (req.method !== 'POST' || !url.pathname.startsWith('/hook/')) return send(404, {});
+  let data = '';
+  req.on('data', (c: Buffer) => (data += c.toString()));
+  req.on('end', () => {
+    try {
+      received.push({ path: url.pathname, body: JSON.parse(data), at: new Date().toISOString() });
+      if (received.length > 100) received.shift();
+      console.log(`Webhook: received ${url.pathname}`);
+      send(204, {});
+    } catch {
+      send(400, { error: 'invalid JSON' });
+    }
+  });
+}).listen(BASE + 5, () => console.log(`${'Webhook'.padEnd(10)} http://localhost:${BASE + 5}`));
+
 console.log(`
 Add these in Settings -> Services (or run: pnpm --filter @evictarr/server dev:mock:seed):
   Plex       http://localhost:${BASE + 0}  token ${f.PLEX_TOKEN}
@@ -205,4 +230,5 @@ Add these in Settings -> Services (or run: pnpm --filter @evictarr/server dev:mo
   Sonarr     http://localhost:${BASE + 2}  key   ${f.SONARR_KEY}
   Radarr     http://localhost:${BASE + 3}  key   ${f.RADARR_KEY}
   Radarr 4K  http://localhost:${BASE + 4}  key   ${f.RADARR4K_KEY}
+Notifications (Settings -> Notifications, type Webhook): http://localhost:${BASE + 5}/hook/test
 ${generated ? `Serving ${generated} extra generated movies.` : 'Set MOCK_ITEMS=5000 to add generated movies.'}`);
