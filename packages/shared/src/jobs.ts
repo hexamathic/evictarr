@@ -21,6 +21,13 @@ export const JobRunDto = z.object({
 });
 export type JobRunDto = z.infer<typeof JobRunDto>;
 
+/** Items per source (Plex library, Sonarr/Radarr instance, Tautulli library), by key. */
+export const SyncSourceCounts = z.record(
+  z.string(),
+  z.object({ label: z.string(), count: z.number() }),
+);
+export type SyncSourceCounts = z.infer<typeof SyncSourceCounts>;
+
 export const SyncStats = z.object({
   durationMs: z.number(),
   plexItems: z.number(),
@@ -31,6 +38,7 @@ export const SyncStats = z.object({
   ambiguous: z.number(),
   arrOnly: z.number(),
   removed: z.number(),
+  sources: SyncSourceCounts,
   warnings: z.array(z.string()),
 });
 export type SyncStats = z.infer<typeof SyncStats>;

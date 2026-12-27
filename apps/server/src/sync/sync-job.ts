@@ -1,7 +1,7 @@
-import { eq } from 'drizzle-orm';
-import { SYNC_SHRINK_ERROR_PREFIX, type SyncStats } from '@evictarr/shared';
+import { and, eq, gt } from 'drizzle-orm';
+import { SyncSourceCounts, type SyncStats } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
-import { mediaItem } from '../db/schema.js';
+import { actionLog, mediaItem } from '../db/schema.js';
 import { PlexClient, RadarrClient, SonarrClient, TautulliClient } from '../integrations/index.js';
 import type { TautulliMediaInfoRow } from '../integrations/tautulli/client.js';
 import { mediaLock } from '../jobs/media-lock.js';
@@ -13,12 +13,15 @@ import {
   type MediaRecord,
   type PlexSectionInput,
 } from './match.js';
+import { shrinkProblem, type SourceCounts } from './shrink.js';
 
 export class SyncError extends Error {}
 
 interface FetchedData {
   plex: PlexSectionInput[];
   tautulli: TautulliMediaInfoRow[];
+  /** Rows per Tautulli library, for the shrink check. */
+  tautulliLibraries: { sectionId: number; name: string; count: number }[];
   arr: ArrInstanceInput[];
   warnings: string[];
 }
@@ -38,18 +41,26 @@ async function fetchPlex(s: ServiceRow): Promise<PlexSectionInput[]> {
   );
 }
 
-async function fetchTautulli(s: ServiceRow): Promise<TautulliMediaInfoRow[]> {
+interface TautulliFetch {
+  rows: TautulliMediaInfoRow[];
+  libraries: FetchedData['tautulliLibraries'];
+}
+
+async function fetchTautulli(s: ServiceRow): Promise<TautulliFetch> {
   const client = new TautulliClient(conn(s));
   const libs = (await client.getLibraries()).filter(
     (l) => (l.section_type === 'movie' || l.section_type === 'show') && l.is_active !== 0,
   );
   // Sequential: Tautulli is often on modest hardware and this query is the heaviest one.
   const rows: TautulliMediaInfoRow[] = [];
+  const libraries: TautulliFetch['libraries'] = [];
   for (const lib of libs) {
     if (lib.section_id === null) continue;
-    rows.push(...(await client.getLibraryMediaInfo(lib.section_id)));
+    const libRows = await client.getLibraryMediaInfo(lib.section_id);
+    rows.push(...libRows);
+    libraries.push({ sectionId: lib.section_id, name: lib.section_name, count: libRows.length });
   }
-  return rows;
+  return { rows, libraries };
 }
 
 async function fetchArr(s: ServiceRow): Promise<ArrInstanceInput> {
@@ -86,7 +97,7 @@ export async function fetchAll(db: Db): Promise<FetchedData> {
 
   const results = await Promise.allSettled([
     Promise.all(plex.map(fetchPlex)).then((r) => r.flat()),
-    Promise.all(tautulli.map(fetchTautulli)).then((r) => r.flat()),
+    Promise.all(tautulli.map(fetchTautulli)),
     Promise.all(arrs.map(fetchArr)),
   ]);
   const errors = results.flatMap((r) =>
@@ -97,10 +108,16 @@ export async function fetchAll(db: Db): Promise<FetchedData> {
 
   const [p, t, a] = results as [
     PromiseFulfilledResult<PlexSectionInput[]>,
-    PromiseFulfilledResult<TautulliMediaInfoRow[]>,
+    PromiseFulfilledResult<TautulliFetch[]>,
     PromiseFulfilledResult<ArrInstanceInput[]>,
   ];
-  return { plex: p.value, tautulli: t.value, arr: a.value, warnings };
+  return {
+    plex: p.value,
+    tautulli: t.value.flatMap((r) => r.rows),
+    tautulliLibraries: t.value.flatMap((r) => r.libraries),
+    arr: a.value,
+    warnings,
+  };
 }
 
 const eqId = (id: number) => eq(mediaItem.id, id);
@@ -189,49 +206,79 @@ export async function runSync(db: Db, opts: SyncOptions = {}): Promise<SyncStats
   return mediaLock.run(() => syncLocked(db, opts));
 }
 
-/** Counts per source that are compared with the last successful sync. */
-const sourceCounts = (data: FetchedData) => ({
-  plexItems: data.plex.reduce((n, s) => n + s.items.length, 0),
-  arrItems: data.arr.reduce((n, a) => n + a.items.length, 0),
-  tautulliRows: data.tautulli.length,
-});
-const sourceLabels: Record<keyof ReturnType<typeof sourceCounts>, string> = {
-  plexItems: 'Plex',
-  arrItems: 'Sonarr/Radarr',
-  tautulliRows: 'Tautulli',
-};
+/** Counts per Plex library, Sonarr/Radarr instance and Tautulli library (see shrink.ts). */
+export function sourceCounts(data: FetchedData): SourceCounts {
+  const counts: SourceCounts = {};
+  for (const sec of data.plex) {
+    counts[`plex:${sec.sectionId}`] = {
+      label: `Plex library "${sec.sectionTitle}"`,
+      count: sec.items.length,
+    };
+  }
+  for (const a of data.arr) {
+    counts[`arr:${a.serviceId}`] = { label: a.serviceName, count: a.items.length };
+  }
+  for (const lib of data.tautulliLibraries) {
+    counts[`tautulli:${lib.sectionId}`] = {
+      label: `Tautulli library "${lib.name}"`,
+      count: lib.count,
+    };
+  }
+  return counts;
+}
 
-/**
- * A source that suddenly returns nothing or under half of what it returned last time is far more
- * likely broken (a token that lost library access, an unmounted disk) than right. Writing it
- * would mark most of the library as removed or unwatched, which then feeds deletion rules.
- */
-export function shrinkProblem(
-  previous: Partial<Record<string, unknown>> | null | undefined,
-  current: ReturnType<typeof sourceCounts>,
-): string | null {
-  if (!previous) return null;
-  const problems: string[] = [];
-  for (const key of Object.keys(current) as (keyof typeof current)[]) {
-    const before = typeof previous[key] === 'number' ? (previous[key] as number) : null;
-    const now = current[key];
-    if (before === null || before === 0) continue;
-    if (now === 0 || (before >= 10 && now < before / 2)) {
-      problems.push(`${sourceLabels[key]} returned ${now} items, ${before} last time`);
+/** Successful real deletes since `since`, counted against the source keys they belonged to. */
+function deletedSince(db: Db, since: string): Record<string, number> {
+  const rows = db
+    .select({ arrServiceId: actionLog.arrServiceId, plexSectionId: mediaItem.plexSectionId })
+    .from(actionLog)
+    .leftJoin(mediaItem, eq(actionLog.mediaItemId, mediaItem.id))
+    .where(
+      and(
+        eq(actionLog.action, 'delete'),
+        eq(actionLog.success, true),
+        eq(actionLog.dryRun, false),
+        gt(actionLog.ts, since),
+      ),
+    )
+    .all();
+  const out: Record<string, number> = {};
+  const bump = (k: string) => (out[k] = (out[k] ?? 0) + 1);
+  for (const r of rows) {
+    if (r.arrServiceId !== null) bump(`arr:${r.arrServiceId}`);
+    if (r.plexSectionId) {
+      bump(`plex:${r.plexSectionId}`);
+      // Tautulli section ids are Plex's.
+      bump(`tautulli:${r.plexSectionId}`);
     }
   }
-  return problems.length
-    ? `${SYNC_SHRINK_ERROR_PREFIX}${problems.join('; ')}. The cache was not changed. Check the services, or run the sync anyway if this is expected.`
-    : null;
+  return out;
+}
+
+function guardAgainstShrink(db: Db, current: SourceCounts) {
+  const last = lastRun(db, 'sync', 'success');
+  const previous = SyncSourceCounts.safeParse(
+    (last?.stats as Record<string, unknown> | null | undefined)?.sources,
+  );
+  if (!last || !previous.success) return; // first sync, or stats from before per-source counts
+  const services = enabledServices(db);
+  const hasType = (t: string) => services.some((s) => s.type === t);
+  const problem = shrinkProblem(previous.data, current, {
+    deletedSince: deletedSince(db, last.startedAt),
+    serviceActive: (key) => {
+      const [kind, id] = key.split(':');
+      if (kind === 'arr') return services.some((s) => String(s.id) === id);
+      return kind === 'plex' || kind === 'tautulli' ? hasType(kind) : false;
+    },
+  });
+  if (problem) throw new SyncError(problem);
 }
 
 async function syncLocked(db: Db, opts: SyncOptions): Promise<SyncStats> {
   const started = Date.now();
   const data = await fetchAll(db);
-  if (!opts.force) {
-    const problem = shrinkProblem(lastRun(db, 'sync', 'success')?.stats, sourceCounts(data));
-    if (problem) throw new SyncError(problem);
-  }
+  const sources = sourceCounts(data);
+  if (!opts.force) guardAgainstShrink(db, sources);
   const records = matchMedia(data);
   const { removed } = upsertMedia(db, records);
   const count = (s: MediaRecord['matchStatus']) =>
@@ -246,6 +293,7 @@ async function syncLocked(db: Db, opts: SyncOptions): Promise<SyncStats> {
     ambiguous: count('ambiguous'),
     arrOnly: count('arr_only'),
     removed,
+    sources,
     warnings: data.warnings,
   };
 }

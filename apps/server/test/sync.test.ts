@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { eq } from 'drizzle-orm';
 import { buildApp } from '../src/app.js';
 import type { AppContext } from '../src/context.js';
-import { jobRun, mediaItem } from '../src/db/schema.js';
+import { actionLog, jobRun, mediaItem } from '../src/db/schema.js';
 import { createService } from '../src/services/service-repo.js';
 import { runSync, upsertMedia } from '../src/sync/sync-job.js';
 import { JobAlreadyRunningError, failInterruptedRuns, runJob } from '../src/jobs/runner.js';
@@ -167,22 +167,73 @@ describe('runSync', () => {
     expect(active()).toHaveLength(before);
   });
 
-  it('stops when a source suddenly returns nothing, unless forced', async () => {
+  it('stops when one Plex library comes back empty, even if the total looks fine', async () => {
     addAllServices();
     const first = await ctx.scheduler.trigger('sync', 'manual');
     expect(first.status).toBe('success');
     const before = active().length;
 
-    // Plex lost access to its libraries: every item would look removed and unwatched.
-    server.use(...plexHandlers(f.PLEX_URL, f.PLEX_TOKEN, { '1': [], '2': [] }));
+    // Plex lost access to the TV library only: the shows would look removed and unwatched.
+    server.use(...plexHandlers(f.PLEX_URL, f.PLEX_TOKEN, { '1': f.plexMovies, '2': [] }));
     const stopped = await ctx.scheduler.trigger('sync', 'manual');
     expect(stopped.status).toBe('failed');
-    expect(stopped.error).toMatch(/^Sync stopped: Plex returned 0 items, 6 last time/);
+    expect(stopped.error).toMatch(
+      /^Sync stopped: Plex library "TV Shows" returned 0 items, 2 last time/,
+    );
+    expect(stopped.error).toMatch(/Tautulli library "TV Shows"|TV Shows/);
     expect(active()).toHaveLength(before);
 
     const forced = await ctx.scheduler.trigger('sync', 'manual', { force: true });
     expect(forced.status).toBe('success');
-    expect(active().every((r) => r.plexRatingKey === null)).toBe(true);
+    expect(
+      active()
+        .filter((r) => r.type === 'series')
+        .every((r) => r.plexRatingKey === null),
+    ).toBe(true);
+  });
+
+  it("does not count the user's own deletes as a shrinking source", async () => {
+    const { radarr4k } = addAllServices();
+    await ctx.scheduler.trigger('sync', 'manual');
+    // Both Radarr 4K movies were deleted through Evictarr (logged), and are gone from Radarr 4K.
+    for (const m of f.radarr4kMovies) {
+      ctx.db
+        .insert(actionLog)
+        .values({
+          action: 'delete',
+          actor: 'test',
+          title: m.title,
+          arrServiceId: radarr4k.id,
+          arrId: m.id,
+          dryRun: false,
+          success: true,
+        })
+        .run();
+    }
+    server.use(...radarrHandlers(f.RADARR4K_URL, f.RADARR4K_KEY, []));
+    const run = await ctx.scheduler.trigger('sync', 'manual');
+    expect(run.status, run.error ?? '').toBe('success');
+  });
+
+  it('accepts force through the API', async () => {
+    addAllServices();
+    await ctx.scheduler.trigger('sync', 'manual');
+    server.use(...plexHandlers(f.PLEX_URL, f.PLEX_TOKEN, { '1': f.plexMovies, '2': [] }));
+    const app = await buildApp(ctx);
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/jobs/sync/run',
+      payload: { force: true },
+    });
+    expect(res.statusCode).toBe(202);
+    await vi.waitFor(() => expect(ctx.scheduler.info()[0]!.running).toBe(false));
+    expect(ctx.scheduler.info()[0]!.lastRun).toMatchObject({ status: 'success' });
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/api/jobs/sync/run',
+      payload: { force: true, extra: 1 },
+    });
+    expect(bad.statusCode).toBe(400);
   });
 
   it('fails clearly with no services, and warns when Plex/Tautulli are missing', async () => {
