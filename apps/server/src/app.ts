@@ -62,7 +62,9 @@ export async function buildApp(ctx: AppContext, opts: BuildAppOptions = {}) {
   app.setNotFoundHandler((req, reply) => {
     // Unknown API routes are real 404s; everything else is a client-side route of the SPA.
     if (req.url.startsWith('/api/') || req.url === '/api' || !hasUi || req.method !== 'GET') {
-      return reply.code(404).send({ error: 'NotFound', message: `Route ${req.method} ${req.url} not found` });
+      return reply
+        .code(404)
+        .send({ error: 'NotFound', message: `Route ${req.method} ${req.url} not found` });
     }
     return reply.type('text/html').sendFile('index.html');
   });

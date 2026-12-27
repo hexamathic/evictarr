@@ -77,8 +77,7 @@ export class HttpClient {
       );
     }
     if (!res.ok) {
-      const hint =
-        res.status === 401 || res.status === 403 ? ' (check the API key / token)' : '';
+      const hint = res.status === 401 || res.status === 403 ? ' (check the API key / token)' : '';
       throw new IntegrationError(
         this.opts.service,
         `${this.opts.service} returned HTTP ${res.status}${hint}`,

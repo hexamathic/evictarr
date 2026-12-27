@@ -15,7 +15,12 @@ describe('ServiceInput', () => {
     expect(r.success).toBe(false);
   });
   it('defaults enabled to true', () => {
-    const r = ServiceInput.parse({ type: 'plex', name: 'Plex', url: 'http://plex:32400', apiKey: 't' });
+    const r = ServiceInput.parse({
+      type: 'plex',
+      name: 'Plex',
+      url: 'http://plex:32400',
+      apiKey: 't',
+    });
     expect(r.enabled).toBe(true);
   });
 });

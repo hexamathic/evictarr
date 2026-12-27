@@ -23,7 +23,13 @@ describe('database', () => {
     const { db } = createTestContext();
     const row = db
       .insert(actionLog)
-      .values({ action: 'dry_run_delete', actor: 'test', title: 'Movie', dryRun: true, success: true })
+      .values({
+        action: 'dry_run_delete',
+        actor: 'test',
+        title: 'Movie',
+        dryRun: true,
+        success: true,
+      })
       .returning()
       .get();
     expect(() =>

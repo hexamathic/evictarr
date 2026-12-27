@@ -190,4 +190,3 @@ export const user = sqliteTable('user', {
   passwordHash: text('password_hash').notNull(),
   createdAt: timestamp('created_at').notNull().default(now),
 });
-

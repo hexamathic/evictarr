@@ -26,7 +26,9 @@ async function main() {
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
   await app.listen({ port: config.port, host: config.host });
-  app.log.info(`Evictarr ${version} listening on ${config.host}:${config.port} (config: ${config.configDir})`);
+  app.log.info(
+    `Evictarr ${version} listening on ${config.host}:${config.port} (config: ${config.configDir})`,
+  );
 }
 
 main().catch((err) => {

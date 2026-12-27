@@ -4,3 +4,4 @@ coverage/
 apps/server/drizzle/
 apps/web/src/routeTree.gen.ts
 LICENSE
+docs/PLAN.md
