@@ -34,6 +34,7 @@ pnpm install
 pnpm dev        # API on :7474, UI on :5173
 pnpm dev:mock   # optional: a fake Plex/Tautulli/Sonarr/Radarr stack to try it without real servers
 pnpm test
+pnpm test:e2e   # Playwright against the mock stack (needs `pnpm --filter @evictarr/e2e exec playwright install chromium` once)
 ```
 
 See [CLAUDE.md](CLAUDE.md) for all commands and the repo layout.
