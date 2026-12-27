@@ -93,7 +93,8 @@ export const fields = [
     label: 'Play count',
     source: 'watch',
     type: 'number',
-    description: 'Tautulli play count (all users) when available, otherwise the Plex view count.',
+    description:
+      'The higher of the Tautulli play count (all users) and the Plex view count. Empty if neither is known.',
     get: (s) => s.playCount,
   },
   {

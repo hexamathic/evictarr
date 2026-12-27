@@ -25,7 +25,7 @@ export function toRuleSubject(row: Row): RuleSubject {
     tautulliLastPlayed: row.tautulliLastPlayed,
     tautulliPlayCount: row.tautulliPlayCount,
     lastWatchedAt: maxIso(row.tautulliLastPlayed, row.plexLastViewedAt),
-    playCount: row.tautulliPlayCount ?? row.plexViewCount,
+    playCount: maxCount(row.tautulliPlayCount, row.plexViewCount),
     arrAddedAt: row.arrAddedAt,
     sizeBytes: row.sizeBytes,
     releaseDate: row.releaseDate,
@@ -37,6 +37,16 @@ export function toRuleSubject(row: Row): RuleSubject {
     status: str(f.status),
     rating: num(f.rating),
   };
+}
+
+/**
+ * The higher of the two play counts. Tautulli only knows plays since it was installed, so its 0
+ * must not hide Plex's count (that would make watched titles look unwatched).
+ */
+export function maxCount(a: number | null, b: number | null): number | null {
+  if (a === null) return b;
+  if (b === null) return a;
+  return Math.max(a, b);
 }
 
 export function toMediaDto(row: Row, serviceNames: Map<number, string>): MediaItemDto {
@@ -57,7 +67,7 @@ export function toMediaDto(row: Row, serviceNames: Map<number, string>): MediaIt
     tautulliLastPlayed: row.tautulliLastPlayed,
     tautulliPlayCount: row.tautulliPlayCount,
     lastWatchedAt: maxIso(row.tautulliLastPlayed, row.plexLastViewedAt),
-    playCount: row.tautulliPlayCount ?? row.plexViewCount,
+    playCount: maxCount(row.tautulliPlayCount, row.plexViewCount),
     arrServiceId: row.arrServiceId,
     arrServiceName: row.arrServiceId !== null ? (serviceNames.get(row.arrServiceId) ?? null) : null,
     arrId: row.arrId,
