@@ -7,7 +7,6 @@ import { changesTimers, shiftedDeleteAt } from './timers.js';
 
 export type ListRow = typeof list.$inferSelect;
 
-
 export function listStats(db: Db, listIds: number[]): Map<number, ListStats> {
   const stats = new Map<number, ListStats>(
     listIds.map((id) => [

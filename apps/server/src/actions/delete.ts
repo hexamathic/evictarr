@@ -1,10 +1,9 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, or } from 'drizzle-orm';
 import type { ActionItemResult, ListItemActionResult } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
-import { listItem, mediaItem, service } from '../db/schema.js';
+import { actionLog, exclusion, listItem, mediaItem, service } from '../db/schema.js';
 import { IntegrationError, RadarrClient, SonarrClient } from '../integrations/index.js';
 import { mediaLock } from '../jobs/media-lock.js';
-import { excludedIds } from '../lists/evaluate-list.js';
 import { isDeletable } from '../media/subject.js';
 import { getSettings } from '../settings.js';
 import { logAction, logUnknownItem } from './log.js';
@@ -36,11 +35,30 @@ export interface DeleteRequest {
   /** If given, the request is refused unless the dry run setting still has this value. */
   expectDryRun?: boolean;
   /**
-   * Extra check run right before each item is deleted (or dry-run deleted). Returns a reason to
-   * skip the item, or null to go ahead. Automatic deletion uses this to re-check the rules
-   * against fresh Tautulli/Plex data.
+   * Extra check run before each item is deleted (or dry-run deleted). Returns a reason to skip
+   * the item, or null to go ahead. Automatic deletion uses this to re-check the rules against
+   * fresh Tautulli/Plex data. Whitelists and list membership are checked again after it.
    */
   precheck?: (row: MediaRow) => Promise<string | null>;
+  /**
+   * Synchronous check run with the whitelist and membership checks: before the precheck, after
+   * it, and immediately before the DELETE (no await in between). Returns a reason to skip.
+   */
+  finalCheck?: (row: MediaRow) => string | null;
+  /** Stricter limits than the settings for this request (the auto-delete job's remaining budget). */
+  limits?: { maxItems: number; maxBytes: number };
+  /**
+   * Don't log a refusal again when the last entry by this actor for the item and list was the
+   * same refusal, so an hourly job does not repeat itself in the Activity log.
+   */
+  quietRepeats?: boolean;
+  /** Extra details stored with every log entry of an item. */
+  logDetails?: (row: MediaRow) => Record<string, unknown>;
+}
+
+export interface DeleteRunResult extends ListItemActionResult {
+  /** Bytes deleted (or that would have been, in dry run), as Sonarr/Radarr reported them. */
+  usedBytes: number;
 }
 
 /**
@@ -48,7 +66,8 @@ export interface DeleteRequest {
  * - Dry run (the default) never calls Sonarr/Radarr; it logs `dry_run_delete` instead. The
  *   setting is re-read before every item, so turning dry run on stops a running batch.
  * - Whitelisted items (globally or for the list) are never deleted, and list-driven deletes only
- *   touch items that are active on that list.
+ *   touch items that are active on that list. Both are read per item, before and after the
+ *   precheck and again right before the DELETE, so a whitelist added mid-run is honoured.
  * - The per-run caps (count and GB) refuse the whole request up front when exceeded, and the GB
  *   cap is checked again against the size Sonarr/Radarr reports right before each delete.
  * - Only items matched to exactly one Sonarr/Radarr item are deleted, via its API with
@@ -60,12 +79,23 @@ export interface DeleteRequest {
  *   `delete_attempt` row, so even a crash right after the request leaves a trace.
  */
 export async function deleteMediaItems(db: Db, req: DeleteRequest): Promise<ListItemActionResult> {
-  return mediaLock.tryRun('A library sync or another delete is running; try again shortly', () =>
-    runDelete(db, req),
+  const { usedBytes: _used, ...result } = await mediaLock.tryRun(
+    'A library sync or another delete is running; try again shortly',
+    () => runDelete(db, req),
   );
+  return result;
 }
 
-async function runDelete(db: Db, req: DeleteRequest): Promise<ListItemActionResult> {
+/**
+ * The same, for a caller that already holds the media lock for a longer run (the auto-delete
+ * job holds it across all lists, so no sync or manual delete can slip in between).
+ */
+export async function deleteMediaItemsLocked(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
+  if (!mediaLock.busy) throw new Error('deleteMediaItemsLocked needs the media lock');
+  return runDelete(db, req);
+}
+
+async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
   const settings = getSettings(db);
   const startedDry = settings['deletion.dryRun'];
   // Checked inside the lock, from the same read the batch starts with.
@@ -82,8 +112,11 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<ListItemActionResu
     : [];
   const byId = new Map(rows.map((r) => [r.id, r]));
 
-  const maxItems = settings['deletion.maxItemsPerRun'];
-  const maxBytes = settings['deletion.maxGbPerRun'] * GB;
+  const maxItems = Math.min(settings['deletion.maxItemsPerRun'], req.limits?.maxItems ?? Infinity);
+  const maxBytes = Math.min(
+    settings['deletion.maxGbPerRun'] * GB,
+    req.limits?.maxBytes ?? Infinity,
+  );
   const totalBytes = rows.reduce((s, r) => s + (r.sizeBytes ?? 0), 0);
   if (ids.length > maxItems) {
     throw new DeletionCapError(
@@ -103,19 +136,6 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<ListItemActionResu
       .all()
       .map((s) => [s.id, s]),
   );
-  const excluded = excludedIds(db, req.listId);
-  const activeOnList =
-    req.listId === null
-      ? null
-      : new Set(
-          db
-            .select({ mediaItemId: listItem.mediaItemId })
-            .from(listItem)
-            .where(and(eq(listItem.listId, req.listId), eq(listItem.status, 'active')))
-            .all()
-            .map((r) => r.mediaItemId),
-        );
-
   const results: ActionItemResult[] = [];
   /** Bytes deleted (or that would be) so far, using the size Sonarr/Radarr reported. */
   let usedBytes = 0;
@@ -129,28 +149,35 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<ListItemActionResu
       results.push({ mediaItemId: id, title: `#${id}`, ok: false, message: 'Item not found' });
       continue;
     }
+    const extra = req.logDetails?.(row) ?? {};
     const fail = (message: string, details: Record<string, unknown> = {}) => {
+      results.push({ mediaItemId: id, title: row.title, ok: false, message });
+      const action = dryRun ? 'dry_run_delete' : 'delete';
+      if (req.quietRepeats && repeatsLastEntry(db, req, row.id, action, message)) return;
       logAction(db, {
-        action: dryRun ? 'dry_run_delete' : 'delete',
+        action,
         actor: req.actor,
         media: row,
         listId: req.listId,
         dryRun,
         success: false,
-        details: { error: message, ...details },
+        details: { error: message, ...extra, ...details },
       });
-      results.push({ mediaItemId: id, title: row.title, ok: false, message });
     };
-
-    const problem =
-      validate(row, services) ??
-      (excluded.has(row.id) ? 'Whitelisted, so it is never deleted' : null) ??
-      (activeOnList && !activeOnList.has(row.id)
+    /** Whitelists, list membership and the caller's check, read fresh every time. */
+    const gate = () =>
+      (isWhitelisted(db, row.id, req.listId) ? 'Whitelisted, so it is never deleted' : null) ??
+      (req.listId !== null && !isActiveOnList(db, req.listId, row.id)
         ? 'Not on this list (it was whitelisted, dropped off or already deleted)'
         : null) ??
-      (req.precheck ? await req.precheck(row) : null);
+      req.finalCheck?.(row) ??
+      null;
+
+    // Refusals before anything is sent to Sonarr/Radarr are marked `skipped`.
+    let problem = validate(row, services) ?? gate();
+    if (!problem && req.precheck) problem = (await req.precheck(row)) ?? gate();
     if (problem) {
-      fail(problem);
+      fail(problem, { skipped: true });
       continue;
     }
     const svc = services.get(row.arrServiceId!)!;
@@ -167,7 +194,7 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<ListItemActionResu
         listId: req.listId,
         dryRun: true,
         success: true,
-        details: { service: svc.name, wouldRequest: request },
+        details: { service: svc.name, wouldRequest: request, ...extra },
       });
       results.push({
         mediaItemId: id,
@@ -193,6 +220,12 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<ListItemActionResu
           }
         },
         (bytes) => {
+          // Last checks with no await before the DELETE: dry run turned on, whitelisted or
+          // dropped off the list while the checks above were waiting on the network.
+          if (getSettings(db)['deletion.dryRun'])
+            throw new DeleteRefusedError('Dry run was turned on during this run; not deleted');
+          const late = gate();
+          if (late) throw new DeleteRefusedError(late);
           // Logged before the request, so a crash between the DELETE and the result row can
           // never leave a real delete unrecorded (the log is append-only, so the outcome is a
           // second row pointing back here).
@@ -203,7 +236,7 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<ListItemActionResu
             listId: req.listId,
             dryRun: false,
             success: false,
-            details: { service: svc.name, request },
+            details: { service: svc.name, request, ...extra },
           });
         },
       );
@@ -232,6 +265,7 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<ListItemActionResu
           request,
           addImportExclusion: req.addImportExclusion,
           attemptId,
+          ...extra,
         },
       });
       tx.update(listItem)
@@ -258,7 +292,64 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<ListItemActionResu
     succeeded: results.filter((r) => r.ok).length,
     failed: results.filter((r) => !r.ok).length,
     results,
+    usedBytes,
   };
+}
+
+/** An unexpired whitelist entry for the item, global or (when listId is set) for that list. */
+function isWhitelisted(db: Db, mediaItemId: number, listId: number | null): boolean {
+  const now = new Date().toISOString();
+  return !!db
+    .select({ id: exclusion.id })
+    .from(exclusion)
+    .where(
+      and(
+        eq(exclusion.mediaItemId, mediaItemId),
+        listId === null
+          ? isNull(exclusion.listId)
+          : or(isNull(exclusion.listId), eq(exclusion.listId, listId)),
+        or(isNull(exclusion.expiresAt), gt(exclusion.expiresAt, now)),
+      ),
+    )
+    .get();
+}
+
+function isActiveOnList(db: Db, listId: number, mediaItemId: number): boolean {
+  return !!db
+    .select({ id: listItem.id })
+    .from(listItem)
+    .where(
+      and(
+        eq(listItem.listId, listId),
+        eq(listItem.mediaItemId, mediaItemId),
+        eq(listItem.status, 'active'),
+      ),
+    )
+    .get();
+}
+
+/** True when the newest entry by this actor for the item (and list) is the same refusal. */
+function repeatsLastEntry(
+  db: Db,
+  req: DeleteRequest,
+  mediaItemId: number,
+  action: 'delete' | 'dry_run_delete',
+  message: string,
+): boolean {
+  const last = db
+    .select()
+    .from(actionLog)
+    .where(
+      and(
+        eq(actionLog.actor, req.actor),
+        eq(actionLog.mediaItemId, mediaItemId),
+        req.listId === null ? undefined : eq(actionLog.listId, req.listId),
+      ),
+    )
+    .orderBy(desc(actionLog.id))
+    .limit(1)
+    .get();
+  return !!last && last.action === action && !last.success && last.details?.error === message;
 }
 
 function validate(row: MediaRow, services: Map<number, ServiceRow>): string | null {

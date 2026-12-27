@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const JobName = z.enum(['sync']);
+export const JobName = z.enum(['sync', 'auto-delete', 'lists']);
 export type JobName = z.infer<typeof JobName>;
 
 export const JobStatus = z.enum(['running', 'success', 'failed']);
@@ -39,6 +39,8 @@ export const SyncStats = z.object({
   arrOnly: z.number(),
   removed: z.number(),
   sources: SyncSourceCounts,
+  /** "Sync anyway": the shrink check was skipped. Auto-delete waits for a normal sync after it. */
+  forced: z.boolean().optional(),
   warnings: z.array(z.string()),
 });
 export type SyncStats = z.infer<typeof SyncStats>;
@@ -48,6 +50,8 @@ export const JobInfoDto = z.object({
   label: z.string(),
   running: z.boolean(),
   nextRunAt: z.string().nullable(),
+  /** Why the job is idle or paused (e.g. "No list has auto-delete on"), or null. */
+  note: z.string().nullable(),
   lastRun: JobRunDto.nullable(),
 });
 export type JobInfoDto = z.infer<typeof JobInfoDto>;

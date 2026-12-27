@@ -1,0 +1,130 @@
+import { eq } from 'drizzle-orm';
+import { evaluate } from '@evictarr/shared';
+import type { Db } from '../db/client.js';
+import { mediaItem, type list } from '../db/schema.js';
+import { IntegrationError, PlexClient, TautulliClient } from '../integrations/index.js';
+import { unixToIso } from '../integrations/http.js';
+import { inListScope } from '../lists/evaluate-list.js';
+import { toRuleSubject } from '../media/subject.js';
+import { enabledServices } from '../services/service-repo.js';
+
+type MediaRow = typeof mediaItem.$inferSelect;
+type ListRow = typeof list.$inferSelect;
+
+/** The watch columns the fresh re-check can update. */
+export interface WatchData {
+  plexViewCount: number | null;
+  plexLastViewedAt: string | null;
+  tautulliPlayCount: number | null;
+  tautulliLastPlayed: string | null;
+}
+
+/** Fresh values from one source; undefined = that source was not asked. */
+export type FreshWatch = Partial<WatchData>;
+
+const laterIso = (a: string | null, b: string | null | undefined) =>
+  b === undefined || b === null ? a : a === null || b > a ? b : a;
+const higher = (a: number | null, b: number | null | undefined) =>
+  b === undefined || b === null ? a : a === null ? b : Math.max(a, b);
+
+/**
+ * Combine cached and fresh watch data. Plays and dates only ever grow, so each field takes the
+ * later date / higher count: a play the cache missed is never hidden by an older or partial
+ * fresh value (which would make the item look less watched). Pure.
+ */
+export function mergeWatch(cached: WatchData, fresh: FreshWatch): WatchData {
+  return {
+    plexViewCount: higher(cached.plexViewCount, fresh.plexViewCount),
+    plexLastViewedAt: laterIso(cached.plexLastViewedAt, fresh.plexLastViewedAt),
+    tautulliPlayCount: higher(cached.tautulliPlayCount, fresh.tautulliPlayCount),
+    tautulliLastPlayed: laterIso(cached.tautulliLastPlayed, fresh.tautulliLastPlayed),
+  };
+}
+
+const watchKeys = [
+  'plexViewCount',
+  'plexLastViewedAt',
+  'tautulliPlayCount',
+  'tautulliLastPlayed',
+] as const satisfies readonly (keyof WatchData)[];
+
+export const watchChanged = (a: WatchData, b: WatchData) => watchKeys.some((k) => a[k] !== b[k]);
+
+export class RecheckError extends Error {}
+
+/**
+ * Ask Plex and Tautulli about one item right now (one request each). Items without a Plex
+ * ratingKey (only in Sonarr/Radarr) have no watch data anywhere, so nothing is fetched. Any error
+ * is thrown: the caller skips the item rather than delete on old data.
+ */
+export async function fetchFreshWatch(db: Db, row: MediaRow): Promise<FreshWatch> {
+  const key = row.plexRatingKey;
+  if (!key) return {};
+  const [plex] = enabledServices(db, 'plex');
+  const [tautulli] = enabledServices(db, 'tautulli');
+  const fresh: FreshWatch = {};
+  try {
+    if (plex) {
+      const meta = await new PlexClient({ url: plex.url, apiKey: plex.apiKey }).getMetadata(key);
+      if (!meta) throw new RecheckError('Plex no longer has this item; run a sync first');
+      fresh.plexViewCount = meta.viewCount ?? 0;
+      fresh.plexLastViewedAt = unixToIso(meta.lastViewedAt);
+    }
+    if (tautulli) {
+      const history = await new TautulliClient({
+        url: tautulli.url,
+        apiKey: tautulli.apiKey,
+      }).getItemHistory(key, row.type);
+      fresh.tautulliPlayCount = history.plays;
+      fresh.tautulliLastPlayed = unixToIso(history.lastPlayed);
+    }
+  } catch (err) {
+    if (err instanceof RecheckError) throw err;
+    // IntegrationError messages never contain keys or URLs with keys.
+    const reason = err instanceof IntegrationError ? err.message : 'unexpected error';
+    throw new RecheckError(`Could not re-check the watch history (${reason}), so it was skipped`);
+  }
+  return fresh;
+}
+
+export interface RecheckOutcome {
+  /** Why the item must not be deleted, or null if it still matches. */
+  problem: string | null;
+  /** True when the fresh data differed from the cache (and the cache was updated). */
+  updated: boolean;
+}
+
+/**
+ * The fresh re-check before an automatic delete: fetch the item's watch data now, store it in
+ * the cache if it changed (so the list's next evaluation sees it too), and evaluate the list's
+ * rules against the updated item.
+ */
+export async function recheckItem(
+  db: Db,
+  listRow: ListRow,
+  row: MediaRow,
+  now = Date.now(),
+): Promise<RecheckOutcome> {
+  let fresh: FreshWatch;
+  try {
+    fresh = await fetchFreshWatch(db, row);
+  } catch (err) {
+    return { problem: (err as Error).message, updated: false };
+  }
+  const merged = mergeWatch(row, fresh);
+  const updated = watchChanged(row, merged);
+  if (updated) db.update(mediaItem).set(merged).where(eq(mediaItem.id, row.id)).run();
+  const current = { ...row, ...merged };
+  if (!inListScope(listRow, current)) {
+    return { problem: 'No longer within the list’s libraries or instances', updated };
+  }
+  if (!evaluate(listRow.rules, toRuleSubject(current), now)) {
+    return {
+      problem: updated
+        ? 'No longer matches the list rules with fresh Tautulli/Plex data (watched since the last sync)'
+        : 'No longer matches the list rules',
+      updated,
+    };
+  }
+  return { problem: null, updated };
+}

@@ -2,45 +2,115 @@ import { Cron } from 'croner';
 import type { FastifyBaseLogger } from 'fastify';
 import type { JobInfoDto, JobName, JobRunDto, JobRunInput, JobTrigger } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
+import { list } from '../db/schema.js';
 import { getSetting } from '../settings.js';
 import { runSync } from '../sync/sync-job.js';
 import { evaluateAllLists } from '../lists/evaluate-list.js';
+import { scheduleDueAt } from '../lists/schedule.js';
 import { enabledServices } from '../services/service-repo.js';
+import { autoDeleteLists, autoDeletePause, runAutoDelete } from './auto-delete.js';
 import { isJobRunning, lastRun, runJob, toJobRunDto } from './runner.js';
 
 const HOUR = 60 * 60 * 1000;
 const RETRY_AFTER_FAILURE_MS = HOUR;
 
+type ListRow = typeof list.$inferSelect;
+
+interface RunContext {
+  trigger: JobTrigger;
+  now: Date;
+}
+
 interface JobDef {
   label: string;
-  run: (db: Db, input: JobRunInput) => Promise<Record<string, unknown>>;
-  /** Interval between scheduled runs, read fresh each tick so setting changes apply at once. */
-  intervalMs: (db: Db) => number;
+  run: (db: Db, input: JobRunInput, ctx: RunContext) => Promise<Record<string, unknown>>;
+  /** Whether there is anything for the job to do; a job with nothing to do is never due. */
+  idleReason: (db: Db) => string | null;
+  /**
+   * When the job is next due. Interval jobs: `intervalMs` after the last run (a failed run is
+   * retried after at most an hour). Others compute it themselves.
+   */
+  intervalMs?: (db: Db) => number;
+  dueAt?: (db: Db) => number | null;
+  /** Started right after a successful run of this job, if it has something to do. */
+  then?: JobName;
+  /** Shown on the Tasks page, e.g. why auto-delete is paused. */
+  note?: (db: Db) => string | null;
 }
+
+const hasSchedule = (l: ListRow) => l.schedule !== null;
+
+const evaluationStats = (lists: ReturnType<typeof evaluateAllLists>) => ({
+  lists: lists.results.length,
+  listItemsAdded: lists.results.reduce((n, r) => n + r.added, 0),
+  listItemsRemoved: lists.results.reduce((n, r) => n + r.removed, 0),
+});
 
 const jobs: Record<JobName, JobDef> = {
   sync: {
     label: 'Library sync',
-    // Lists are re-evaluated after every successful sync, against the fresh cache.
-    run: async (db, input) => {
+    // Lists without their own schedule are re-evaluated after every successful sync.
+    run: async (db, input, { now }) => {
       const stats = await runSync(db, { force: input.force });
-      const lists = evaluateAllLists(db);
+      const lists = evaluateAllLists(db, now, (l) => !hasSchedule(l));
       return {
         ...stats,
-        lists: lists.results.length,
-        listItemsAdded: lists.results.reduce((n, r) => n + r.added, 0),
-        listItemsRemoved: lists.results.reduce((n, r) => n + r.removed, 0),
+        ...evaluationStats(lists),
         warnings: [...stats.warnings, ...lists.errors],
       };
     },
+    idleReason: (db) =>
+      enabledServices(db).length === 0 ? 'No services are configured or enabled' : null,
     intervalMs: (db) => getSetting(db, 'sync.intervalHours') * HOUR,
+    // After runSync has returned and released the media lock (decision 29).
+    then: 'auto-delete',
+  },
+  'auto-delete': {
+    label: 'Automatic deletion',
+    run: async (db, _input, { now }) => {
+      const { items: _items, ...stats } = await runAutoDelete(db, now.getTime());
+      return stats;
+    },
+    idleReason: (db) =>
+      autoDeleteLists(db).length === 0 ? 'No enabled list has auto-delete on' : null,
+    intervalMs: () => HOUR,
+    note: (db) => (autoDeleteLists(db).length === 0 ? null : autoDeletePause(db)),
+  },
+  lists: {
+    label: 'Scheduled list evaluation',
+    // Scheduled runs evaluate the lists whose cron time has passed; "Run now" evaluates every
+    // enabled list.
+    run: async (db, _input, { trigger, now }) => {
+      const lists = evaluateAllLists(db, now, (l) =>
+        trigger === 'manual' ? true : listDueAt(l) !== null && listDueAt(l)! <= now.getTime(),
+      );
+      return { ...evaluationStats(lists), warnings: lists.errors };
+    },
+    idleReason: (db) =>
+      scheduledLists(db).length === 0 ? 'No enabled list has its own schedule' : null,
+    dueAt: (db) => {
+      const times = scheduledLists(db)
+        .map(listDueAt)
+        .filter((t): t is number => t !== null);
+      return times.length ? Math.min(...times) : null;
+    },
   },
 };
 
+const scheduledLists = (db: Db) =>
+  db
+    .select()
+    .from(list)
+    .all()
+    .filter((l) => l.enabled && hasSchedule(l));
+
+const listDueAt = (l: ListRow) => scheduleDueAt(l.schedule!, l.lastEvaluatedAt, l.createdAt);
+
 /**
  * In-process scheduler. A cron tick every few minutes checks whether each job is due, based on
- * the last run in job_run. This survives restarts (no run is missed or repeated) and picks up
- * interval changes without re-creating cron jobs.
+ * the last run in job_run (and, for scheduled lists, their last evaluation). This survives
+ * restarts (no run is missed or repeated) and picks up setting changes without re-creating cron
+ * jobs.
  */
 export class Scheduler {
   private cron: Cron | null = null;
@@ -66,30 +136,32 @@ export class Scheduler {
     this.cron = null;
   }
 
-  /**
-   * When a job is next due: `interval` after the last successful run, but a failed attempt is
-   * retried after at most an hour (a service being down briefly should not stall the cache).
-   */
+  /** When a job is next due, or null if it has never run (interval jobs) / nothing to do. */
   dueAt(job: JobName): number | null {
+    const def = jobs[job];
+    if (def.dueAt) return def.dueAt(this.db);
     const last = lastRun(this.db, job);
     if (!last) return null;
-    const interval = jobs[job].intervalMs(this.db);
+    const interval = def.intervalMs!(this.db);
     const wait = last.status === 'failed' ? Math.min(interval, RETRY_AFTER_FAILURE_MS) : interval;
     return Date.parse(last.startedAt) + wait;
   }
 
   nextRunAt(job: JobName): string | null {
-    const due = this.dueAt(job);
-    if (due === null) return null;
+    if (jobs[job].idleReason(this.db)) return null;
+    const due = this.dueAt(job) ?? Date.now();
     // Next cron tick at or after the due time.
     const next = this.cron?.nextRun(new Date(Math.max(due, Date.now()) - 1));
     return (next ?? new Date(due)).toISOString();
   }
 
   isDue(job: JobName, now = Date.now()): boolean {
-    if (job === 'sync' && enabledServices(this.db).length === 0) return false;
+    const def = jobs[job];
+    if (def.idleReason(this.db)) return false;
     const due = this.dueAt(job);
-    return due === null || now >= due;
+    // Interval jobs that never ran are due; jobs with their own times are due when one passed.
+    if (due === null) return !def.dueAt;
+    return now >= due;
   }
 
   async tick(trigger: JobTrigger = 'schedule') {
@@ -103,20 +175,36 @@ export class Scheduler {
 
   async trigger(job: JobName, trigger: JobTrigger, input: JobRunInput = {}): Promise<JobRunDto> {
     this.log?.info({ job, trigger, ...input }, 'job started');
-    const run = await runJob(this.db, job, trigger, () => jobs[job].run(this.db, input));
+    const def = jobs[job];
+    const run = await runJob(this.db, job, trigger, () =>
+      def.run(this.db, input, { trigger, now: new Date() }),
+    );
     if (run.status === 'failed') this.log?.warn({ job, error: run.error }, 'job failed');
     else this.log?.info({ job, stats: run.stats }, 'job finished');
+    const next = def.then;
+    if (
+      run.status === 'success' &&
+      next &&
+      !jobs[next].idleReason(this.db) &&
+      !isJobRunning(this.db, next)
+    ) {
+      await this.trigger(next, trigger).catch((err) =>
+        this.log?.error({ err, job: next }, 'job failed to start'),
+      );
+    }
     return run;
   }
 
   info(): JobInfoDto[] {
     return (Object.keys(jobs) as JobName[]).map((job) => {
       const last = lastRun(this.db, job);
+      const def = jobs[job];
       return {
         job,
-        label: jobs[job].label,
+        label: def.label,
         running: isJobRunning(this.db, job),
         nextRunAt: this.nextRunAt(job),
+        note: def.idleReason(this.db) ?? def.note?.(this.db) ?? null,
         lastRun: last ? toJobRunDto(last) : null,
       };
     });

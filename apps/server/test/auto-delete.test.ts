@@ -1,0 +1,469 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { and, eq } from 'drizzle-orm';
+import { buildApp, type App } from '../src/app.js';
+import type { AppContext } from '../src/context.js';
+import { actionLog, exclusion, jobRun, listItem, mediaItem, setting } from '../src/db/schema.js';
+import { runSync } from '../src/sync/sync-job.js';
+import { setSettings } from '../src/settings.js';
+import { AUTO_DELETE_ACTOR, autoDeletePause, runAutoDelete } from '../src/jobs/auto-delete.js';
+import { server } from './msw/server.js';
+import { allHandlers, requestLog } from './msw/handlers.js';
+import * as f from './msw/fixtures.js';
+import { addFixtureServices, createTestContext } from './helpers.js';
+
+let ctx: AppContext;
+let app: App;
+let services: Awaited<ReturnType<typeof addFixtureServices>>;
+
+const DAY = 86_400_000;
+const GB = 1024 ** 3;
+const bigMovies = {
+  kind: 'group',
+  combinator: 'and',
+  children: [{ kind: 'condition', field: 'arr.sizeOnDisk', op: 'gt', value: 10 * GB }],
+};
+const neverWatched = {
+  kind: 'group',
+  combinator: 'and',
+  children: [{ kind: 'condition', field: 'watch.lastWatched', op: 'isEmpty' }],
+};
+
+async function createList(over: Record<string, unknown> = {}) {
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/lists',
+    payload: {
+      name: 'Big movies',
+      mediaType: 'movie',
+      rules: bigMovies,
+      actionConfig: { autoDelete: true, deleteAfterDays: 7 },
+      ...over,
+    },
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  return res.json() as { id: number };
+}
+
+/** Make every active item of a list overdue (joined 10 days ago, due an hour ago). */
+function makeDue(listId: number) {
+  ctx.db
+    .update(listItem)
+    .set({
+      addedAt: new Date(Date.now() - 10 * DAY).toISOString(),
+      deleteAt: new Date(Date.now() - 3600_000).toISOString(),
+    })
+    .where(and(eq(listItem.listId, listId), eq(listItem.status, 'active')))
+    .run();
+}
+
+const media = (title: string, arrServiceId?: number) =>
+  ctx.db
+    .select()
+    .from(mediaItem)
+    .all()
+    .find(
+      (m) => m.title === title && (arrServiceId === undefined || m.arrServiceId === arrServiceId),
+    )!;
+
+const logs = () => ctx.db.select().from(actionLog).all();
+const jobLogs = () => logs().filter((l) => l.actor === AUTO_DELETE_ACTOR);
+const deleteRequests = () => requestLog.filter((r) => r.method === 'DELETE');
+const live = () => setSettings(ctx.db, { 'deletion.dryRun': false });
+const statusOf = (listId: number, mediaItemId: number) =>
+  ctx.db
+    .select()
+    .from(listItem)
+    .where(and(eq(listItem.listId, listId), eq(listItem.mediaItemId, mediaItemId)))
+    .get()?.status;
+
+/** Run a normal sync as a job, so the pause check sees a successful run in job_run. */
+const syncJob = (force = false) => ctx.scheduler.trigger('sync', 'manual', { force });
+
+beforeEach(async () => {
+  ctx = createTestContext();
+  server.use(...allHandlers());
+  services = await addFixtureServices(ctx);
+  app = await buildApp(ctx);
+  await syncJob();
+  requestLog.length = 0;
+});
+
+describe('auto-delete in dry run (the default)', () => {
+  it('only logs what it would delete, sends no DELETE, and reports each item once', async () => {
+    const list = await createList();
+    makeDue(list.id);
+    const stats = await runAutoDelete(ctx.db);
+    expect(stats).toMatchObject({ dryRun: true, paused: null, wouldDelete: 3, deleted: 0 });
+    expect(deleteRequests()).toHaveLength(0);
+    // Only reads (fresh re-check, identity is not needed in dry run).
+    expect(requestLog.every((r) => r.method === 'GET')).toBe(true);
+    const dry = jobLogs().filter((l) => l.action === 'dry_run_delete' && l.success);
+    expect(dry.map((l) => l.title).sort()).toEqual([
+      'Inception (2010)',
+      'Inception (2010)',
+      'Tenet (2020)',
+    ]);
+    expect(dry.every((l) => l.listId === list.id && l.dryRun)).toBe(true);
+    // Dune is ambiguous: never attempted, only reported in the job's warnings.
+    expect(jobLogs().some((l) => l.title.startsWith('Dune'))).toBe(false);
+    expect(stats.warnings).toContain(
+      '"Dune" is not matched to exactly one Sonarr/Radarr item, so it is not deleted automatically',
+    );
+    expect(statusOf(list.id, media('Tenet').id)).toBe('active');
+
+    const before = logs().length;
+    const again = await runAutoDelete(ctx.db);
+    expect(again).toMatchObject({ wouldDelete: 0, alreadyReported: 3, skipped: 0 });
+    expect(logs()).toHaveLength(before);
+  });
+
+  it('re-checks watch history with Tautulli and Plex for each item in Plex', async () => {
+    const list = await createList();
+    makeDue(list.id);
+    await runAutoDelete(ctx.db);
+    const paths = requestLog.map((r) => {
+      const u = new URL(r.url);
+      return u.searchParams.get('cmd') ?? u.pathname;
+    });
+    expect(paths).toContain('/library/metadata/101');
+    expect(paths).toContain('get_history');
+  });
+});
+
+describe('auto-delete for real', () => {
+  beforeEach(live);
+
+  it('deletes due items through Sonarr/Radarr with the list id, after an attempt row', async () => {
+    const list = await createList({
+      actionConfig: { autoDelete: true, deleteAfterDays: 7, addImportExclusion: true },
+    });
+    makeDue(list.id);
+    const stats = await runAutoDelete(ctx.db);
+    expect(stats).toMatchObject({ dryRun: false, deleted: 3, skipped: 0 });
+    const urls = deleteRequests().map((r) => new URL(r.url));
+    expect(urls.map((u) => u.origin + u.pathname).sort()).toEqual([
+      `${f.RADARR_URL}/api/v3/movie/1`,
+      `${f.RADARR_URL}/api/v3/movie/3`,
+      `${f.RADARR4K_URL}/api/v3/movie/7`,
+    ]);
+    for (const u of urls) {
+      expect(u.searchParams.get('deleteFiles')).toBe('true');
+      expect(u.searchParams.get('addImportExclusion')).toBe('true');
+    }
+    const attempts = jobLogs().filter((l) => l.action === 'delete_attempt');
+    const done = jobLogs().filter((l) => l.action === 'delete' && l.success);
+    expect(attempts).toHaveLength(3);
+    expect(done.map((d) => d.details?.attemptId).sort()).toEqual(attempts.map((a) => a.id).sort());
+    expect(done.every((d) => d.listId === list.id)).toBe(true);
+    expect(statusOf(list.id, media('Tenet').id)).toBe('deleted');
+  });
+
+  it('does nothing before the deletion date, or within 7 days of joining', async () => {
+    const list = await createList();
+    expect(await runAutoDelete(ctx.db)).toMatchObject({ due: 0, deleted: 0 });
+    // Overdue but joined yesterday (e.g. a date edited in the database): still not deleted.
+    ctx.db
+      .update(listItem)
+      .set({
+        addedAt: new Date(Date.now() - DAY).toISOString(),
+        deleteAt: new Date(Date.now() - 3600_000).toISOString(),
+      })
+      .run();
+    expect(await runAutoDelete(ctx.db)).toMatchObject({ due: 0, deleted: 0 });
+    expect(deleteRequests()).toHaveLength(0);
+    expect(list.id).toBeGreaterThan(0);
+  });
+
+  it('ignores lists without auto-delete, and disabled lists', async () => {
+    const manual = await createList({ actionConfig: { autoDelete: false, deleteAfterDays: 7 } });
+    const disabled = await createList({ enabled: false });
+    makeDue(manual.id);
+    makeDue(disabled.id);
+    expect(await runAutoDelete(ctx.db)).toMatchObject({ lists: 0, deleted: 0 });
+    expect(deleteRequests()).toHaveLength(0);
+  });
+});
+
+describe('auto-delete caps', () => {
+  beforeEach(live);
+
+  it('stops at the item cap; the rest waits for the budget of the next 24 hours', async () => {
+    setSettings(ctx.db, { 'deletion.maxItemsPerRun': 1 });
+    const list = await createList();
+    makeDue(list.id);
+    // Three deletable items are due (Dune is ambiguous and never counts).
+    expect(await runAutoDelete(ctx.db)).toMatchObject({ deleted: 1, waiting: 2 });
+    expect(await runAutoDelete(ctx.db)).toMatchObject({
+      deleted: 0,
+      waiting: 2,
+      budget: { items: 0 },
+    });
+    expect(deleteRequests()).toHaveLength(1);
+    // A day later the budget is back, and the next one goes.
+    expect(await runAutoDelete(ctx.db, Date.now() + DAY + 60_000)).toMatchObject({
+      deleted: 1,
+      waiting: 1,
+      budget: { items: 1 },
+    });
+    expect(deleteRequests()).toHaveLength(2);
+  });
+
+  it('never exceeds the GB cap across lists; what does not fit waits', async () => {
+    // Inception 12e9 B, Inception 4K 60e9 B, Tenet 15e9 B due (Dune is never deletable). With
+    // 26 GiB, Inception and Tenet (25.1 GiB) fit and 4K is over the limit on its own.
+    setSettings(ctx.db, { 'deletion.maxGbPerRun': 26 });
+    const a = await createList({ name: 'A' });
+    const b = await createList({
+      name: 'B',
+      rules: {
+        kind: 'group',
+        combinator: 'and',
+        children: [{ kind: 'condition', field: 'media.title', op: 'eq', value: 'Tenet' }],
+      },
+    });
+    makeDue(a.id);
+    makeDue(b.id);
+    const stats = await runAutoDelete(ctx.db);
+    const deletedBytes = jobLogs()
+      .filter((l) => l.action === 'delete' && l.success)
+      .reduce((n, l) => n + (l.sizeBytes ?? 0), 0);
+    expect(deletedBytes).toBeLessThanOrEqual(26 * GB);
+    expect(stats.warnings.some((w) => w.includes('larger than the 26 GB limit'))).toBe(true);
+    expect(stats.deleted).toBe(2);
+    // Tenet is on both lists and deleted once, from the list it was due on first.
+    expect(statusOf(a.id, media('Tenet').id)).toBe('deleted');
+  });
+
+  it('lets a smaller item through when a big one does not fit; the big one waits', async () => {
+    setSettings(ctx.db, { 'deletion.maxGbPerRun': 70 });
+    const list = await createList();
+    makeDue(list.id);
+    // Inception 4K (55.9 GiB) first, so Inception (11.2) fits too but Tenet (14) waits.
+    const k4 = media('Inception', services.radarr4k.id);
+    ctx.db
+      .update(listItem)
+      .set({ deleteAt: new Date(Date.now() - 2 * DAY).toISOString() })
+      .where(eq(listItem.mediaItemId, k4.id))
+      .run();
+    const stats = await runAutoDelete(ctx.db);
+    expect(stats).toMatchObject({ deleted: 2, waiting: 1 });
+    expect(statusOf(list.id, media('Tenet').id)).toBe('active');
+  });
+
+  it('counts dry-run entries against the dry-run budget only', async () => {
+    setSettings(ctx.db, { 'deletion.dryRun': true, 'deletion.maxItemsPerRun': 2 });
+    const list = await createList();
+    makeDue(list.id);
+    expect(await runAutoDelete(ctx.db)).toMatchObject({ budget: { items: 2 } });
+    live();
+    expect((await runAutoDelete(ctx.db)).budget.items).toBe(2);
+  });
+});
+
+describe('auto-delete re-checks every item', () => {
+  beforeEach(live);
+
+  it('skips an item whitelisted while the run is under way', async () => {
+    const list = await createList();
+    makeDue(list.id);
+    const inception = media('Inception', services.radarr.id);
+    server.use(
+      http.get(`${f.PLEX_URL}/library/metadata/:key`, ({ params }) => {
+        if (params.key === '101') {
+          ctx.db.insert(exclusion).values({ mediaItemId: inception.id, listId: null }).run();
+        }
+        return HttpResponse.json({
+          MediaContainer: { Metadata: [f.plexMovies.find((m) => m.ratingKey === params.key)] },
+        });
+      }),
+    );
+    await runAutoDelete(ctx.db);
+    expect(deleteRequests().some((r) => r.url.includes(`${f.RADARR_URL}/api/v3/movie/1`))).toBe(
+      false,
+    );
+    expect(jobLogs().find((l) => l.mediaItemId === inception.id)).toMatchObject({
+      success: false,
+      details: expect.objectContaining({ error: 'Whitelisted, so it is never deleted' }),
+    });
+  });
+
+  it("honours the list's own whitelist entries", async () => {
+    const list = await createList();
+    makeDue(list.id);
+    const tenet = media('Tenet');
+    // Not re-evaluated yet, so the list item is still active.
+    ctx.db.insert(exclusion).values({ mediaItemId: tenet.id, listId: list.id }).run();
+    await runAutoDelete(ctx.db);
+    expect(deleteRequests().some((r) => r.url.includes(`${f.RADARR_URL}/api/v3/movie/3`))).toBe(
+      false,
+    );
+    expect(statusOf(list.id, tenet.id)).toBe('active');
+  });
+
+  it('skips an item watched since the last sync, and takes it off the list', async () => {
+    const list = await createList({ rules: neverWatched });
+    makeDue(list.id);
+    const matrix = media('The Matrix');
+    expect(statusOf(list.id, matrix.id)).toBe('active');
+    const watched = Math.floor(Date.now() / 1000) - 3600;
+    server.use(
+      http.get(`${f.TAUTULLI_URL}/api/v2`, ({ request }) => {
+        const q = new URL(request.url).searchParams;
+        if (q.get('cmd') !== 'get_history') return;
+        return HttpResponse.json({
+          response: {
+            result: 'success',
+            data: {
+              recordsFiltered: 1,
+              data: q.get('rating_key') === '102' ? [{ date: watched, user_id: 3 }] : [],
+            },
+          },
+        });
+      }),
+    );
+    const stats = await runAutoDelete(ctx.db);
+    expect(deleteRequests().some((r) => r.url.includes('/api/v3/movie/2'))).toBe(false);
+    expect(jobLogs().find((l) => l.mediaItemId === matrix.id)?.details).toMatchObject({
+      error: expect.stringMatching(/watched since the last sync/),
+      skipped: true,
+    });
+    expect(media('The Matrix').tautulliLastPlayed).toBe(new Date(watched * 1000).toISOString());
+    expect(statusOf(list.id, matrix.id)).toBe('removed');
+    expect(stats.skipped).toBeGreaterThanOrEqual(1);
+  });
+
+  it('skips items it cannot re-check (Tautulli down), and logs that once', async () => {
+    const list = await createList({ rules: neverWatched });
+    makeDue(list.id);
+    server.use(http.get(`${f.TAUTULLI_URL}/api/v2`, () => HttpResponse.json({}, { status: 503 })));
+    await runAutoDelete(ctx.db);
+    await runAutoDelete(ctx.db);
+    expect(deleteRequests().some((r) => r.url.includes('/api/v3/movie/2'))).toBe(false);
+    const rows = jobLogs().filter((l) => l.mediaItemId === media('The Matrix').id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.details?.error).toMatch(/Could not re-check.*Tautulli returned HTTP 503/);
+  });
+
+  it('skips an item whose timer was reset during the run', async () => {
+    const list = await createList();
+    makeDue(list.id);
+    const inception = media('Inception', services.radarr.id);
+    server.use(
+      http.get(`${f.PLEX_URL}/library/metadata/:key`, ({ params }) => {
+        ctx.db
+          .update(listItem)
+          .set({ deleteAt: new Date(Date.now() + 30 * DAY).toISOString() })
+          .where(eq(listItem.mediaItemId, inception.id))
+          .run();
+        return HttpResponse.json({
+          MediaContainer: { Metadata: [f.plexMovies.find((m) => m.ratingKey === params.key)] },
+        });
+      }),
+    );
+    await runAutoDelete(ctx.db);
+    expect(deleteRequests().some((r) => r.url.includes(`${f.RADARR_URL}/api/v3/movie/1`))).toBe(
+      false,
+    );
+    expect(jobLogs().find((l) => l.mediaItemId === inception.id)?.details?.error).toMatch(
+      /deletion date was moved/,
+    );
+  });
+
+  it('stops deleting when dry run is turned on during the run', async () => {
+    const list = await createList();
+    makeDue(list.id);
+    server.use(
+      http.get(`${f.PLEX_URL}/library/metadata/:key`, ({ params }) => {
+        ctx.db.update(setting).set({ value: true }).where(eq(setting.key, 'deletion.dryRun')).run();
+        return HttpResponse.json({
+          MediaContainer: { Metadata: [f.plexMovies.find((m) => m.ratingKey === params.key)] },
+        });
+      }),
+    );
+    await runAutoDelete(ctx.db);
+    expect(deleteRequests().some((r) => r.url.includes(`${f.RADARR_URL}/api/v3/movie/1`))).toBe(
+      false,
+    );
+  });
+});
+
+describe('auto-delete pauses', () => {
+  beforeEach(live);
+
+  it('pauses after a forced sync until one more normal sync', async () => {
+    const list = await createList();
+    makeDue(list.id);
+    await syncJob(true);
+    expect(autoDeletePause(ctx.db)).toMatch(/forced/);
+    expect(await runAutoDelete(ctx.db)).toMatchObject({ paused: expect.stringMatching(/forced/) });
+    expect(deleteRequests()).toHaveLength(0);
+    expect(jobLogs()).toHaveLength(0);
+
+    // The next normal sync lifts the pause, and auto-delete runs right after it.
+    await syncJob();
+    expect(autoDeletePause(ctx.db)).toBeNull();
+    expect(deleteRequests().length).toBeGreaterThan(0);
+  });
+
+  it('pauses when the last sync failed', async () => {
+    const list = await createList();
+    makeDue(list.id);
+    server.use(
+      http.get(`${f.PLEX_URL}/library/sections`, () => HttpResponse.json({}, { status: 503 })),
+    );
+    await syncJob();
+    expect(await runAutoDelete(ctx.db)).toMatchObject({ paused: expect.stringMatching(/failed/) });
+    expect(deleteRequests()).toHaveLength(0);
+  });
+
+  it('pauses when no sync has run yet', async () => {
+    ctx.db.delete(jobRun).run();
+    const list = await createList();
+    makeDue(list.id);
+    expect((await runAutoDelete(ctx.db)).paused).toMatch(/No library sync/);
+  });
+});
+
+describe('auto-delete scheduling', () => {
+  it('runs right after a successful sync, and is idle without auto-delete lists', async () => {
+    const runs = () =>
+      ctx.db
+        .select()
+        .from(jobRun)
+        .all()
+        .filter((r) => r.job === 'auto-delete');
+    expect(ctx.scheduler.isDue('auto-delete')).toBe(false);
+    await syncJob();
+    expect(runs()).toHaveLength(0);
+
+    const list = await createList();
+    makeDue(list.id);
+    expect(ctx.scheduler.isDue('auto-delete')).toBe(true);
+    await syncJob();
+    expect(runs()).toHaveLength(1);
+    expect(runs()[0]).toMatchObject({ status: 'success' });
+    expect(ctx.scheduler.isDue('auto-delete')).toBe(false);
+    expect(ctx.scheduler.isDue('auto-delete', Date.now() + 3600_000 + 1)).toBe(true);
+    // The Tasks page shows it.
+    const info = ctx.scheduler.info().find((j) => j.job === 'auto-delete');
+    expect(info).toMatchObject({ label: 'Automatic deletion', note: null });
+  });
+
+  it('a forced sync shows auto-delete as paused on the Tasks page', async () => {
+    await createList();
+    await syncJob(true);
+    const info = ctx.scheduler.info().find((j) => j.job === 'auto-delete');
+    expect(info?.note).toMatch(/forced/);
+  });
+
+  it('does not run inside the sync (the media lock is free again first)', async () => {
+    const list = await createList();
+    makeDue(list.id);
+    const sync = runSync(ctx.db);
+    const del = runAutoDelete(ctx.db);
+    const [, stats] = await Promise.all([sync, del]);
+    // The plain runSync does not record a job run; the pause check still sees the earlier one.
+    expect(stats.paused).toBeNull();
+  });
+});

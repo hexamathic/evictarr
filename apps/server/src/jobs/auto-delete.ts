@@ -1,0 +1,320 @@
+import { and, asc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
+import { AUTO_DELETE_MIN_DAYS, type SyncStats } from '@evictarr/shared';
+import type { Db } from '../db/client.js';
+import { actionLog, list, listItem, mediaItem } from '../db/schema.js';
+import { deleteMediaItemsLocked, DeletionCapError } from '../actions/delete.js';
+import { recheckItem } from '../actions/recheck.js';
+import { evaluateList } from '../lists/evaluate-list.js';
+import { isDeletable } from '../media/subject.js';
+import { getSettings } from '../settings.js';
+import { cacheNeedsResync } from '../sync/sync-job.js';
+import { selectWithinBudget, type Budget } from './budget.js';
+import { mediaLock } from './media-lock.js';
+import { lastRun } from './runner.js';
+
+export const AUTO_DELETE_ACTOR = 'job:auto-delete';
+
+const DAY_MS = 86_400_000;
+const GB = 1024 ** 3;
+/** The caps apply to automatic deletion per rolling window of this length (decision 34). */
+export const BUDGET_WINDOW_MS = DAY_MS;
+
+type ListRow = typeof list.$inferSelect;
+
+/** One item the job deleted, would have deleted, or skipped; used for notifications. */
+export interface AutoDeleteItem {
+  title: string;
+  listName: string;
+  sizeBytes: number | null;
+  ok: boolean;
+  message: string;
+}
+
+export interface AutoDeleteStats extends Record<string, unknown> {
+  dryRun: boolean;
+  /** Why nothing was attempted, or null. */
+  paused: string | null;
+  lists: number;
+  /** Items past their deletion date (after the minimum-age guard), across all lists. */
+  due: number;
+  /** Deleted for real. */
+  deleted: number;
+  /** Dry run: would have been deleted. */
+  wouldDelete: number;
+  /** Refused or failed (re-check no longer matches, whitelisted, Sonarr/Radarr error...). */
+  skipped: number;
+  /** Over the remaining budget; tried again in a later run. */
+  waiting: number;
+  /** Dry run only: already reported as "would delete" for the current deletion date. */
+  alreadyReported: number;
+  deletedBytes: number;
+  /** The budget left when the run started (rolling 24 hours). */
+  budget: Budget;
+  warnings: string[];
+  items: AutoDeleteItem[];
+}
+
+/**
+ * Why automatic deletion must not run right now, or null. Checked under the media lock, so no
+ * sync can start or finish in between:
+ * - no successful sync yet, or the last sync failed (the cache may be stale and a source may be
+ *   misbehaving: the shrink check stopped it, or a service is down);
+ * - the last successful sync was forced ("Sync anyway"), which can leave items without watch
+ *   data; deletion waits for one more normal sync (decision 29);
+ * - the cache predates the stored arr ids (decision 28).
+ */
+export function autoDeletePause(db: Db): string | null {
+  const last = lastRun(db, 'sync');
+  if (!last) return 'No library sync has run yet';
+  if (last.status === 'running') return 'A library sync is running';
+  if (last.status === 'failed') {
+    return 'The last library sync failed; automatic deletion waits for a successful sync';
+  }
+  if ((last.stats as Partial<SyncStats> | null)?.forced === true) {
+    return 'The last sync was forced past the shrink check ("Sync anyway"); automatic deletion waits for one more normal sync';
+  }
+  if (cacheNeedsResync(db)) return 'The media cache is from an older version and needs a sync';
+  return null;
+}
+
+/**
+ * What the job has used in the last 24 hours. Live: real deletes, plus attempts whose result was
+ * never recorded (they may have deleted). Dry run: "would delete" entries, so a dry run shows
+ * what a real run would do and switching dry run off starts with a full budget.
+ */
+export function usedBudget(db: Db, dryRun: boolean, now: number): Budget {
+  const since = new Date(now - BUDGET_WINDOW_MS).toISOString();
+  const kinds = dryRun
+    ? sql`(${actionLog.action} = 'dry_run_delete' AND ${actionLog.success} = 1)`
+    : sql`((${actionLog.action} = 'delete' AND ${actionLog.success} = 1 AND ${actionLog.dryRun} = 0)
+        OR (${actionLog.action} = 'delete_attempt' AND NOT EXISTS (
+          SELECT 1 FROM action_log o WHERE json_extract(o.details, '$.attemptId') = ${actionLog.id})))`;
+  const row = db
+    .select({
+      n: sql<number>`count(*)`,
+      bytes: sql<number>`coalesce(sum(${actionLog.sizeBytes}), 0)`,
+    })
+    .from(actionLog)
+    .where(and(eq(actionLog.actor, AUTO_DELETE_ACTOR), gt(actionLog.ts, since), kinds))
+    .get();
+  return { items: row?.n ?? 0, bytes: row?.bytes ?? 0 };
+}
+
+/** Enabled lists with auto-delete on. */
+export function autoDeleteLists(db: Db): ListRow[] {
+  return db
+    .select()
+    .from(list)
+    .where(eq(list.enabled, true))
+    .all()
+    .filter((l) => l.actionConfig.autoDelete);
+}
+
+/**
+ * The auto-delete job: delete active list items whose deletion date has passed, on enabled lists
+ * with auto-delete on, through deleteMediaItems (the only delete path) with:
+ * - the media lock held for the whole run (no sync or manual delete in between, decision 29);
+ * - the pause checks above;
+ * - the caps as a budget across all lists per rolling 24 hours; the rest waits (decision 34);
+ * - each list's own listId, so its whitelist entries count;
+ * - per item, right before deleting: a fresh Tautulli/Plex re-check against the list's rules,
+ *   and whitelists, list membership and the deletion date read again.
+ */
+export async function runAutoDelete(db: Db, now = Date.now()): Promise<AutoDeleteStats> {
+  return mediaLock.run(() => autoDeleteLocked(db, now));
+}
+
+async function autoDeleteLocked(db: Db, now: number): Promise<AutoDeleteStats> {
+  const settings = getSettings(db);
+  const dryRun = settings['deletion.dryRun'];
+  const maxBytes = settings['deletion.maxGbPerRun'] * GB;
+  const lists = autoDeleteLists(db);
+  const used = usedBudget(db, dryRun, now);
+  const budget = {
+    items: Math.max(0, settings['deletion.maxItemsPerRun'] - used.items),
+    bytes: Math.max(0, maxBytes - used.bytes),
+  };
+  const stats: AutoDeleteStats = {
+    dryRun,
+    paused: null,
+    lists: lists.length,
+    due: 0,
+    deleted: 0,
+    wouldDelete: 0,
+    skipped: 0,
+    waiting: 0,
+    alreadyReported: 0,
+    deletedBytes: 0,
+    budget,
+    warnings: [],
+    items: [],
+  };
+  if (lists.length === 0) return stats;
+  const paused = autoDeletePause(db);
+  if (paused) return { ...stats, paused };
+
+  const usable = lists.filter((l) => {
+    if (l.actionConfig.deleteAfterDays >= AUTO_DELETE_MIN_DAYS) return true;
+    stats.warnings.push(
+      `List "${l.name}": auto-delete needs at least ${AUTO_DELETE_MIN_DAYS} days before deletion; edit the list`,
+    );
+    return false;
+  });
+  const nowIso = new Date(now).toISOString();
+  const minAddedAt = new Date(now - AUTO_DELETE_MIN_DAYS * DAY_MS).toISOString();
+
+  const due = usable.length
+    ? db
+        .select({
+          listId: listItem.listId,
+          mediaItemId: listItem.mediaItemId,
+          deleteAt: listItem.deleteAt,
+          sizeBytes: mediaItem.sizeBytes,
+          title: mediaItem.title,
+          matchStatus: mediaItem.matchStatus,
+          arrServiceId: mediaItem.arrServiceId,
+          arrId: mediaItem.arrId,
+        })
+        .from(listItem)
+        .innerJoin(mediaItem, eq(mediaItem.id, listItem.mediaItemId))
+        .where(
+          and(
+            inArray(
+              listItem.listId,
+              usable.map((l) => l.id),
+            ),
+            eq(listItem.status, 'active'),
+            lte(listItem.deleteAt, nowIso),
+            // Defence in depth for the grace period: never anything that joined the list less
+            // than the minimum ago, whatever its deletion date says.
+            lte(listItem.addedAt, minAddedAt),
+          ),
+        )
+        .orderBy(asc(listItem.deleteAt), asc(listItem.id))
+        .all()
+    : [];
+  stats.due = due.length;
+
+  // Items that can never be deleted (unmatched, ambiguous) must not take budget in every run.
+  const deletable = due.filter((d) => {
+    if (isDeletable(d)) return true;
+    stats.warnings.push(
+      `"${d.title}" is not matched to exactly one Sonarr/Radarr item, so it is not deleted automatically`,
+    );
+    return false;
+  });
+
+  // In dry run nothing changes, so the same items stay due. Report each once per deletion date
+  // instead of every hour (a reset timer or re-added item gets a new date and is reported again).
+  const fresh = dryRun ? deletable.filter((d) => !alreadyReported(db, d, nowIso)) : deletable;
+  stats.alreadyReported = deletable.length - fresh.length;
+
+  const sel = selectWithinBudget(fresh, budget, maxBytes);
+  stats.waiting = sel.waiting.length;
+  for (const d of sel.tooLarge) {
+    stats.warnings.push(
+      `"${d.title}" is larger than the ${settings['deletion.maxGbPerRun']} GB limit, so it is never deleted automatically`,
+    );
+  }
+  for (const d of sel.unknownSize) {
+    stats.warnings.push(`"${d.title}" has an unknown size, so it is not deleted automatically`);
+  }
+
+  const changedLists = new Set<number>();
+  let usedBytes = 0;
+  let usedItems = 0;
+  for (const l of usable) {
+    const batch = sel.selected.filter((d) => d.listId === l.id);
+    if (batch.length === 0) continue;
+    const deleteAtOf = new Map(batch.map((d) => [d.mediaItemId, d.deleteAt]));
+    let result;
+    try {
+      result = await deleteMediaItemsLocked(db, {
+        mediaItemIds: batch.map((d) => d.mediaItemId),
+        listId: l.id,
+        actor: AUTO_DELETE_ACTOR,
+        addImportExclusion: l.actionConfig.addImportExclusion,
+        // What is left of the budget after earlier lists (sizes reported live may differ).
+        limits: { maxItems: budget.items - usedItems, maxBytes: budget.bytes - usedBytes },
+        quietRepeats: true,
+        logDetails: (row) => ({ deleteAt: deleteAtOf.get(row.id) ?? null }),
+        finalCheck: (row) => stillDue(db, l.id, row.id, nowIso),
+        precheck: async (row) => {
+          const outcome = await recheckItem(db, l, row, now);
+          if (outcome.updated) changedLists.add(l.id);
+          return outcome.problem;
+        },
+      });
+    } catch (err) {
+      if (!(err instanceof DeletionCapError)) throw err;
+      // Live sizes from earlier lists used more of the budget than the cache said.
+      stats.waiting += batch.length;
+      continue;
+    }
+    usedBytes += result.usedBytes;
+    usedItems += result.succeeded;
+    stats.deletedBytes += result.usedBytes;
+    if (result.dryRun) stats.wouldDelete += result.succeeded;
+    else stats.deleted += result.succeeded;
+    stats.skipped += result.failed;
+    const sizes = new Map(batch.map((d) => [d.mediaItemId, d.sizeBytes]));
+    for (const r of result.results) {
+      stats.items.push({
+        title: r.title,
+        listName: l.name,
+        sizeBytes: sizes.get(r.mediaItemId) ?? null,
+        ok: r.ok,
+        message: r.message,
+      });
+    }
+  }
+
+  // Fresh watch data was written to the cache: re-evaluate, so watched items drop off their
+  // (non-sticky) lists now instead of at the next sync.
+  for (const id of changedLists) {
+    const l = db.select().from(list).where(eq(list.id, id)).get();
+    if (l) evaluateList(db, l, new Date(now));
+  }
+  return stats;
+}
+
+function alreadyReported(
+  db: Db,
+  d: { listId: number; mediaItemId: number; deleteAt: string | null },
+  nowIso: string,
+): boolean {
+  return !!db
+    .select({ id: actionLog.id })
+    .from(actionLog)
+    .where(
+      and(
+        eq(actionLog.actor, AUTO_DELETE_ACTOR),
+        eq(actionLog.action, 'dry_run_delete'),
+        eq(actionLog.success, true),
+        eq(actionLog.listId, d.listId),
+        eq(actionLog.mediaItemId, d.mediaItemId),
+        lte(actionLog.ts, nowIso),
+        sql`json_extract(${actionLog.details}, '$.deleteAt') = ${d.deleteAt}`,
+      ),
+    )
+    .get();
+}
+
+/**
+ * Read right before each delete: the list still exists with auto-delete on, and the item is still
+ * active on it and due (a timer reset or edit in the meantime moves it out of this run).
+ */
+function stillDue(db: Db, listId: number, mediaItemId: number, nowIso: string): string | null {
+  const l = db.select().from(list).where(eq(list.id, listId)).get();
+  if (!l || !l.enabled || !l.actionConfig.autoDelete) {
+    return 'Auto-delete was turned off for this list during the run';
+  }
+  const it = db
+    .select({ deleteAt: listItem.deleteAt, status: listItem.status })
+    .from(listItem)
+    .where(and(eq(listItem.listId, listId), eq(listItem.mediaItemId, mediaItemId)))
+    .get();
+  if (!it || it.status !== 'active') return null; // reported by the membership check
+  if (!it.deleteAt || it.deleteAt > nowIso) return 'Its deletion date was moved; not due any more';
+  return null;
+}

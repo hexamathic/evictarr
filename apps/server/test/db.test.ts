@@ -64,7 +64,10 @@ describe('auto-delete migration', () => {
     const journalPath = join(dir, 'meta/_journal.json');
     const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
     const upTo = journal.entries.findIndex((e: { tag: string }) => e.tag.startsWith('0003'));
-    writeFileSync(journalPath, JSON.stringify({ ...journal, entries: journal.entries.slice(0, upTo) }));
+    writeFileSync(
+      journalPath,
+      JSON.stringify({ ...journal, entries: journal.entries.slice(0, upTo) }),
+    );
     const path = join(dir, 'test.db');
     openDb(path, dir).$client.close();
     const raw = new Database(path);

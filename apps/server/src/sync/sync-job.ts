@@ -294,6 +294,7 @@ async function syncLocked(db: Db, opts: SyncOptions): Promise<SyncStats> {
     arrOnly: count('arr_only'),
     removed,
     sources,
+    forced: !!opts.force,
     warnings: data.warnings,
   };
 }

@@ -26,18 +26,26 @@ export function itemsInScope(
   db: DbOrTx,
   def: Pick<ListDefinition, 'mediaType' | 'scope'>,
 ): MediaRow[] {
-  const sections = new Set(def.scope.plexSectionIds ?? []);
-  const instances = new Set(def.scope.arrServiceIds ?? []);
   return db
     .select()
     .from(mediaItem)
     .where(and(isNull(mediaItem.removedAt), eq(mediaItem.type, def.mediaType)))
     .all()
-    .filter(
-      (m) =>
-        (sections.size === 0 || (m.plexSectionId !== null && sections.has(m.plexSectionId))) &&
-        (instances.size === 0 || (m.arrServiceId !== null && instances.has(m.arrServiceId))),
-    );
+    .filter((m) => inListScope(def, m));
+}
+
+/** Whether a (current) media item is within a list's type and scope. */
+export function inListScope(
+  def: Pick<ListDefinition, 'mediaType' | 'scope'>,
+  m: Pick<MediaRow, 'type' | 'plexSectionId' | 'arrServiceId'>,
+): boolean {
+  const sections = def.scope.plexSectionIds ?? [];
+  const instances = def.scope.arrServiceIds ?? [];
+  return (
+    m.type === def.mediaType &&
+    (sections.length === 0 || (m.plexSectionId !== null && sections.includes(m.plexSectionId))) &&
+    (instances.length === 0 || (m.arrServiceId !== null && instances.includes(m.arrServiceId)))
+  );
 }
 
 export function matchingItems(db: DbOrTx, def: ListDefinition, now = Date.now()) {
@@ -148,9 +156,17 @@ export function evaluateList(db: Db, row: ListRow, now = new Date()): ListEvalua
   });
 }
 
-/** Evaluate every enabled list. A failure in one list does not stop the others. */
-export function evaluateAllLists(db: Db, now = new Date()) {
-  const lists = db.select().from(list).where(eq(list.enabled, true)).all();
+/**
+ * Evaluate every enabled list (or those `only` picks). A failure in one list does not stop the
+ * others.
+ */
+export function evaluateAllLists(db: Db, now = new Date(), only?: (l: ListRow) => boolean) {
+  const lists = db
+    .select()
+    .from(list)
+    .where(eq(list.enabled, true))
+    .all()
+    .filter((l) => !only || only(l));
   const results: ListEvaluationResult[] = [];
   const errors: string[] = [];
   for (const l of lists) {
