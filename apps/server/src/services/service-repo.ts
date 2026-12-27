@@ -41,13 +41,16 @@ export function toServiceDto(row: ServiceRow): ServiceDto {
     id: row.id,
     type: row.type,
     name: row.name,
-    url: row.url,
+    // Rows saved before user:pass@ URLs were rejected may still contain a password.
+    url: stripUserinfo(row.url),
     apiKeyMasked: maskSecret(row.apiKey),
     enabled: row.enabled,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
 }
+
+const stripUserinfo = (url: string) => url.replace(/^(https?:\/\/)[^/?#]*@/i, '$1');
 
 const normaliseUrl = (url: string) => url.trim().replace(/\/+$/, '');
 

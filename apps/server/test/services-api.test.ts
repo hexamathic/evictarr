@@ -1,13 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp, type App } from '../src/app.js';
+import type { AppContext } from '../src/context.js';
+import { service } from '../src/db/schema.js';
 import { server } from './msw/server.js';
 import { plexHandlers, requestLog, sonarrHandlers } from './msw/handlers.js';
 import * as f from './msw/fixtures.js';
 import { createTestContext } from './helpers.js';
 
 let app: App;
+let ctx: AppContext;
 beforeEach(async () => {
-  app = await buildApp(createTestContext());
+  ctx = createTestContext();
+  app = await buildApp(ctx);
   server.use(...sonarrHandlers(), ...plexHandlers());
 });
 
@@ -126,6 +130,22 @@ describe('services API', () => {
     });
     expect(res.statusCode).toBe(400);
     expect(res.body).not.toContain('secret');
+  });
+
+  it('never returns a password from URLs saved before they were rejected', async () => {
+    ctx.db
+      .insert(service)
+      .values({
+        type: 'sonarr',
+        name: 'Old',
+        url: 'http://user:secret@sonarr.test:8989',
+        apiKey: f.SONARR_KEY,
+        enabled: true,
+      })
+      .run();
+    const body = (await app.inject('/api/services')).body;
+    expect(body).not.toContain('secret');
+    expect(body).toContain('http://sonarr.test:8989');
   });
 
   it('deletes services and 404s on unknown ids', async () => {
