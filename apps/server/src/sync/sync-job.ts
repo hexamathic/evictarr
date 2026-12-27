@@ -4,6 +4,7 @@ import type { Db } from '../db/client.js';
 import { mediaItem } from '../db/schema.js';
 import { PlexClient, RadarrClient, SonarrClient, TautulliClient } from '../integrations/index.js';
 import type { TautulliMediaInfoRow } from '../integrations/tautulli/client.js';
+import { mediaLock } from '../jobs/media-lock.js';
 import { enabledServices, type ServiceRow } from '../services/service-repo.js';
 import {
   matchMedia,
@@ -178,6 +179,11 @@ export function upsertMedia(db: Db, records: MediaRecord[], now = new Date().toI
 }
 
 export async function runSync(db: Db): Promise<SyncStats> {
+  // Fetch and write under the media lock, so a delete can't happen between the two and be undone.
+  return mediaLock.run(() => syncLocked(db));
+}
+
+async function syncLocked(db: Db): Promise<SyncStats> {
   const started = Date.now();
   const data = await fetchAll(db);
   const records = matchMedia(data);
