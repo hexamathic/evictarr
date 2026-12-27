@@ -370,3 +370,16 @@ describe('media, jobs and settings API', () => {
     expect((await app.inject({ method: 'POST', url: '/api/jobs/sync/run' })).statusCode).toBe(409);
   });
 });
+
+describe('scheduler retries', () => {
+  it('retries a failed run after an hour instead of the full interval', async () => {
+    addAllServices();
+    server.use(
+      http.get(`${f.PLEX_URL}/library/sections`, () => HttpResponse.json({}, { status: 503 })),
+    );
+    await ctx.scheduler.tick();
+    const now = Date.now();
+    expect(ctx.scheduler.isDue('sync', now + 30 * 60_000)).toBe(false);
+    expect(ctx.scheduler.isDue('sync', now + 61 * 60_000)).toBe(true);
+  });
+});

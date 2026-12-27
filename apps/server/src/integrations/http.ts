@@ -26,7 +26,8 @@ export type QueryValue = string | number | boolean | undefined;
 
 export function joinUrl(baseUrl: string, path: string): URL {
   const base = baseUrl.replace(/\/+$/, '');
-  const suffix = path.startsWith('/') ? path : `/${path}`;
+  // An empty path means the base itself (Tautulli's endpoint is exactly /api/v2, no slash).
+  const suffix = path === '' ? '' : path.startsWith('/') ? path : `/${path}`;
   return new URL(base + suffix);
 }
 

@@ -8,6 +8,7 @@ import { enabledServices } from '../services/service-repo.js';
 import { isJobRunning, lastRun, runJob, toJobRunDto } from './runner.js';
 
 const HOUR = 60 * 60 * 1000;
+const RETRY_AFTER_FAILURE_MS = HOUR;
 
 interface JobDef {
   label: string;
@@ -53,10 +54,21 @@ export class Scheduler {
     this.cron = null;
   }
 
-  nextRunAt(job: JobName): string | null {
+  /**
+   * When a job is next due: `interval` after the last successful run, but a failed attempt is
+   * retried after at most an hour (a service being down briefly should not stall the cache).
+   */
+  dueAt(job: JobName): number | null {
     const last = lastRun(this.db, job);
     if (!last) return null;
-    const due = Date.parse(last.startedAt) + jobs[job].intervalMs(this.db);
+    const interval = jobs[job].intervalMs(this.db);
+    const wait = last.status === 'failed' ? Math.min(interval, RETRY_AFTER_FAILURE_MS) : interval;
+    return Date.parse(last.startedAt) + wait;
+  }
+
+  nextRunAt(job: JobName): string | null {
+    const due = this.dueAt(job);
+    if (due === null) return null;
     // Next cron tick at or after the due time.
     const next = this.cron?.nextRun(new Date(Math.max(due, Date.now()) - 1));
     return (next ?? new Date(due)).toISOString();
@@ -64,9 +76,8 @@ export class Scheduler {
 
   isDue(job: JobName, now = Date.now()): boolean {
     if (job === 'sync' && enabledServices(this.db).length === 0) return false;
-    const last = lastRun(this.db, job);
-    if (!last) return true;
-    return now - Date.parse(last.startedAt) >= jobs[job].intervalMs(this.db);
+    const due = this.dueAt(job);
+    return due === null || now >= due;
   }
 
   async tick(trigger: JobTrigger = 'schedule') {

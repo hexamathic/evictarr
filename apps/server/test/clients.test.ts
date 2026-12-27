@@ -196,3 +196,11 @@ describe('MSW safety net', () => {
     await expect(fetch('http://real-sonarr.invalid/api/v3/series')).rejects.toThrow();
   });
 });
+
+describe('URLs', () => {
+  it('calls Tautulli at exactly /api/v2 (no trailing slash)', async () => {
+    server.use(...tautulliHandlers());
+    await new TautulliClient({ url: `${f.TAUTULLI_URL}/`, apiKey: f.TAUTULLI_KEY }).getInfo();
+    expect(new URL(requestLog.at(-1)!.url).pathname).toBe('/api/v2');
+  });
+});
