@@ -49,3 +49,39 @@ describe('migrations', () => {
     }
   });
 });
+
+describe('auto-delete migration', () => {
+  it('turns autoDelete off on lists saved before the job existed', async () => {
+    const { mkdtempSync, cpSync, readFileSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join, resolve } = await import('node:path');
+    const Database = (await import('better-sqlite3')).default;
+    const { openDb } = await import('../src/db/client.js');
+    // Migrate a database up to 0002, add a list with autoDelete on, then run the rest.
+    const src = resolve(import.meta.dirname, '../drizzle');
+    const dir = mkdtempSync(join(tmpdir(), 'evictarr-mig-'));
+    cpSync(src, dir, { recursive: true });
+    const journalPath = join(dir, 'meta/_journal.json');
+    const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
+    const upTo = journal.entries.findIndex((e: { tag: string }) => e.tag.startsWith('0003'));
+    writeFileSync(journalPath, JSON.stringify({ ...journal, entries: journal.entries.slice(0, upTo) }));
+    const path = join(dir, 'test.db');
+    openDb(path, dir).$client.close();
+    const raw = new Database(path);
+    raw
+      .prepare(
+        `INSERT INTO list (name, media_type, rules, action_config) VALUES ('Old', 'movie', '{}', ?)`,
+      )
+      .run(JSON.stringify({ autoDelete: true, deleteAfterDays: 0, stickyItems: true }));
+    raw.close();
+    const db = openDb(path, src);
+    const row = db.$client.prepare('SELECT action_config FROM list').get() as {
+      action_config: string;
+    };
+    expect(JSON.parse(row.action_config)).toEqual({
+      autoDelete: false,
+      deleteAfterDays: 0,
+      stickyItems: true,
+    });
+  });
+});

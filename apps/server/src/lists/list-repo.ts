@@ -3,10 +3,10 @@ import type { ListDto, ListInputParsed, ListStats } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { list, listItem, mediaItem } from '../db/schema.js';
 import { NotFoundError } from '../services/service-repo.js';
+import { changesTimers, shiftedDeleteAt } from './timers.js';
 
 export type ListRow = typeof list.$inferSelect;
 
-const DAY_MS = 86_400_000;
 
 export function listStats(db: Db, listIds: number[]): Map<number, ListStats> {
   const stats = new Map<number, ListStats>(
@@ -54,6 +54,7 @@ export function toListDto(row: ListRow, stats: ListStats): ListDto {
       arrServiceIds: row.scope.arrServiceIds ?? [],
     },
     rules: row.rules,
+    schedule: row.schedule,
     actionConfig: row.actionConfig,
     enabled: row.enabled,
     createdAt: row.createdAt,
@@ -79,14 +80,20 @@ export function createList(db: Db, input: ListInputParsed): ListRow {
 
 /**
  * Update a list. When deleteAfterDays changes, the deletion dates of active items shift by the
- * difference, so a countdown that was reset by hand stays reset.
+ * difference, so a countdown that was reset by hand stays reset. With auto-delete on, no edit
+ * makes an item due within AUTO_DELETE_MIN_DAYS (see timers.ts).
  */
-export function updateList(db: Db, id: number, input: ListInputParsed): ListRow {
+export function updateList(db: Db, id: number, input: ListInputParsed, now = new Date()): ListRow {
   return db.transaction((tx) => {
     const current = tx.select().from(list).where(eq(list.id, id)).get();
     if (!current) throw new NotFoundError(`List ${id} not found`);
-    const shiftDays = input.actionConfig.deleteAfterDays - current.actionConfig.deleteAfterDays;
-    if (shiftDays !== 0) {
+    const change = {
+      shiftDays: input.actionConfig.deleteAfterDays - current.actionConfig.deleteAfterDays,
+      autoDeleteBefore: current.actionConfig.autoDelete,
+      autoDeleteAfter: input.actionConfig.autoDelete,
+      now,
+    };
+    if (changesTimers(change)) {
       const items = tx
         .select({ id: listItem.id, deleteAt: listItem.deleteAt })
         .from(listItem)
@@ -94,13 +101,14 @@ export function updateList(db: Db, id: number, input: ListInputParsed): ListRow 
         .all();
       for (const it of items) {
         if (!it.deleteAt) continue;
-        const deleteAt = new Date(Date.parse(it.deleteAt) + shiftDays * DAY_MS).toISOString();
-        tx.update(listItem).set({ deleteAt }).where(eq(listItem.id, it.id)).run();
+        const deleteAt = shiftedDeleteAt(it.deleteAt, change);
+        if (deleteAt !== it.deleteAt)
+          tx.update(listItem).set({ deleteAt }).where(eq(listItem.id, it.id)).run();
       }
     }
     return tx
       .update(list)
-      .set({ ...input, updatedAt: new Date().toISOString() })
+      .set({ ...input, updatedAt: now.toISOString() })
       .where(eq(list.id, id))
       .returning()
       .get();

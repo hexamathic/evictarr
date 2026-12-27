@@ -28,9 +28,21 @@ import {
   updateList,
 } from '../lists/list-repo.js';
 import { toMediaDto, toRuleSubject } from '../media/subject.js';
+import { scheduleProblem } from '../lists/schedule.js';
 import { NotFoundError } from '../services/service-repo.js';
 
 const IdParams = z.object({ id: z.coerce.number().int() });
+
+class InvalidScheduleError extends Error {
+  readonly statusCode = 400;
+}
+
+/** Lists are evaluated on a cron schedule checked by the scheduler tick (see jobs/scheduler.ts). */
+function checkSchedule(schedule: string | null) {
+  if (schedule === null) return;
+  const problem = scheduleProblem(schedule);
+  if (problem) throw new InvalidScheduleError(problem);
+}
 /** No authentication yet (Phase 6), so every UI action is attributed to the local user. */
 const ACTOR = 'user:local';
 
@@ -56,6 +68,7 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
     '/lists',
     { schema: { body: ListInput, response: { 201: ListDto } } },
     async (req, reply) => {
+      checkSchedule(req.body.schedule);
       const row = createList(db, req.body);
       if (row.enabled) evaluateList(db, row);
       return reply.code(201).send(dto(row.id));
@@ -66,6 +79,7 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
     '/lists/:id',
     { schema: { params: IdParams, body: ListInput, response: { 200: ListDto } } },
     async (req) => {
+      checkSchedule(req.body.schedule);
       const row = updateList(db, req.params.id, req.body);
       if (row.enabled) evaluateList(db, row);
       return dto(row.id);

@@ -150,6 +150,55 @@ describe('lists', () => {
     expect(Date.parse(after.deleteAt!) - Date.parse(first!.deleteAt!)).toBe(10 * 86_400_000);
   });
 
+  it('needs at least 7 days before deletion when auto-delete is on', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/lists',
+      payload: listBody({ actionConfig: { autoDelete: true, deleteAfterDays: 3 } }),
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).toMatch(/at least 7 days/);
+    // Without auto-delete, short (manual) timers are fine.
+    await createList({ actionConfig: { autoDelete: false, deleteAfterDays: 0 } });
+  });
+
+  it('turning auto-delete on never makes anything due within 7 days', async () => {
+    const list = await createList({ actionConfig: { deleteAfterDays: 7 } });
+    // Items that have been overdue for a while.
+    ctx.db
+      .update(listItem)
+      .set({ deleteAt: new Date(Date.now() - 30 * 86_400_000).toISOString() })
+      .run();
+    const before = Date.now();
+    const res = await app.inject({
+      method: 'PUT',
+      url: `/api/lists/${list.id}`,
+      payload: listBody({ actionConfig: { autoDelete: true, deleteAfterDays: 7 } }),
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    for (const r of await items(list.id, 'active')) {
+      expect(Date.parse(r.deleteAt!)).toBeGreaterThanOrEqual(before + 7 * 86_400_000 - 1000);
+    }
+  });
+
+  it('stores a cron schedule and rejects invalid ones', async () => {
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/api/lists',
+      payload: listBody({ schedule: '0 3 * *' }),
+    });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().message).toMatch(/5 fields/);
+    const list = await createList({ schedule: '0 3 * * *' });
+    expect(list.schedule).toBe('0 3 * * *');
+    const cleared = await app.inject({
+      method: 'PUT',
+      url: `/api/lists/${list.id}`,
+      payload: listBody({ schedule: '' }),
+    });
+    expect(cleared.json().schedule).toBeNull();
+  });
+
   it('removes items that stop matching, unless the list is sticky', async () => {
     const unwatched = {
       kind: 'group',

@@ -19,6 +19,13 @@ export const ListPlexConfig = z.object({
   sortByDeletionDate: z.boolean().default(true),
 });
 
+/**
+ * Automatic deletion never happens sooner than this many days after an item is scheduled: lists
+ * with auto-delete need deleteAfterDays >= this, and turning auto-delete on (or shortening the
+ * days) never brings a date closer than this from now.
+ */
+export const AUTO_DELETE_MIN_DAYS = 7;
+
 export const ListActionConfig = z.object({
   /** Delete items automatically when their deleteAt passes (runs from the auto-delete job). */
   autoDelete: z.boolean().default(false),
@@ -32,14 +39,35 @@ export const ListActionConfig = z.object({
 });
 export type ListActionConfig = z.infer<typeof ListActionConfig>;
 
-export const ListInput = z.object({
-  name: z.string().trim().min(1).max(100),
-  mediaType: MediaType,
-  scope: ListScope.default({ plexSectionIds: [], arrServiceIds: [] }),
-  rules: RuleTree,
-  actionConfig: ListActionConfig.default(ListActionConfig.parse({})),
-  enabled: z.boolean().default(true),
-});
+export const ListInput = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    mediaType: MediaType,
+    scope: ListScope.default({ plexSectionIds: [], arrServiceIds: [] }),
+    rules: RuleTree,
+    /**
+     * Cron expression (5 fields, server time zone) for evaluating the list against the cache, or
+     * null to evaluate after every library sync. The server checks the syntax.
+     */
+    schedule: z
+      .string()
+      .trim()
+      .max(100)
+      .nullable()
+      .default(null)
+      .transform((v) => (v ? v : null)),
+    actionConfig: ListActionConfig.default(ListActionConfig.parse({})),
+    enabled: z.boolean().default(true),
+  })
+  .superRefine((v, ctx) => {
+    if (v.actionConfig.autoDelete && v.actionConfig.deleteAfterDays < AUTO_DELETE_MIN_DAYS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['actionConfig', 'deleteAfterDays'],
+        message: `Automatic deletion needs at least ${AUTO_DELETE_MIN_DAYS} days between joining the list and deletion`,
+      });
+    }
+  });
 export type ListInput = z.input<typeof ListInput>;
 export type ListInputParsed = z.output<typeof ListInput>;
 
@@ -58,6 +86,7 @@ export const ListDto = z.object({
   mediaType: MediaType,
   scope: ListScope,
   rules: RuleTree,
+  schedule: z.string().nullable(),
   actionConfig: ListActionConfig,
   enabled: z.boolean(),
   createdAt: z.string(),
