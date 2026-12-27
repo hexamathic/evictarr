@@ -34,3 +34,22 @@ export function logAction(
     })
     .run();
 }
+
+/** Log a delete request for an id that is not in the cache, so refused ids are auditable too. */
+export function logUnknownItem(
+  db: DbOrTx,
+  entry: { id: number; actor: string; listId: number | null; dryRun: boolean },
+): void {
+  db.insert(actionLog)
+    .values({
+      action: entry.dryRun ? 'dry_run_delete' : 'delete',
+      actor: entry.actor,
+      mediaItemId: entry.id,
+      listId: entry.listId,
+      title: `#${entry.id}`,
+      dryRun: entry.dryRun,
+      success: false,
+      details: { error: 'Item not found' },
+    })
+    .run();
+}

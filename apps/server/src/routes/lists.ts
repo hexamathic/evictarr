@@ -169,6 +169,7 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
             listId: l.id,
             actor: ACTOR,
             addImportExclusion: body.addImportExclusion,
+            expectDryRun: body.expectDryRun,
           });
           req.log.info(
             {

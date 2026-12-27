@@ -1,11 +1,13 @@
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { ActionItemResult, ListItemActionResult } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { listItem, mediaItem, service } from '../db/schema.js';
 import { IntegrationError, RadarrClient, SonarrClient } from '../integrations/index.js';
+import { mediaLock } from '../jobs/media-lock.js';
+import { excludedIds } from '../lists/evaluate-list.js';
 import { isDeletable } from '../media/subject.js';
 import { getSettings } from '../settings.js';
-import { logAction } from './log.js';
+import { logAction, logUnknownItem } from './log.js';
 
 type MediaRow = typeof mediaItem.$inferSelect;
 type ServiceRow = typeof service.$inferSelect;
@@ -14,29 +16,65 @@ export class DeletionCapError extends Error {
   readonly statusCode = 400;
 }
 
+/** The dry run setting changed between the user's confirmation and the request. */
+export class DryRunChangedError extends Error {
+  readonly statusCode = 409;
+}
+
 const GB = 1024 ** 3;
 
 export interface DeleteRequest {
   mediaItemIds: number[];
-  /** List the deletion was started from (for the audit log); null for none. */
+  /**
+   * List the deletion was started from. When set, every item must be active on that list
+   * (not whitelisted, dropped off or already deleted). Null only for callers that are not
+   * list-driven; whitelists are honoured either way.
+   */
   listId: number | null;
   actor: string;
   addImportExclusion: boolean;
+  /** If given, the request is refused unless the dry run setting still has this value. */
+  expectDryRun?: boolean;
+  /**
+   * Extra check run right before each item is deleted (or dry-run deleted). Returns a reason to
+   * skip the item, or null to go ahead. Automatic deletion uses this to re-check the rules
+   * against fresh Tautulli/Plex data.
+   */
+  precheck?: (row: MediaRow) => Promise<string | null>;
 }
 
 /**
  * The only code path that deletes media. Guarantees:
- * - Dry run (the default) never calls Sonarr/Radarr; it logs `dry_run_delete` instead.
- * - The per-run caps (count and GB) refuse the whole request when exceeded.
+ * - Dry run (the default) never calls Sonarr/Radarr; it logs `dry_run_delete` instead. The
+ *   setting is re-read before every item, so turning dry run on stops a running batch.
+ * - Whitelisted items (globally or for the list) are never deleted, and list-driven deletes only
+ *   touch items that are active on that list.
+ * - The per-run caps (count and GB) refuse the whole request up front when exceeded, and the GB
+ *   cap is checked again against the size Sonarr/Radarr reports right before each delete.
  * - Only items matched to exactly one Sonarr/Radarr item are deleted, via its API with
  *   deleteFiles=true; files are never touched directly.
- * - Before deleting, the arr item is fetched and its tmdb/tvdb id compared with the cache, so a
- *   stale or reused arr id can never delete the wrong title.
+ * - Before deleting, the arr item is fetched and its ids and path compared with the cache, so a
+ *   stale or reused arr id can never delete the wrong title. Missing ids fail closed.
+ * - Deletes and syncs never overlap (mediaLock), so a sync cannot resurrect a deleted item.
  * - Every attempt, successful or not, is written to action_log.
  */
 export async function deleteMediaItems(db: Db, req: DeleteRequest): Promise<ListItemActionResult> {
   const settings = getSettings(db);
-  const dryRun = settings['deletion.dryRun'];
+  if (req.expectDryRun !== undefined && req.expectDryRun !== settings['deletion.dryRun']) {
+    throw new DryRunChangedError(
+      settings['deletion.dryRun']
+        ? 'Dry run was turned on since you opened this dialog. Nothing was deleted; try again.'
+        : 'Dry run was turned off since you opened this dialog, so this would delete files for real. Nothing was done; check and try again.',
+    );
+  }
+  return mediaLock.tryRun('A library sync or another delete is running; try again shortly', () =>
+    runDelete(db, req),
+  );
+}
+
+async function runDelete(db: Db, req: DeleteRequest): Promise<ListItemActionResult> {
+  const settings = getSettings(db);
+  const startedDry = settings['deletion.dryRun'];
   const ids = [...new Set(req.mediaItemIds)];
   const rows = ids.length
     ? db.select().from(mediaItem).where(inArray(mediaItem.id, ids)).all()
@@ -64,11 +102,29 @@ export async function deleteMediaItems(db: Db, req: DeleteRequest): Promise<List
       .all()
       .map((s) => [s.id, s]),
   );
+  const excluded = excludedIds(db, req.listId);
+  const activeOnList =
+    req.listId === null
+      ? null
+      : new Set(
+          db
+            .select({ mediaItemId: listItem.mediaItemId })
+            .from(listItem)
+            .where(and(eq(listItem.listId, req.listId), eq(listItem.status, 'active')))
+            .all()
+            .map((r) => r.mediaItemId),
+        );
+
   const results: ActionItemResult[] = [];
+  /** Bytes deleted (or that would be) so far, using the size Sonarr/Radarr reported. */
+  let usedBytes = 0;
 
   for (const id of ids) {
+    // Re-read per item: turning dry run on must stop a batch that is already running.
+    const dryRun = startedDry || getSettings(db)['deletion.dryRun'];
     const row = byId.get(id);
     if (!row) {
+      logUnknownItem(db, { id, actor: req.actor, listId: req.listId, dryRun });
       results.push({ mediaItemId: id, title: `#${id}`, ok: false, message: 'Item not found' });
       continue;
     }
@@ -85,7 +141,13 @@ export async function deleteMediaItems(db: Db, req: DeleteRequest): Promise<List
       results.push({ mediaItemId: id, title: row.title, ok: false, message });
     };
 
-    const problem = validate(row, services);
+    const problem =
+      validate(row, services) ??
+      (excluded.has(row.id) ? 'Whitelisted, so it is never deleted' : null) ??
+      (activeOnList && !activeOnList.has(row.id)
+        ? 'Not on this list (it was whitelisted, dropped off or already deleted)'
+        : null) ??
+      (req.precheck ? await req.precheck(row) : null);
     if (problem) {
       fail(problem);
       continue;
@@ -96,6 +158,7 @@ export async function deleteMediaItems(db: Db, req: DeleteRequest): Promise<List
     const request = `DELETE ${svc.url}/api/v3/${isMovie ? 'movie' : 'series'}/${row.arrId}?deleteFiles=true&${exclusionParam}=${req.addImportExclusion}`;
 
     if (dryRun) {
+      usedBytes += row.sizeBytes!;
       logAction(db, {
         action: 'dry_run_delete',
         actor: req.actor,
@@ -115,16 +178,20 @@ export async function deleteMediaItems(db: Db, req: DeleteRequest): Promise<List
     }
 
     try {
-      await verifyAndDelete(row, svc, req.addImportExclusion);
+      const size = await verifyAndDelete(row, svc, req.addImportExclusion, (bytes) => {
+        if (usedBytes + bytes > maxBytes) {
+          throw new DeleteRefusedError(
+            `Sonarr/Radarr now reports ${(bytes / GB).toFixed(1)} GB, which would exceed the ${settings['deletion.maxGbPerRun']} GB limit for this run`,
+          );
+        }
+      });
+      usedBytes += size;
     } catch (err) {
       fail(
-        err instanceof IntegrationError || err instanceof IdentityMismatchError
+        err instanceof IntegrationError || err instanceof DeleteRefusedError
           ? err.message
-          : `Unexpected error: ${(err as Error).message}`,
-        {
-          service: svc.name,
-          request,
-        },
+          : 'Unexpected error while deleting',
+        { service: svc.name, request },
       );
       continue;
     }
@@ -159,7 +226,8 @@ export async function deleteMediaItems(db: Db, req: DeleteRequest): Promise<List
 
   return {
     action: 'delete',
-    dryRun,
+    // What the batch started as; each item's message says what actually happened to it.
+    dryRun: startedDry,
     succeeded: results.filter((r) => r.ok).length,
     failed: results.filter((r) => !r.ok).length,
     results,
@@ -170,9 +238,10 @@ function validate(row: MediaRow, services: Map<number, ServiceRow>): string | nu
   if (row.removedAt) return 'Item is no longer in the library';
   if (!isDeletable(row)) {
     return row.matchStatus === 'ambiguous'
-      ? 'Several Sonarr/Radarr instances have this title; it cannot be deleted automatically'
+      ? 'Several Plex or Sonarr/Radarr items match this title; it cannot be deleted automatically'
       : 'Not matched to a Sonarr/Radarr item, so it cannot be deleted';
   }
+  if (row.sizeBytes === null) return 'Its size is unknown, so the GB limit cannot be checked';
   const svc = services.get(row.arrServiceId!);
   if (!svc) return 'Its Sonarr/Radarr service no longer exists';
   if (!svc.enabled) return `${svc.name} is disabled`;
@@ -182,27 +251,67 @@ function validate(row: MediaRow, services: Map<number, ServiceRow>): string | nu
   return null;
 }
 
-class IdentityMismatchError extends Error {}
+class DeleteRefusedError extends Error {}
 
-async function verifyAndDelete(row: MediaRow, svc: ServiceRow, addImportExclusion: boolean) {
+/** Ids as Sonarr/Radarr reported them at the last sync (see match.ts), never Plex's. */
+interface ArrIds {
+  tmdbId?: number | null;
+  tvdbId?: number | null;
+  imdbId?: string | null;
+}
+
+const normPath = (p: string | null | undefined) =>
+  (p ?? '').replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase();
+
+/**
+ * Compare the arr item as it is now with the cache. Fails closed: if the cache has no id to
+ * compare with, nothing is deleted.
+ */
+export function identityProblem(
+  row: Pick<MediaRow, 'type' | 'arrId' | 'arrPath' | 'facts'>,
+  current: { title: string; path?: string; tmdbId?: number; tvdbId?: number; imdbId?: string },
+  serviceName: string,
+): string | null {
+  const cached = (row.facts.arrIds ?? null) as ArrIds | null;
+  const what = `${serviceName} ${row.type === 'movie' ? 'movie' : 'series'} ${row.arrId}`;
+  if (!cached) return `${what} has no ids from the last sync to compare with; run a sync first`;
+  const keys: (keyof ArrIds)[] =
+    row.type === 'movie' ? ['tmdbId', 'imdbId'] : ['tvdbId', 'tmdbId', 'imdbId'];
+  const key = keys.find((k) => cached[k]);
+  if (!key) return `${what} has no tmdb/tvdb/imdb id to verify it with, so it is not deleted`;
+  if ((current[key] || null) !== cached[key]) {
+    return `${what} is now "${current.title}" (${key} ${current[key] ?? 'none'}), not ${key} ${cached[key]}; run a sync first`;
+  }
+  if (row.arrPath && current.path && normPath(row.arrPath) !== normPath(current.path)) {
+    return `${what} has moved to ${current.path} since the last sync; run a sync first`;
+  }
+  return null;
+}
+
+/** Verify the arr item, check its current size, then delete it. Returns the deleted bytes. */
+async function verifyAndDelete(
+  row: MediaRow,
+  svc: ServiceRow,
+  addImportExclusion: boolean,
+  checkSize: (bytes: number) => void,
+): Promise<number> {
   const conn = { url: svc.url, apiKey: svc.apiKey };
   if (row.type === 'movie') {
     const client = new RadarrClient(conn);
     const current = await client.getMovie(row.arrId!);
-    if (row.tmdbId !== null && current.tmdbId !== row.tmdbId) {
-      throw new IdentityMismatchError(
-        `Radarr movie ${row.arrId} is now "${current.title}" (tmdb ${current.tmdbId}), not tmdb ${row.tmdbId}; run a sync first`,
-      );
-    }
+    const problem = identityProblem(row, current, svc.name);
+    if (problem) throw new DeleteRefusedError(problem);
+    const bytes = current.sizeOnDisk ?? row.sizeBytes!;
+    checkSize(bytes);
     await client.deleteMovie(row.arrId!, { addImportExclusion });
-  } else {
-    const client = new SonarrClient(conn);
-    const current = await client.getSeriesById(row.arrId!);
-    if (row.tvdbId !== null && current.tvdbId !== row.tvdbId) {
-      throw new IdentityMismatchError(
-        `Sonarr series ${row.arrId} is now "${current.title}" (tvdb ${current.tvdbId}), not tvdb ${row.tvdbId}; run a sync first`,
-      );
-    }
-    await client.deleteSeries(row.arrId!, { addImportListExclusion: addImportExclusion });
+    return bytes;
   }
+  const client = new SonarrClient(conn);
+  const current = await client.getSeriesById(row.arrId!);
+  const problem = identityProblem(row, current, svc.name);
+  if (problem) throw new DeleteRefusedError(problem);
+  const bytes = current.statistics?.sizeOnDisk ?? row.sizeBytes!;
+  checkSize(bytes);
+  await client.deleteSeries(row.arrId!, { addImportListExclusion: addImportExclusion });
+  return bytes;
 }

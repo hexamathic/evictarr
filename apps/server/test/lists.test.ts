@@ -5,7 +5,9 @@ import { buildApp, type App } from '../src/app.js';
 import type { AppContext } from '../src/context.js';
 import { actionLog, exclusion, listItem, mediaItem } from '../src/db/schema.js';
 import { runSync } from '../src/sync/sync-job.js';
-import { setSettings } from '../src/settings.js';
+import { getSettings, setSettings } from '../src/settings.js';
+import { deleteMediaItems } from '../src/actions/delete.js';
+import { mediaLock } from '../src/jobs/media-lock.js';
 import { server } from './msw/server.js';
 import { allHandlers, requestLog, tautulliHandlers } from './msw/handlers.js';
 import * as f from './msw/fixtures.js';
@@ -52,8 +54,16 @@ const items = async (listId: number, status?: string) =>
     media: { id: number; title: string; arrServiceName: string | null };
   }[];
 
+/** Deletes confirm the dry run state the user saw; default it to the current setting. */
 const act = (listId: number, payload: Record<string, unknown>) =>
-  app.inject({ method: 'POST', url: `/api/lists/${listId}/items/actions`, payload });
+  app.inject({
+    method: 'POST',
+    url: `/api/lists/${listId}/items/actions`,
+    payload:
+      payload.action === 'delete' && !('expectDryRun' in payload)
+        ? { ...payload, expectDryRun: getSettings(ctx.db)['deletion.dryRun'] }
+        : payload,
+  });
 
 const logs = () => ctx.db.select().from(actionLog).all();
 const deleteRequests = () => requestLog.filter((r) => r.method === 'DELETE');
@@ -406,7 +416,7 @@ describe('delete', () => {
     expect(res.json()).toMatchObject({
       succeeded: 0,
       failed: 1,
-      results: [{ message: expect.stringMatching(/Several Sonarr\/Radarr instances/) }],
+      results: [{ message: expect.stringMatching(/Several Plex or Sonarr\/Radarr items/) }],
     });
     expect(deleteRequests()).toHaveLength(0);
     expect(logs()).toEqual([expect.objectContaining({ action: 'delete', success: false })]);
@@ -427,7 +437,7 @@ describe('delete', () => {
       addImportExclusion: false,
     });
     expect(res.json().results[0].message).toMatch(
-      /is now "Something Else" \(tmdb 42\), not tmdb 27205/,
+      /Radarr movie 1 is now "Something Else" \(tmdbId 42\), not tmdbId 27205/,
     );
     expect(deleteRequests()).toHaveLength(0);
     expect(media('Inception', services.radarr.id).removedAt).toBeNull();
@@ -476,6 +486,155 @@ describe('delete', () => {
     });
     expect(res.json().results[0].message).toBe('Radarr is disabled');
     expect(deleteRequests()).toHaveLength(0);
+  });
+});
+
+describe('delete refusals', () => {
+  beforeEach(() => setSettings(ctx.db, { 'deletion.dryRun': false }));
+
+  const del = (listId: number, ids: number[], over: Record<string, unknown> = {}) =>
+    act(listId, { action: 'delete', mediaItemIds: ids, addImportExclusion: false, ...over });
+
+  it('never deletes an item whitelisted on every list, even from a stale page of another list', async () => {
+    const a = await createList({ name: 'A' });
+    const b = await createList({ name: 'B' });
+    const tenet = media('Tenet');
+    await act(a.id, { action: 'whitelist', mediaItemIds: [tenet.id], scope: 'global' });
+    // List B still has Tenet as active until it is re-evaluated.
+    const res = await del(b.id, [tenet.id]);
+    expect(res.json()).toMatchObject({
+      succeeded: 0,
+      results: [{ message: 'Whitelisted, so it is never deleted' }],
+    });
+    expect(requestLog).toHaveLength(0);
+    expect(logs().at(-1)).toMatchObject({ action: 'delete', success: false });
+  });
+
+  it('never deletes an item whitelisted on this list', async () => {
+    const list = await createList();
+    const tenet = media('Tenet');
+    await act(list.id, { action: 'whitelist', mediaItemIds: [tenet.id], scope: 'list' });
+    const res = await del(list.id, [tenet.id]);
+    expect(res.json().results[0].message).toMatch(/Whitelisted/);
+    expect(requestLog).toHaveLength(0);
+  });
+
+  it('refuses items that are not active on the list', async () => {
+    const list = await createList();
+    const matrix = media('The Matrix'); // 8 GB, not a "big movie"
+    const res = await del(list.id, [matrix.id]);
+    expect(res.json().results[0].message).toMatch(/Not on this list/);
+    expect(requestLog).toHaveLength(0);
+  });
+
+  it('refuses items that are no longer in the library', async () => {
+    const list = await createList();
+    const tenet = media('Tenet');
+    ctx.db
+      .update(mediaItem)
+      .set({ removedAt: new Date().toISOString() })
+      .where(eq(mediaItem.id, tenet.id))
+      .run();
+    const res = await del(list.id, [tenet.id]);
+    expect(res.json().results[0].message).toBe('Item is no longer in the library');
+    expect(requestLog).toHaveLength(0);
+  });
+
+  it('logs ids that do not exist', async () => {
+    const list = await createList();
+    const res = await del(list.id, [999_999]);
+    expect(res.json().results[0].message).toBe('Item not found');
+    expect(logs()).toEqual([
+      expect.objectContaining({ mediaItemId: 999_999, success: false, dryRun: false }),
+    ]);
+  });
+
+  it('refuses with 409 when dry run changed since the user confirmed, and does nothing', async () => {
+    const list = await createList();
+    const tenet = media('Tenet');
+    // The dialog still showed "dry run", but it has been turned off since.
+    const res = await del(list.id, [tenet.id], { expectDryRun: true });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().message).toMatch(/Dry run was turned off/);
+    expect(requestLog).toHaveLength(0);
+    expect(logs()).toHaveLength(0);
+  });
+
+  it('refuses items with an unknown size', async () => {
+    const list = await createList();
+    const tenet = media('Tenet');
+    ctx.db.update(mediaItem).set({ sizeBytes: null }).where(eq(mediaItem.id, tenet.id)).run();
+    await app.inject({ method: 'POST', url: `/api/lists/${list.id}/evaluate` });
+    const res = await del(list.id, [tenet.id]);
+    expect(res.json().results[0].message).toMatch(/size is unknown|Not on this list/);
+    expect(deleteRequests()).toHaveLength(0);
+  });
+
+  it('checks the GB limit against the size Radarr reports now, not the cached one', async () => {
+    setSettings(ctx.db, { 'deletion.maxGbPerRun': 50 });
+    server.use(
+      http.get(`${f.RADARR_URL}/api/v3/movie/1`, () =>
+        HttpResponse.json({
+          id: 1,
+          title: 'Inception',
+          tmdbId: 27205,
+          imdbId: 'tt1375666',
+          path: '/movies/Inception (2010)',
+          sizeOnDisk: 80e9, // grew since the last sync (cached: 12 GB)
+        }),
+      ),
+    );
+    const list = await createList();
+    const inception = media('Inception', services.radarr.id);
+    const res = await del(list.id, [inception.id]);
+    expect(res.json().results[0].message).toMatch(/would exceed the 50 GB limit/);
+    expect(deleteRequests()).toHaveLength(0);
+  });
+
+  it('refuses when the Sonarr id now belongs to a different series', async () => {
+    server.use(
+      http.get(`${f.SONARR_URL}/api/v3/series/2`, () =>
+        HttpResponse.json({ id: 2, title: 'Something Else', tvdbId: 1 }),
+      ),
+    );
+    const list = await createList({
+      mediaType: 'series',
+      rules: {
+        kind: 'group',
+        combinator: 'and',
+        children: [{ kind: 'condition', field: 'arr.status', op: 'eq', value: 'ended' }],
+      },
+    });
+    const res = await del(list.id, [media('The Wire').id]);
+    expect(res.json().results[0].message).toMatch(/Sonarr series 2 is now "Something Else"/);
+    expect(deleteRequests()).toHaveLength(0);
+  });
+
+  it('refuses while a sync or another delete holds the media lock', async () => {
+    const list = await createList();
+    let release!: () => void;
+    const held = mediaLock.run(() => new Promise<void>((r) => (release = r)));
+    const res = await del(list.id, [media('Tenet').id]);
+    release();
+    await held;
+    expect(res.statusCode).toBe(409);
+    expect(requestLog).toHaveLength(0);
+  });
+
+  it('a sync started during a delete waits, and does not bring the item back', async () => {
+    const list = await createList();
+    const inception = media('Inception', services.radarr.id);
+    // Called directly so the delete takes the lock synchronously, before the sync asks for it.
+    const deleting = deleteMediaItems(ctx.db, {
+      mediaItemIds: [inception.id],
+      listId: list.id,
+      actor: 'test',
+      addImportExclusion: false,
+    });
+    const syncing = runSync(ctx.db);
+    await Promise.all([deleting, syncing]);
+    expect(media('Inception', services.radarr.id)?.removedAt ?? 'gone').not.toBeNull();
+    expect((await items(list.id)).find((r) => r.media.id === inception.id)?.status).toBe('deleted');
   });
 });
 

@@ -35,9 +35,13 @@ export function DeleteDialog({
   onOpenChange: (v: boolean) => void;
   onDone: () => void;
 }) {
-  const { data: settings } = useQuery({
+  // Always fetch fresh: the dialog must not claim "dry run" from a stale cache. The server also
+  // refuses the request if the setting differs from what is shown here (expectDryRun).
+  const { data: settings, refetch: refetchSettings } = useQuery({
     queryKey: ['settings'],
     queryFn: () => api.get<Settings>('/settings'),
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
   const [importExclusion, setImportExclusion] = useState(list.actionConfig.addImportExclusion);
   const [result, setResult] = useState<ListItemActionResult | null>(null);
@@ -129,13 +133,15 @@ export function DeleteDialog({
                       action: 'delete',
                       mediaItemIds: items.map((i) => i.media.id),
                       addImportExclusion: importExclusion,
+                      expectDryRun: dryRun,
                     },
                     {
                       onSuccess: (r) => {
                         setResult(r);
                         onDone();
                       },
-                      onError: (e) =>
+                      onError: (e) => {
+                        void refetchSettings();
                         setResult({
                           action: 'delete',
                           dryRun,
@@ -149,7 +155,8 @@ export function DeleteDialog({
                               message: e.message,
                             },
                           ],
-                        }),
+                        });
+                      },
                     },
                   )
                 }

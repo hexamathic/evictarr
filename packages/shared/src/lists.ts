@@ -135,6 +135,11 @@ export const ListItemAction = z.discriminatedUnion('action', [
     action: z.literal('delete'),
     mediaItemIds: ids,
     addImportExclusion: z.boolean(),
+    /**
+     * The dry run state the user saw when confirming. The server refuses the request (409) if the
+     * setting has changed since, so a stale "dry run" dialog can never delete for real.
+     */
+    expectDryRun: z.boolean(),
   }),
 ]);
 export type ListItemAction = z.infer<typeof ListItemAction>;
