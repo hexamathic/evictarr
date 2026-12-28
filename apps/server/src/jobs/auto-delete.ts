@@ -50,7 +50,7 @@ export interface AutoDeleteStats extends Record<string, unknown> {
   unconfirmed: number;
   /** Over the remaining budget; tried again in a later run. */
   waiting: number;
-  /** Dry run only: already reported as "would delete" for the current deletion date. */
+  /** Dry run only: items already reported as "would delete" for their current deletion date. */
   alreadyReported: number;
   /** Freed by real deletes, plus what dry-run deletes would have freed. */
   deletedBytes: number;
@@ -237,8 +237,13 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
 
   // In dry run nothing changes, so the same items stay due. Report each once per deletion date
   // instead of every hour (a reset timer or re-added item gets a new date and is reported again).
-  const fresh = dryRun ? settled.filter((d) => !alreadyReported(db, d, nowIso)) : settled;
-  stats.alreadyReported = settled.length - fresh.length;
+  // Per media item, not per list: an item due on several lists is deleted once by a real run,
+  // so once any of its lists reported it (for that list's current date), the item is done.
+  const reported = new Set(
+    dryRun ? settled.filter((d) => alreadyReported(db, d, nowIso)).map((d) => d.mediaItemId) : [],
+  );
+  const fresh = settled.filter((d) => !reported.has(d.mediaItemId));
+  stats.alreadyReported = reported.size;
 
   const sel = selectWithinBudget(fresh, budget, maxBytes);
   stats.waiting = sel.waiting.length;

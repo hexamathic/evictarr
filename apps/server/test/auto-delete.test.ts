@@ -133,6 +133,26 @@ describe('auto-delete in dry run (the default)', () => {
     expect(logs()).toHaveLength(before);
   });
 
+  it('reports and charges an item due on several lists once, as a real run would delete it once', async () => {
+    const tenetOnly = {
+      kind: 'group',
+      combinator: 'and',
+      children: [{ kind: 'condition', field: 'media.title', op: 'eq', value: 'Tenet' }],
+    };
+    const a = await createList({ name: 'A', rules: tenetOnly });
+    const b = await createList({ name: 'B', rules: tenetOnly });
+    makeDue(a.id);
+    makeDue(b.id);
+    const dryRows = () => jobLogs().filter((l) => l.action === 'dry_run_delete' && l.success);
+    expect(await runAutoDelete(ctx.db)).toMatchObject({ wouldDelete: 1 });
+    expect(dryRows()).toHaveLength(1);
+    const again = await runAutoDelete(ctx.db);
+    expect(again).toMatchObject({ wouldDelete: 0, alreadyReported: 1 });
+    expect(again.items).toEqual([]);
+    expect(dryRows()).toHaveLength(1);
+    expect(usedBudget(ctx.db, true, Date.now())).toEqual({ items: 1, bytes: 15_000_000_000 });
+  });
+
   it('re-checks watch history with Tautulli and Plex for each item in Plex', async () => {
     const list = await createList();
     makeDue(list.id);
