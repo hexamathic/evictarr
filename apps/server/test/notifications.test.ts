@@ -494,4 +494,40 @@ describe('notifications from jobs', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(received).toHaveLength(0);
   });
+
+  it('a manual delete reports a real run when a DELETE went out and was rejected, then dry run came on', async () => {
+    setSettings(ctx.db, { 'deletion.dryRun': false });
+    const list = await createList({ actionConfig: { autoDelete: false, deleteAfterDays: 30 } });
+    const items = (await app.inject(`/api/lists/${list.id}/items`)).json() as {
+      media: { id: number; title: string };
+    }[];
+    // The first DELETE is clearly refused, and dry run is turned on while it is in flight.
+    server.use(
+      http.delete(
+        `${f.RADARR_URL}/api/v3/movie/:id`,
+        () => {
+          setSettings(ctx.db, { 'deletion.dryRun': true });
+          return HttpResponse.json({ message: 'Conflict' }, { status: 409 });
+        },
+        { once: true },
+      ),
+    );
+    const ids = items.filter((i) => i.media.title !== 'Dune').map((i) => i.media.id);
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/lists/${list.id}/items/actions`,
+      payload: {
+        action: 'delete',
+        mediaItemIds: ids,
+        addImportExclusion: false,
+        expectDryRun: false,
+      },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const body = res.json() as { dryRun: boolean; results: { ok: boolean; message: string }[] };
+    expect(body.results[0]).toMatchObject({ ok: false });
+    expect(body.results.slice(1).every((r) => r.ok && r.message.startsWith('Dry run'))).toBe(true);
+    // A real DELETE was sent, so the request as a whole was not a dry run.
+    expect(body.dryRun).toBe(false);
+  });
 });

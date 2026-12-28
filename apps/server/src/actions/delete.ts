@@ -393,7 +393,10 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
     );
   }
 
-  const sentForReal = outcomes.some((o) => o.outcome === 'deleted' || o.outcome === 'unknown');
+  // `rejected` counts too: the DELETE went out, even though Sonarr/Radarr refused it.
+  const sentForReal = outcomes.some(
+    (o) => o.outcome === 'deleted' || o.outcome === 'unknown' || o.outcome === 'rejected',
+  );
   return {
     action: 'delete',
     // Dry run unless a real DELETE went out: dry run can be turned on during a batch, so each
