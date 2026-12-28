@@ -207,8 +207,10 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
 
     /** Set once the attempt row is written, right before the DELETE goes out. */
     let attemptId: number | null = null;
+    /** The size Sonarr/Radarr reported right before the DELETE. */
+    let size: number;
     try {
-      const size = await verifyAndDelete(
+      size = await verifyAndDelete(
         row,
         svc,
         req.addImportExclusion,
@@ -256,7 +258,8 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
       logAction(tx, {
         action: 'delete',
         actor: req.actor,
-        media: row,
+        // The live size, as on the attempt row: the 24 h budget counts what was really freed.
+        media: { ...row, sizeBytes: size },
         listId: req.listId,
         dryRun: false,
         success: true,

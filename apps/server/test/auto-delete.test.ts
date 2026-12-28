@@ -14,7 +14,12 @@ import {
 } from '../src/db/schema.js';
 import { runSync } from '../src/sync/sync-job.js';
 import { setSettings } from '../src/settings.js';
-import { AUTO_DELETE_ACTOR, autoDeletePause, runAutoDelete } from '../src/jobs/auto-delete.js';
+import {
+  AUTO_DELETE_ACTOR,
+  autoDeletePause,
+  runAutoDelete,
+  usedBudget,
+} from '../src/jobs/auto-delete.js';
 import { server } from './msw/server.js';
 import { allHandlers, requestLog } from './msw/handlers.js';
 import * as f from './msw/fixtures.js';
@@ -257,6 +262,26 @@ describe('auto-delete caps', () => {
     const stats = await runAutoDelete(ctx.db);
     expect(stats).toMatchObject({ deleted: 2, waiting: 1 });
     expect(statusOf(list.id, media('Tenet').id)).toBe('active');
+  });
+
+  it('charges a delete to the budget at the size Sonarr/Radarr reported, not the cached one', async () => {
+    const list = await createList();
+    makeDue(list.id);
+    const tenet = f.radarrMovies.find((m) => m.title === 'Tenet')!;
+    // Grew since the last sync (cached: 15e9 B).
+    server.use(
+      http.get(`${f.RADARR_URL}/api/v3/movie/${tenet.id}`, () =>
+        HttpResponse.json({ ...tenet, sizeOnDisk: 18_000_000_000 }),
+      ),
+    );
+    const before = usedBudget(ctx.db, false, Date.now()).bytes;
+    await runAutoDelete(ctx.db);
+    const done = jobLogs().find(
+      (l) => l.action === 'delete' && l.success && l.mediaItemId === media('Tenet').id,
+    );
+    expect(done?.sizeBytes).toBe(18_000_000_000);
+    const charged = usedBudget(ctx.db, false, Date.now()).bytes - before;
+    expect(charged).toBe(12_000_000_000 + 60_000_000_000 + 18_000_000_000);
   });
 
   it('counts dry-run entries against the dry-run budget only', async () => {
