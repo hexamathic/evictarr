@@ -66,5 +66,27 @@ describe('MediaLock', () => {
       finish();
       await waiting;
     });
+
+    it('a heartbeat that throws is logged, not thrown out of the timer', async () => {
+      vi.useFakeTimers();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const lock = new MediaLock();
+      let release!: () => void;
+      const held = lock.run(() => new Promise<void>((r) => (release = r)));
+      const waiting = lock.run(
+        async () => 'ran',
+        () => {
+          throw new Error('SQLITE_BUSY: database is locked');
+        },
+      );
+      // With fake timers, an error thrown in a timer callback rejects here (uncaught for real).
+      await vi.advanceTimersByTimeAsync(2 * LOCK_WAIT_BEAT_MS);
+      expect(warn).toHaveBeenCalledTimes(2);
+      expect(String(warn.mock.calls[0]![0])).toMatch(/heartbeat failed.*SQLITE_BUSY/);
+      release();
+      await held;
+      await expect(waiting).resolves.toBe('ran');
+      warn.mockRestore();
+    });
   });
 });

@@ -31,7 +31,9 @@ export class MediaLock {
     let release!: () => void;
     this.tail = new Promise((r) => (release = r));
     this.pending++;
-    const timer = whileWaiting ? setInterval(whileWaiting, LOCK_WAIT_BEAT_MS) : null;
+    const timer = whileWaiting
+      ? setInterval(() => safeBeat(whileWaiting), LOCK_WAIT_BEAT_MS)
+      : null;
     timer?.unref?.();
     try {
       await prev;
@@ -48,6 +50,22 @@ export class MediaLock {
   tryRun<T>(busyMessage: string, fn: () => Promise<T>): Promise<T> {
     if (this.busy) return Promise.reject(new MediaBusyError(busyMessage));
     return this.run(fn);
+  }
+}
+
+/**
+ * A heartbeat is a DB write; it can throw (SQLITE_BUSY, the database closed during shutdown).
+ * Thrown from a timer callback that would be an uncaught exception and take the process down, so
+ * it is only logged: a missed beat at worst lets the run look stale sooner. The message is a
+ * SQLite error and holds no secrets.
+ */
+function safeBeat(beat: () => void) {
+  try {
+    beat();
+  } catch (err) {
+    console.warn(
+      `Job heartbeat failed while waiting for the media lock: ${err instanceof Error ? err.message : String(err)}`,
+    );
   }
 }
 
