@@ -592,6 +592,66 @@ describe('auto-delete re-checks every item', () => {
     expect(rows[0]!.details?.error).toMatch(/Could not re-check.*Tautulli returned HTTP 503/);
   });
 
+  it.each([
+    [
+      'Plex is disabled and the rule reads Plex',
+      'plex',
+      'plex.viewCount',
+      /Plex fields but Plex is disabled/,
+    ],
+    [
+      'Tautulli is disabled and the rule reads Tautulli',
+      'tautulli',
+      'tautulli.playCount',
+      /Tautulli fields but Tautulli is disabled/,
+    ],
+    [
+      'Tautulli is disabled and the item had Tautulli data',
+      'tautulli',
+      'watch.playCount',
+      /came from Tautulli/,
+    ],
+  ] as const)('skips items when %s (fail closed)', async (_case, disabled, field, message) => {
+    const inception = media('Inception', services.radarr.id);
+    // As the last sync saw it: unwatched.
+    ctx.db
+      .update(mediaItem)
+      .set({ plexViewCount: null, tautulliPlayCount: null })
+      .where(eq(mediaItem.id, inception.id))
+      .run();
+    if (field === 'watch.playCount') {
+      ctx.db
+        .update(mediaItem)
+        .set({ tautulliLastPlayed: '2020-01-01T00:00:00.000Z' })
+        .where(eq(mediaItem.id, inception.id))
+        .run();
+    }
+    const list = await createList({
+      rules: {
+        kind: 'group',
+        combinator: 'and',
+        children: [
+          { kind: 'condition', field: 'media.title', op: 'eq', value: 'Inception' },
+          { kind: 'condition', field: 'arr.instance', op: 'eq', value: 'Radarr' },
+          { kind: 'condition', field, op: 'isEmpty' },
+        ],
+      },
+    });
+    makeDue(list.id);
+    ctx.db
+      .update(service)
+      .set({ enabled: false })
+      .where(eq(service.id, services[disabled].id))
+      .run();
+    const stats = await runAutoDelete(ctx.db);
+    expect(deleteRequests()).toHaveLength(0);
+    expect(stats.deleted).toBe(0);
+    const refusals = jobLogs().filter((l) => l.action === 'delete' && !l.success);
+    expect(refusals.length).toBeGreaterThan(0);
+    for (const r of refusals)
+      expect(r.details).toMatchObject({ error: expect.stringMatching(message), skipped: true });
+  });
+
   it('skips items in Plex when Plex and Tautulli are both disabled (fail closed)', async () => {
     const list = await createList();
     makeDue(list.id);

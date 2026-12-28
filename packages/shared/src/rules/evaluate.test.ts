@@ -3,7 +3,13 @@ import { evaluate, evaluateCondition, explain } from './evaluate.js';
 import type { RuleSubject } from './fields.js';
 import { fields } from './fields.js';
 import { operatorsByType, type Operator } from './operators.js';
-import { RuleTree, type RuleCondition, type RuleGroup } from './tree.js';
+import {
+  RuleTree,
+  ruleSources,
+  type RuleCondition,
+  type RuleGroup,
+  type RuleNode,
+} from './tree.js';
 
 const NOW = Date.parse('2026-06-01T00:00:00Z');
 const daysAgo = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
@@ -251,5 +257,26 @@ describe('field registry', () => {
   it('has unique ids, and every field type has operators', () => {
     expect(new Set(fields.map((f) => f.id)).size).toBe(fields.length);
     for (const f of fields) expect(Object.keys(operatorsByType[f.type]).length).toBeGreaterThan(0);
+  });
+});
+
+describe('ruleSources', () => {
+  const cond = (field: string): RuleNode => ({ kind: 'condition', field, op: 'isEmpty' });
+  const group = (...children: RuleNode[]): RuleGroup => ({
+    kind: 'group',
+    combinator: 'and',
+    children,
+  });
+  it.each([
+    ['arr only', group(cond('arr.sizeOnDisk')), ['arr']],
+    ['plex field', group(cond('plex.viewCount')), ['plex']],
+    [
+      'nested tautulli + watch',
+      group(cond('media.title'), group(cond('tautulli.playCount'), cond('watch.lastWatched'))),
+      ['media', 'tautulli', 'watch'],
+    ],
+    ['unknown field ignored', group(cond('nope.field'), cond('plex.addedAt')), ['plex']],
+  ])('%s', (_case, tree, expected) => {
+    expect([...ruleSources(tree)].sort()).toEqual([...expected].sort());
   });
 });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getField } from './fields.js';
+import { getField, type FieldSource } from './fields.js';
 import { Operator, operatorsByType } from './operators.js';
 
 export const MAX_RULE_DEPTH = 5;
@@ -110,3 +110,17 @@ export const RuleTree = z
       ctx.addIssue({ code: 'custom', message: i.message, path: i.path.split('.').slice(1) });
   });
 export type RuleTree = RuleGroup;
+
+/** The sources (field registry) of every field a rule tree uses. Unknown fields are ignored. Pure. */
+export function ruleSources(node: RuleNode): Set<FieldSource> {
+  const out = new Set<FieldSource>();
+  const walk = (n: RuleNode) => {
+    if (n.kind === 'group') n.children.forEach(walk);
+    else {
+      const f = getField(n.field);
+      if (f) out.add(f.source);
+    }
+  };
+  walk(node);
+  return out;
+}

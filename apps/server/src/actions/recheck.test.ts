@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { mergeWatch, plexWatch, tautulliWatch, watchChanged, type WatchData } from './recheck.js';
+import type { FieldSource } from '@evictarr/shared';
+import {
+  mergeWatch,
+  plexWatch,
+  sourceCoverageProblem,
+  tautulliWatch,
+  watchChanged,
+  type WatchData,
+} from './recheck.js';
 
 const T1 = 1_700_000_000;
 const iso = (unix: number) => new Date(unix * 1000).toISOString();
@@ -63,5 +71,33 @@ describe('re-check of a fresh answer against the cache', () => {
     const merged = mergeWatch(before, { ...plexWatch(plex), ...tautulliWatch(history) });
     expect(merged).toEqual(expected);
     expect(watchChanged(before, merged)).toBe(JSON.stringify(before) !== JSON.stringify(expected));
+  });
+});
+
+describe('sourceCoverageProblem: rules that read a disabled source are refused', () => {
+  const P = true;
+  const T = true;
+  it.each<[string, FieldSource[], boolean, boolean, boolean, RegExp | null]>([
+    // [case, rule sources, Plex on, Tautulli on, cached Tautulli data, problem]
+    ['arr-only rules, both disabled', ['arr', 'media'], !P, !T, false, null],
+    ['plex field, Plex on', ['plex'], P, !T, false, null],
+    ['plex field, Plex off', ['plex'], !P, T, true, /Plex fields but Plex is disabled/],
+    ['tautulli field, Tautulli on', ['tautulli'], !P, T, true, null],
+    ['tautulli field, Tautulli off', ['tautulli'], P, !T, false, /Tautulli fields but Tautulli/],
+    ['watch, both on', ['watch'], P, T, true, null],
+    ['watch, both off', ['watch'], !P, !T, false, /both disabled/],
+    ['watch, Plex off, Tautulli on', ['watch'], !P, T, true, null],
+    ['watch, Tautulli off, never had Tautulli data', ['watch'], P, !T, false, null],
+    ['watch, Tautulli off, item has Tautulli data', ['watch'], P, !T, true, /came from Tautulli/],
+    ['watch + plex, Plex off', ['watch', 'plex'], !P, T, true, /Plex fields/],
+  ])('%s', (_case, sources, plex, tautulli, cachedTautulli, problem) => {
+    const got = sourceCoverageProblem({
+      sources: new Set(sources),
+      plex,
+      tautulli,
+      cachedTautulli,
+    });
+    if (problem === null) expect(got).toBeNull();
+    else expect(got).toMatch(problem);
   });
 });

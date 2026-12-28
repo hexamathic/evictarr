@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { evaluate } from '@evictarr/shared';
+import { evaluate, ruleSources, type FieldSource } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { mediaItem, type list } from '../db/schema.js';
 import { IntegrationError, PlexClient, TautulliClient } from '../integrations/index.js';
@@ -121,6 +121,42 @@ export async function fetchFreshWatch(db: Db, row: MediaRow): Promise<FreshWatch
   return fresh;
 }
 
+/**
+ * Why the list's rules cannot be re-checked with the sources that are enabled, or null. Pure.
+ * Whatever a rule reads from a disabled source can only come from the cache (or be empty, and
+ * `isEmpty` would then match everything), so the item is refused (fail closed):
+ * - `plex.*` fields need Plex, `tautulli.*` fields need Tautulli, whether or not the item is in
+ *   Plex (with Plex disabled, a sync makes every item arr_only and its Plex fields empty);
+ * - `watch.*` fields combine both, so they need at least one. They also need Tautulli when the
+ *   item has Tautulli data from an earlier sync: Tautulli sees every user, while Plex only sees
+ *   the token owner's plays, so Plex alone could miss a play the rules rely on. A setup that never
+ *   had Tautulli (no Tautulli data) is judged on Plex alone, as its syncs are.
+ */
+export function sourceCoverageProblem(input: {
+  sources: ReadonlySet<FieldSource>;
+  plex: boolean;
+  tautulli: boolean;
+  /** The item has Tautulli watch data in the cache (a play count, even 0, or a date). */
+  cachedTautulli: boolean;
+}): string | null {
+  const { sources, plex, tautulli } = input;
+  const skipped = 'so it cannot be re-checked with fresh data; it was skipped';
+  if (sources.has('plex') && !plex)
+    return `The list's rules use Plex fields but Plex is disabled, ${skipped}`;
+  if (sources.has('tautulli') && !tautulli) {
+    return `The list's rules use Tautulli fields but Tautulli is disabled, ${skipped}`;
+  }
+  if (sources.has('watch')) {
+    if (!plex && !tautulli) {
+      return `The list's rules use watch history but Plex and Tautulli are both disabled, ${skipped}`;
+    }
+    if (!tautulli && input.cachedTautulli) {
+      return `The list's rules use watch history, which came from Tautulli at the last sync, but Tautulli is disabled (Plex only sees its own account's plays), ${skipped}`;
+    }
+  }
+  return null;
+}
+
 export interface RecheckOutcome {
   /** Why the item must not be deleted, or null if it still matches. */
   problem: string | null;
@@ -139,6 +175,13 @@ export async function recheckItem(
   row: MediaRow,
   now = Date.now(),
 ): Promise<RecheckOutcome> {
+  const coverage = sourceCoverageProblem({
+    sources: ruleSources(listRow.rules),
+    plex: enabledServices(db, 'plex').length > 0,
+    tautulli: enabledServices(db, 'tautulli').length > 0,
+    cachedTautulli: row.tautulliPlayCount !== null || row.tautulliLastPlayed !== null,
+  });
+  if (coverage) return { problem: coverage, updated: false };
   let fresh: FreshWatch;
   try {
     fresh = await fetchFreshWatch(db, row);
