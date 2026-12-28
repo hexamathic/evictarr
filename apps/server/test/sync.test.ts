@@ -353,6 +353,26 @@ describe('job runner', () => {
     expect(run).toMatchObject({ status: 'failed', error: 'boom', trigger: 'schedule' });
   });
 
+  it('a deferred step that throws synchronously becomes a warning, and later steps still run', async () => {
+    let laterRan = false;
+    const run = await runJob(ctx.db, 'sync', 'manual', async (_beat, defer) => {
+      // Not async: it throws before returning a promise.
+      defer((() => {
+        throw new Error('sync boom');
+      }) as () => Promise<string[]>);
+      defer(async () => {
+        laterRan = true;
+        return ['later warning'];
+      });
+      return { ok: 1 };
+    });
+    expect(run).toMatchObject({
+      status: 'success',
+      stats: { ok: 1, warnings: ['Follow-up step failed: sync boom', 'later warning'] },
+    });
+    expect(laterRan).toBe(true);
+  });
+
   it('a run with recent progress keeps blocking; one without progress for 30 minutes does not', () => {
     const hourAgo = new Date(Date.now() - 3600_000).toISOString();
     const row = ctx.db

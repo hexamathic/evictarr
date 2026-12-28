@@ -139,11 +139,12 @@ export async function runJob<T extends Record<string, unknown>>(
   // fails a job; its warnings are added to the finished run).
   const warnings: string[] = [];
   for (const after of deferred) {
-    warnings.push(
-      ...(await after().catch((err: unknown) => [
-        `Follow-up step failed: ${err instanceof Error ? err.message : String(err)}`,
-      ])),
-    );
+    // try/catch, not .catch(): a step that throws before returning a promise is caught too.
+    try {
+      warnings.push(...(await after()));
+    } catch (err) {
+      warnings.push(`Follow-up step failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
   if (warnings.length > 0) {
     const stats = done.stats ?? {};
