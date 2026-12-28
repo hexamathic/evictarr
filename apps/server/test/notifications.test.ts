@@ -242,6 +242,43 @@ describe('notifications from jobs', () => {
     ]);
   });
 
+  it('reports a DELETE without a clear result, apart from deleted and skipped items', async () => {
+    await add({ type: 'webhook', name: 'W', url: HOOK_URL, events: ['media.deleted'] });
+    setSettings(ctx.db, { 'deletion.dryRun': false });
+    const list = await createList({
+      rules: {
+        kind: 'group',
+        combinator: 'and',
+        children: [{ kind: 'condition', field: 'media.title', op: 'eq', value: 'Tenet' }],
+      },
+    });
+    ctx.db
+      .update(listItem)
+      .set({
+        addedAt: new Date(Date.now() - 10 * 86_400_000).toISOString(),
+        deleteAt: new Date(Date.now() - 3600_000).toISOString(),
+      })
+      .where(eq(listItem.listId, list.id))
+      .run();
+    // The only item's DELETE times out at a proxy: it may have been deleted.
+    server.use(
+      http.delete(`${f.RADARR_URL}/api/v3/movie/3`, () => HttpResponse.json({}, { status: 504 })),
+    );
+    received = [];
+    const run = await ctx.scheduler.trigger('auto-delete', 'manual');
+    expect(run.stats).toMatchObject({ deleted: 0, unconfirmed: 1 });
+    expect(received).toHaveLength(1);
+    expect(received[0]!.body).toMatchObject({
+      title: '1 delete sent automatically without a clear result',
+      items: [{ title: 'Tenet', detail: expect.stringContaining('result unknown') }],
+      data: {
+        deleted: [],
+        unconfirmed: [{ title: 'Tenet', reason: expect.stringMatching(/504/) }],
+        notDeleted: [],
+      },
+    });
+  });
+
   it('sends "items added" when the end-of-run re-evaluation of auto-delete adds items', async () => {
     await add({ type: 'webhook', name: 'W', url: HOOK_URL, events: ['list.itemsAdded'] });
     // A scheduled list is not evaluated after syncs, so new items wait for its cron time.

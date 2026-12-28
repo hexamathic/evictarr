@@ -309,7 +309,7 @@ describe('auto-delete caps', () => {
     );
     const stats = await runAutoDelete(ctx.db);
     expect(stats).toMatchObject({ deleted: 1, skipped: 0 });
-    expect(stats.items).toEqual([expect.objectContaining({ listName: 'B', ok: true })]);
+    expect(stats.items).toEqual([expect.objectContaining({ listName: 'B', outcome: 'deleted' })]);
     expect(deleteRequests()).toHaveLength(1);
     expect(
       jobLogs().find((l) => l.listId === a.id && l.mediaItemId === matrix.id)?.details,
@@ -746,10 +746,10 @@ describe('auto-delete re-checks every item', () => {
     // Inception was refused at the last check; the items after it ran in dry run and are
     // counted (and notified) as "would delete", never as deleted.
     expect(stats).toMatchObject({ dryRun: false, deleted: 0, wouldDelete: 2, skipped: 1 });
-    expect(stats.items.map((i) => [i.title, i.ok, i.dryRun])).toEqual([
-      ['Inception', false, false],
-      ['Tenet', true, true],
-      ['Inception', true, true],
+    expect(stats.items.map((i) => [i.title, i.outcome, i.dryRun])).toEqual([
+      ['Inception', 'refused', false],
+      ['Tenet', 'wouldDelete', true],
+      ['Inception', 'wouldDelete', true],
     ]);
   });
 });

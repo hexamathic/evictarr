@@ -51,32 +51,76 @@ describe('itemsAddedMessage', () => {
 });
 
 describe('deletedMessage', () => {
-  const item = (ok: boolean, gb = 1) => ({
-    title: 'T',
+  type Outcome = 'deleted' | 'wouldDelete' | 'unknown' | 'rejected' | 'refused';
+  const item = (outcome: Outcome, gb = 1, title = 'T') => ({
+    title,
     listName: 'L',
     sizeBytes: gb * GB,
-    ok,
-    message: ok ? 'Deleted' : 'Whitelisted',
+    outcome,
+    message: outcome === 'unknown' ? 'timed out' : outcome === 'refused' ? 'Whitelisted' : 'Done',
   });
 
-  it.each([
-    [false, true, [item(true), item(true, 2)], '2 items deleted automatically', '3.0 GB freed'],
+  it.each<[boolean, boolean, ReturnType<typeof item>[], string, string]>([
+    [
+      false,
+      true,
+      [item('deleted'), item('deleted', 2)],
+      '2 items deleted automatically',
+      '3.0 GB freed',
+    ],
     [
       true,
       true,
-      [item(true), item(false)],
+      [item('wouldDelete'), item('refused')],
       'Dry run: 1 item would have been deleted automatically',
       '1.0 GB would be freed · 1 skipped or failed (see Activity)',
     ],
-    [false, false, [item(true)], '1 item deleted by hand', '1.0 GB freed'],
-  ])('dryRun %s, automatic %s', (dryRun, automatic, items, title, summary) => {
+    [false, false, [item('deleted')], '1 item deleted by hand', '1.0 GB freed'],
+    [
+      false,
+      true,
+      [item('unknown', 15)],
+      '1 delete sent automatically without a clear result',
+      '1 sent, result unknown (may be deleted; the next sync shows)',
+    ],
+    [
+      false,
+      true,
+      [item('deleted'), item('unknown', 2), item('rejected')],
+      '1 item deleted automatically',
+      '1.0 GB freed · 1 sent, result unknown (may be deleted; the next sync shows) · 1 skipped or failed (see Activity)',
+    ],
+  ])('dryRun %s, automatic %s: %s', (dryRun, automatic, items, title, summary) => {
     const msg = deletedMessage({ dryRun, automatic, items })!;
     expect(msg.title).toBe(title);
     expect(msg.summary).toBe(summary);
   });
 
-  it('is null when nothing was deleted', () => {
-    expect(deletedMessage({ dryRun: false, automatic: true, items: [item(false)] })).toBeNull();
+  it('lists result-unknown items on their own, never as deleted or skipped', () => {
+    const msg = deletedMessage({
+      dryRun: false,
+      automatic: true,
+      items: [item('deleted', 1, 'Done'), item('unknown', 2, 'Tenet'), item('refused', 1, 'Kept')],
+    })!;
+    expect(msg.items).toEqual([
+      { title: 'Done', detail: 'L · 1.0 GB' },
+      { title: 'Tenet', detail: 'L · 2.0 GB · result unknown' },
+    ]);
+    expect(msg.data).toMatchObject({
+      deleted: [expect.objectContaining({ title: 'Done' })],
+      unconfirmed: [{ title: 'Tenet', listName: 'L', sizeBytes: 2 * GB, reason: 'timed out' }],
+      notDeleted: [{ title: 'Kept', reason: 'Whitelisted' }],
+    });
+  });
+
+  it.each<[string, Outcome[]]>([
+    ['nothing was deleted', ['refused']],
+    ['only clear refusals', ['refused', 'rejected']],
+    ['no items', []],
+  ])('is null when %s', (_case, outcomes) => {
+    expect(
+      deletedMessage({ dryRun: false, automatic: true, items: outcomes.map((o) => item(o)) }),
+    ).toBeNull();
   });
 });
 
@@ -109,7 +153,7 @@ describe('toWebhook', () => {
       deletedMessage({
         dryRun: true,
         automatic: true,
-        items: [{ title: 'T', listName: null, sizeBytes: 0, ok: true, message: '' }],
+        items: [{ title: 'T', listName: null, sizeBytes: 0, outcome: 'wouldDelete', message: '' }],
       })!,
     );
     expect(body).toMatchObject({ event: 'media.deleted', dryRun: true, items: [{ title: 'T' }] });

@@ -228,6 +228,7 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
                 ...r,
                 listName: l.name,
                 dryRun: outcomes[i]!.dryRun,
+                outcome: outcomes[i]!.outcome,
                 sizeBytes: outcomes[i]!.bytes ?? sizes.get(r.mediaItemId) ?? null,
               })),
             }).then((errors) => errors.forEach((e) => req.log.warn(e)));

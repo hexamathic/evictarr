@@ -1,4 +1,5 @@
 import type { NotificationEvent } from '@evictarr/shared';
+import type { DeleteItemOutcome } from '../actions/delete.js';
 
 /** A notification before it is shaped for Discord or a generic webhook. */
 export interface Message {
@@ -58,42 +59,60 @@ export interface DeletedItem {
   title: string;
   listName: string | null;
   sizeBytes: number | null;
-  ok: boolean;
+  /** What happened to it (see DeleteItemOutcome). */
+  outcome: DeleteItemOutcome['outcome'];
   message: string;
 }
 
 /**
- * "Items deleted": what a delete run did. In dry run it says "would have been deleted". Failures
- * and skipped items are counted in the summary, so a quiet run is not mistaken for success. Pure.
+ * "Items deleted": what a delete run did. In dry run it says "would have been deleted". A DELETE
+ * sent without a clear answer (`unknown`: it may have deleted) is reported on its own, never as
+ * deleted and never as skipped; a run with only such items still sends a message. Refusals are
+ * counted in the summary, so a quiet run is not mistaken for success. Pure.
  */
 export function deletedMessage(input: {
   dryRun: boolean;
   automatic: boolean;
   items: DeletedItem[];
 }): Message | null {
-  const done = input.items.filter((i) => i.ok);
-  const notDone = input.items.filter((i) => !i.ok);
-  if (done.length === 0) return null;
+  const done = input.items.filter((i) => i.outcome === 'deleted' || i.outcome === 'wouldDelete');
+  const unknown = input.items.filter((i) => i.outcome === 'unknown');
+  const notDone = input.items.filter((i) => i.outcome === 'refused' || i.outcome === 'rejected');
+  if (done.length === 0 && unknown.length === 0) return null;
   const bytes = done.reduce((n, i) => n + (i.sizeBytes ?? 0), 0);
   const how = input.automatic ? 'automatically' : 'by hand';
+  const detail = (i: DeletedItem, ...extra: string[]) =>
+    [i.listName, size(i.sizeBytes), ...extra].filter(Boolean).join(' · ');
   return {
     event: 'media.deleted',
     dryRun: input.dryRun,
-    title: input.dryRun
-      ? `Dry run: ${plural(done.length, 'item')} would have been deleted ${how}`
-      : `${plural(done.length, 'item')} deleted ${how}`,
+    title:
+      done.length === 0
+        ? `${plural(unknown.length, 'delete')} sent ${how} without a clear result`
+        : input.dryRun
+          ? `Dry run: ${plural(done.length, 'item')} would have been deleted ${how}`
+          : `${plural(done.length, 'item')} deleted ${how}`,
     summary: [
-      `${size(bytes)} ${input.dryRun ? 'would be freed' : 'freed'}`,
+      done.length ? `${size(bytes)} ${input.dryRun ? 'would be freed' : 'freed'}` : null,
+      unknown.length
+        ? `${unknown.length} sent, result unknown (may be deleted; the next sync shows)`
+        : null,
       notDone.length ? `${notDone.length} skipped or failed (see Activity)` : null,
     ]
       .filter(Boolean)
       .join(' · '),
-    items: done.map((i) => ({
-      title: i.title,
-      detail: [i.listName, size(i.sizeBytes)].filter(Boolean).join(' · '),
-    })),
+    items: [
+      ...done.map((i) => ({ title: i.title, detail: detail(i) })),
+      ...unknown.map((i) => ({ title: i.title, detail: detail(i, 'result unknown') })),
+    ],
     data: {
       deleted: done,
+      unconfirmed: unknown.map((i) => ({
+        title: i.title,
+        listName: i.listName,
+        sizeBytes: i.sizeBytes,
+        reason: i.message,
+      })),
       notDeleted: notDone.map((i) => ({ title: i.title, reason: i.message })),
     },
   };

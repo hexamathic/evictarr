@@ -2,7 +2,12 @@ import { and, asc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 import { AUTO_DELETE_MIN_DAYS, type SyncStats } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { actionLog, list, listItem, mediaItem } from '../db/schema.js';
-import { deleteMediaItemsLocked, DeletionCapError, unresolvedDeleteAt } from '../actions/delete.js';
+import {
+  deleteMediaItemsLocked,
+  DeletionCapError,
+  unresolvedDeleteAt,
+  type DeleteItemOutcome,
+} from '../actions/delete.js';
 import { recheckItem } from '../actions/recheck.js';
 import { evaluateList } from '../lists/evaluate-list.js';
 import { isDeletable } from '../media/subject.js';
@@ -27,7 +32,7 @@ export interface AutoDeleteItem {
   title: string;
   listName: string;
   sizeBytes: number | null;
-  ok: boolean;
+  outcome: DeleteItemOutcome['outcome'];
   message: string;
   /** Whether dry run was on for this item (it can be turned on during a run). */
   dryRun: boolean;
@@ -316,7 +321,7 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
         title: r.title,
         listName: l.name,
         sizeBytes: o.bytes ?? sizes.get(r.mediaItemId) ?? null,
-        ok: r.ok,
+        outcome: o.outcome,
         message: r.message,
         dryRun: o.dryRun,
       });
