@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, sql } from 'drizzle-orm';
 import type { JobName, JobRunDto, JobTrigger } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { jobRun } from '../db/schema.js';
@@ -160,6 +160,20 @@ export async function runJob<T extends Record<string, unknown>>(
 
 export function isJobRunning(db: Db, job: JobName, now = Date.now()): boolean {
   return !!db.select({ id: jobRun.id }).from(jobRun).where(alive(job, now)).get();
+}
+
+/**
+ * Whether a run of the job finished at or after `since`. The same millisecond counts: when both
+ * runs record their result under the media lock, a tie cannot tell their order; skipping a
+ * follow-up only delays it to the job's next due time, while a second run could re-send a DELETE
+ * that was just answered.
+ */
+export function finishedSince(db: Db, job: JobName, since: string): boolean {
+  return !!db
+    .select({ id: jobRun.id })
+    .from(jobRun)
+    .where(and(eq(jobRun.job, job), gte(jobRun.finishedAt, since)))
+    .get();
 }
 
 export function lastRun(db: Db, job: JobName, status?: JobRunRow['status']): JobRunRow | undefined {

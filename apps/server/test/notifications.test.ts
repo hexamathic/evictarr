@@ -339,6 +339,74 @@ describe('notifications from jobs', () => {
     expect(JSON.stringify(stored)).not.toContain('SECRET');
   });
 
+  /** A webhook receiver that holds its first request until `open()`. */
+  const slowHook = () => {
+    let seen!: () => void;
+    const arrived = new Promise<void>((r) => (seen = r));
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    server.use(
+      http.post(
+        'http://hooks.test/evictarr',
+        async () => {
+          seen();
+          await gate;
+          // Falls through to the normal receiver.
+        },
+        { once: true },
+      ),
+    );
+    return { arrived, open };
+  };
+  const makeDue = (listId: number) =>
+    ctx.db
+      .update(listItem)
+      .set({
+        addedAt: new Date(Date.now() - 10 * 86_400_000).toISOString(),
+        deleteAt: new Date(Date.now() - 3600_000).toISOString(),
+      })
+      .where(eq(listItem.listId, listId))
+      .run();
+  const autoDeleteRuns = () =>
+    ctx.db.select().from(jobRun).where(eq(jobRun.job, 'auto-delete')).all();
+
+  it('a slow "items added" webhook after a sync does not start a second auto-delete run', async () => {
+    await add({ type: 'webhook', name: 'W', url: HOOK_URL, events: ['list.itemsAdded'] });
+    makeDue((await createList()).id);
+    // A list whose items the sync adds again, so it notifies.
+    const other = await createList({
+      name: 'Other',
+      actionConfig: { autoDelete: false, deleteAfterDays: 30 },
+    });
+    ctx.db.delete(listItem).where(eq(listItem.listId, other.id)).run();
+    const hook = slowHook();
+    const sync = ctx.scheduler.trigger('sync', 'manual');
+    // Queued behind the sync on the media lock; runs while the sync's webhook hangs.
+    const del = ctx.scheduler.trigger('auto-delete', 'manual');
+    await hook.arrived;
+    expect(await del).toMatchObject({ status: 'success', stats: { wouldDelete: 3 } });
+    hook.open();
+    expect(await sync).toMatchObject({ status: 'success' });
+    // The queued run already did the follow-up's work after the sync's result was recorded.
+    expect(autoDeleteRuns()).toHaveLength(1);
+  });
+
+  it('a slow webhook after auto-delete does not keep it running past a sync (follow-up runs)', async () => {
+    await add({ type: 'webhook', name: 'W', url: HOOK_URL, events: ['media.deleted'] });
+    makeDue((await createList()).id);
+    const hook = slowHook();
+    const del = ctx.scheduler.trigger('auto-delete', 'manual');
+    await hook.arrived;
+    // Its result is recorded and the lock released; only the webhook is still pending.
+    expect(autoDeleteRuns()[0]).toMatchObject({ status: 'success' });
+    expect(mediaLock.busy).toBe(false);
+    expect(await ctx.scheduler.trigger('sync', 'manual')).toMatchObject({ status: 'success' });
+    // The sync's follow-up auto-delete ran, after the sync.
+    expect(autoDeleteRuns()).toHaveLength(2);
+    hook.open();
+    expect(await del).toMatchObject({ status: 'success', stats: { wouldDelete: 3 } });
+  });
+
   it('a failing webhook does not fail the job; the warning has no URL', async () => {
     await add({
       type: 'webhook',

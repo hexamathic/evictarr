@@ -8,8 +8,16 @@ import { runSyncLocked } from '../sync/sync-job.js';
 import { evaluateAllLists } from '../lists/evaluate-list.js';
 import { scheduleDueAt } from '../lists/schedule.js';
 import { enabledServices } from '../services/service-repo.js';
-import { autoDeleteLists, autoDeletePause, runAutoDelete } from './auto-delete.js';
-import { isJobRunning, lastRun, runJob, toJobRunDto, type Beat, type Defer } from './runner.js';
+import { autoDeleteLists, autoDeletePause, runAutoDeleteLocked } from './auto-delete.js';
+import {
+  finishedSince,
+  isJobRunning,
+  lastRun,
+  runJob,
+  toJobRunDto,
+  type Beat,
+  type Defer,
+} from './runner.js';
 import { mediaLock } from './media-lock.js';
 import { notifyDeletedPerMode, notifyItemsAdded } from '../notifications/events.js';
 
@@ -80,16 +88,19 @@ const jobs: Record<JobName, JobDef> = {
   },
   'auto-delete': {
     label: 'Automatic deletion',
-    run: async (db, _input, { beat }) => {
-      // No time passed in: the job reads it once it holds the media lock (it may have waited).
-      const { items, evaluations, ...stats } = await runAutoDelete(db, undefined, beat);
-      // Sent after the run, outside the media lock. Fresh watch data can bring new items onto
-      // a list when it is re-evaluated at the end of the run (e.g. a scheduled list).
-      const notifyErrors = [
+    // Like the sync job, the whole run holds the media lock until its result is recorded, and
+    // notifications go out afterwards: a slow webhook never keeps the run "running" (decision 56).
+    holdsMediaLock: true,
+    run: async (db, _input, { beat, defer }) => {
+      // The job reads the time itself, once it holds the media lock (it may have waited).
+      const { items, evaluations, ...stats } = await runAutoDeleteLocked(db, beat);
+      // Fresh watch data can bring new items onto a list when it is re-evaluated at the end of
+      // the run (e.g. a scheduled list).
+      defer(async () => [
         ...(await notifyDeletedPerMode(db, { automatic: true, items })),
         ...(await notifyItemsAdded(db, evaluations)),
-      ];
-      return { ...stats, warnings: [...stats.warnings, ...notifyErrors] };
+      ]);
+      return stats;
     },
     idleReason: (db) =>
       autoDeleteLists(db).length === 0 ? 'No enabled list has auto-delete on' : null,
@@ -215,11 +226,15 @@ export class Scheduler {
     if (run.status === 'failed') this.log?.warn({ job, error: run.error }, 'job failed');
     else this.log?.info({ job, stats: run.stats }, 'job finished');
     const next = def.then;
+    // Not when `next` already finished a run after this one: it held the media lock after this
+    // run's result was recorded (both record their result under the lock), so it has done what
+    // the follow-up would do. This run's deferred notifications may have taken a while.
     if (
       run.status === 'success' &&
       next &&
       !jobs[next].idleReason(this.db) &&
-      !isJobRunning(this.db, next)
+      !isJobRunning(this.db, next) &&
+      !finishedSince(this.db, next, run.finishedAt!)
     ) {
       await this.trigger(next, trigger).catch((err) =>
         this.log?.error({ err, job: next }, 'job failed to start'),

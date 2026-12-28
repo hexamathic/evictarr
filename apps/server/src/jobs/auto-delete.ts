@@ -146,6 +146,18 @@ export async function runAutoDelete(
   return mediaLock.run(() => autoDeleteLocked(db, now ?? Date.now(), beat), beat);
 }
 
+/**
+ * The same, for a caller that already holds the media lock: the auto-delete job holds it until
+ * its job_run result is recorded, like the sync job (decisions 53, 56).
+ */
+export async function runAutoDeleteLocked(
+  db: Db,
+  beat: () => void = () => {},
+): Promise<AutoDeleteStats> {
+  if (!mediaLock.busy) throw new Error('runAutoDeleteLocked needs the media lock');
+  return autoDeleteLocked(db, Date.now(), beat);
+}
+
 async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<AutoDeleteStats> {
   const settings = getSettings(db);
   const dryRun = settings['deletion.dryRun'];
