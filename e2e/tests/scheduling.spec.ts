@@ -108,7 +108,7 @@ test('auto-delete in dry run logs what it would delete and deletes nothing', asy
   await page.goto('/system/tasks');
   await page.getByRole('button', { name: 'Run Automatic deletion now' }).click();
   const history = page.getByRole('row', { name: /Automatic deletion/ }).first();
-  await expect(history).toContainText(/would delete: 2/);
+  await expect(history).toContainText(/would delete: 2/, { timeout: 15_000 });
   await expect(history).toContainText('(dry run)');
 
   // Still in Radarr: nothing was deleted.

@@ -15,7 +15,8 @@ export function useJobRuns() {
   return useQuery({
     queryKey: ['jobs', 'runs'],
     queryFn: () => api.get<JobRunDto[]>('/jobs/runs?limit=50'),
-    refetchInterval: 10_000,
+    // Like useJobs: quickly while a run is in progress, so its result shows when it finishes.
+    refetchInterval: (q) => (q.state.data?.some((r) => r.status === 'running') ? 1500 : 10_000),
   });
 }
 
