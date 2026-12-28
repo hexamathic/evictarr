@@ -3,7 +3,7 @@ import type { ListDto, ListInputParsed, ListStats } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { list, listItem, mediaItem } from '../db/schema.js';
 import { NotFoundError } from '../services/service-repo.js';
-import { changesTimers, shiftedDeleteAt } from './timers.js';
+import { changesTimers, shiftedDeleteAt, timerChange } from './timers.js';
 
 export type ListRow = typeof list.$inferSelect;
 
@@ -80,18 +80,13 @@ export function createList(db: Db, input: ListInputParsed): ListRow {
 /**
  * Update a list. When deleteAfterDays changes, the deletion dates of active items shift by the
  * difference, so a countdown that was reset by hand stays reset. With auto-delete on, no edit
- * makes an item due within AUTO_DELETE_MIN_DAYS (see timers.ts).
+ * makes an item due within AUTO_DELETE_MIN_DAYS, re-enabling the list included (see timers.ts).
  */
 export function updateList(db: Db, id: number, input: ListInputParsed, now = new Date()): ListRow {
   return db.transaction((tx) => {
     const current = tx.select().from(list).where(eq(list.id, id)).get();
     if (!current) throw new NotFoundError(`List ${id} not found`);
-    const change = {
-      shiftDays: input.actionConfig.deleteAfterDays - current.actionConfig.deleteAfterDays,
-      autoDeleteBefore: current.actionConfig.autoDelete,
-      autoDeleteAfter: input.actionConfig.autoDelete,
-      now,
-    };
+    const change = timerChange(current, input, now);
     if (changesTimers(change)) {
       const items = tx
         .select({ id: listItem.id, deleteAt: listItem.deleteAt })

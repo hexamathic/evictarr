@@ -10,6 +10,26 @@ export interface TimerChange {
   now: Date;
 }
 
+/** The parts of a list (stored or submitted) that decide its deletion dates. */
+export interface TimerSettings {
+  enabled: boolean;
+  actionConfig: { autoDelete: boolean; deleteAfterDays: number };
+}
+
+/**
+ * The timer change for an edit from `before` to `after`. Pure. Auto-delete only acts on enabled
+ * lists, and a disabled list is not evaluated, so its dates can be long overdue: re-enabling a
+ * list with auto-delete on counts as turning auto-delete on (the 7-day floor applies).
+ */
+export function timerChange(before: TimerSettings, after: TimerSettings, now: Date): TimerChange {
+  return {
+    shiftDays: after.actionConfig.deleteAfterDays - before.actionConfig.deleteAfterDays,
+    autoDeleteBefore: before.enabled && before.actionConfig.autoDelete,
+    autoDeleteAfter: after.enabled && after.actionConfig.autoDelete,
+    now,
+  };
+}
+
 /** Whether a list edit can change the deletion dates of its active items. */
 export const changesTimers = (c: Omit<TimerChange, 'now'>) =>
   c.shiftDays !== 0 || (c.autoDeleteAfter && !c.autoDeleteBefore);

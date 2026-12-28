@@ -181,6 +181,34 @@ describe('lists', () => {
     }
   });
 
+  it('re-enabling a list with auto-delete on never makes anything due within 7 days', async () => {
+    const auto = { actionConfig: { autoDelete: true, deleteAfterDays: 7 } };
+    const list = await createList(auto);
+    expect((await items(list.id, 'active')).length).toBeGreaterThan(0);
+    await app.inject({
+      method: 'PUT',
+      url: `/api/lists/${list.id}`,
+      payload: listBody({ ...auto, enabled: false }),
+    });
+    // Disabled lists are not evaluated, so their dates run out while they wait.
+    ctx.db
+      .update(listItem)
+      .set({ deleteAt: new Date(Date.now() - 30 * 86_400_000).toISOString() })
+      .run();
+    const before = Date.now();
+    const res = await app.inject({
+      method: 'PUT',
+      url: `/api/lists/${list.id}`,
+      payload: listBody({ ...auto, enabled: true }),
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const active = await items(list.id, 'active');
+    expect(active.length).toBeGreaterThan(0);
+    for (const r of active) {
+      expect(Date.parse(r.deleteAt!)).toBeGreaterThanOrEqual(before + 7 * 86_400_000 - 1000);
+    }
+  });
+
   it('stores a cron schedule and rejects invalid ones', async () => {
     const bad = await app.inject({
       method: 'POST',

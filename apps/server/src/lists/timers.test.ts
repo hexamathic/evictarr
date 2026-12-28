@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changesTimers, shiftedDeleteAt } from './timers.js';
+import { changesTimers, shiftedDeleteAt, timerChange } from './timers.js';
 
 const now = new Date('2025-01-10T00:00:00.000Z');
 const day = (n: number) => new Date(now.getTime() + n * 86_400_000).toISOString();
@@ -39,5 +39,41 @@ describe('changesTimers', () => {
     [3, false, false, true],
   ])('shift %i, auto %s -> %s: %s', (shiftDays, autoDeleteBefore, autoDeleteAfter, expected) => {
     expect(changesTimers({ shiftDays, autoDeleteBefore, autoDeleteAfter })).toBe(expected);
+  });
+});
+
+describe('timerChange', () => {
+  const l = (enabled: boolean, autoDelete: boolean, deleteAfterDays = 30) => ({
+    enabled,
+    actionConfig: { autoDelete, deleteAfterDays },
+  });
+  it.each([
+    // [case, before, after, auto before, auto after, shift]
+    ['re-enabling with auto-delete on turns it on', l(false, true), l(true, true), false, true, 0],
+    [
+      'enabling and turning auto-delete on together',
+      l(false, false),
+      l(true, true),
+      false,
+      true,
+      0,
+    ],
+    ['re-enabling without auto-delete', l(false, false), l(true, false), false, false, 0],
+    ['disabling with auto-delete on turns it off', l(true, true), l(false, true), true, false, 0],
+    ['enabled throughout', l(true, true, 30), l(true, true, 20), true, true, -10],
+    ['disabled throughout', l(false, true, 30), l(false, true, 40), false, false, 10],
+  ])('%s', (_case, before, after, autoDeleteBefore, autoDeleteAfter, shiftDays) => {
+    expect(timerChange(before, after, now)).toEqual({
+      shiftDays,
+      autoDeleteBefore,
+      autoDeleteAfter,
+      now,
+    });
+  });
+
+  it('re-enabling lifts an overdue date to the 7-day floor', () => {
+    const change = timerChange(l(false, true), l(true, true), now);
+    expect(changesTimers(change)).toBe(true);
+    expect(shiftedDeleteAt(day(-30), change)).toBe(day(7));
   });
 });
