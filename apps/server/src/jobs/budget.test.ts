@@ -60,9 +60,43 @@ describe('selectWithinBudget', () => {
     expect(r.tooLarge).toEqual([]);
   });
 
-  it('keeps the first list for an item due on several lists', () => {
-    const r = selectWithinBudget([item(1, 1, 7), item(1, 1, 8)], { items: 5, bytes: 5 * GB }, GB);
-    expect(r.selected.map((s) => s.listId)).toEqual([7]);
+  it.each([
+    // [case, due, budget items, selected [media, list], fallbacks [media, list]]
+    [
+      'later lists of a selected item become its fallbacks, in order',
+      [item(1, 1, 7), item(2, 1, 7), item(1, 1, 8), item(1, 1, 9)],
+      5,
+      [
+        [1, 7],
+        [2, 7],
+      ],
+      [
+        [1, 8],
+        [1, 9],
+      ],
+    ],
+    [
+      'charged once: a fallback takes no budget',
+      [item(1, 1, 7), item(1, 1, 8), item(2, 1, 8)],
+      2,
+      [
+        [1, 7],
+        [2, 8],
+      ],
+      [[1, 8]],
+    ],
+    [
+      'an item that waits has no fallbacks',
+      [item(1, 1, 7), item(2, 1, 7), item(2, 1, 8)],
+      1,
+      [[1, 7]],
+      [],
+    ],
+  ])('%s', (_case, due, items, selected, fallbacks) => {
+    const r = selectWithinBudget(due, { items, bytes: 50 * GB }, 50 * GB);
+    const pairs = (xs: DueItem[]) => xs.map((x) => [x.mediaItemId, x.listId]);
+    expect(pairs(r.selected)).toEqual(selected);
+    expect(pairs(r.fallbacks)).toEqual(fallbacks);
   });
 
   it('reports items bigger than the whole limit and items of unknown size separately', () => {

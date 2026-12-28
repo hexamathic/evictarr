@@ -239,9 +239,14 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
   const changedLists = new Set<number>();
   let usedBytes = 0;
   let usedItems = 0;
-  for (const l of usable) {
-    const batch = sel.selected.filter((d) => d.listId === l.id);
-    if (batch.length === 0) continue;
+  // An item due on several lists was charged once, for its first list. If that list refuses
+  // it (for example a sticky list it no longer matches), the next list it is due on gets a turn
+  // in another round; every try goes through the full delete path again.
+  const fallbacks = new Map<number, typeof sel.fallbacks>();
+  for (const d of sel.fallbacks) {
+    fallbacks.set(d.mediaItemId, [...(fallbacks.get(d.mediaItemId) ?? []), d]);
+  }
+  const runBatch = async (l: ListRow, batch: typeof sel.selected, retry: typeof sel.selected) => {
     const deleteAtOf = new Map(batch.map((d) => [d.mediaItemId, d.deleteAt]));
     let result;
     try {
@@ -266,7 +271,7 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
       if (!(err instanceof DeletionCapError)) throw err;
       // Live sizes from earlier lists used more of the budget than the cache said.
       stats.waiting += batch.length;
-      continue;
+      return;
     }
     usedBytes += result.usedBytes;
     usedItems += result.usedItems;
@@ -274,6 +279,12 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
     // Counted per item: dry run is re-read per item, so one batch can hold both modes.
     result.results.forEach((r, i) => {
       const o = result.outcomes[i]!;
+      // Refused here (logged in Activity); judged again on its next list.
+      const next = o.outcome === 'refused' ? fallbacks.get(r.mediaItemId)?.shift() : undefined;
+      if (next) {
+        retry.push(next);
+        return;
+      }
       if (o.outcome === 'deleted') stats.deleted++;
       else if (o.outcome === 'wouldDelete') stats.wouldDelete++;
       else if (o.outcome === 'unknown') stats.unconfirmed++;
@@ -289,6 +300,17 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
         dryRun: o.dryRun,
       });
     });
+  };
+
+  let round = sel.selected;
+  while (round.length > 0) {
+    const retry: typeof round = [];
+    for (const l of usable) {
+      const batch = round.filter((d) => d.listId === l.id);
+      if (batch.length === 0) continue;
+      await runBatch(l, batch, retry);
+    }
+    round = retry;
   }
 
   // Fresh watch data was written to the cache: re-evaluate, so watched items drop off their

@@ -250,6 +250,56 @@ describe('auto-delete caps', () => {
     expect(statusOf(a.id, media('Tenet').id)).toBe('deleted');
   });
 
+  it('an item refused by its first list is tried on the next one, and charged once', async () => {
+    const matrixOnly = (extra: Record<string, unknown>[] = []) => ({
+      kind: 'group',
+      combinator: 'and',
+      children: [
+        { kind: 'condition', field: 'media.title', op: 'eq', value: 'The Matrix' },
+        ...extra,
+      ],
+    });
+    // A: "never watched"; B: any Matrix. A is due first.
+    const a = await createList({
+      name: 'A',
+      rules: matrixOnly([{ kind: 'condition', field: 'watch.lastWatched', op: 'isEmpty' }]),
+    });
+    const b = await createList({ name: 'B', rules: matrixOnly() });
+    makeDue(a.id);
+    makeDue(b.id);
+    const matrix = media('The Matrix');
+    ctx.db
+      .update(listItem)
+      .set({ deleteAt: new Date(Date.now() - 2 * DAY).toISOString() })
+      .where(eq(listItem.listId, a.id))
+      .run();
+    // Watched since the last sync: A's rules no longer match, B's still do.
+    const watched = Math.floor(Date.now() / 1000) - 3600;
+    server.use(
+      http.get(`${f.TAUTULLI_URL}/api/v2`, ({ request }) => {
+        const q = new URL(request.url).searchParams;
+        if (q.get('cmd') !== 'get_history') return;
+        return HttpResponse.json({
+          response: {
+            result: 'success',
+            data: { recordsFiltered: 1, data: [{ date: watched, user_id: 3 }] },
+          },
+        });
+      }),
+    );
+    const stats = await runAutoDelete(ctx.db);
+    expect(stats).toMatchObject({ deleted: 1, skipped: 0 });
+    expect(stats.items).toEqual([expect.objectContaining({ listName: 'B', ok: true })]);
+    expect(deleteRequests()).toHaveLength(1);
+    expect(
+      jobLogs().find((l) => l.listId === a.id && l.mediaItemId === matrix.id)?.details,
+    ).toMatchObject({
+      error: expect.stringMatching(/watched since the last sync/),
+    });
+    expect(statusOf(b.id, matrix.id)).toBe('deleted');
+    expect(usedBudget(ctx.db, false, Date.now()).items).toBe(1);
+  });
+
   it('lets a smaller item through when a big one does not fit; the big one waits', async () => {
     setSettings(ctx.db, { 'deletion.maxGbPerRun': 70 });
     const list = await createList();
