@@ -19,6 +19,8 @@
     "test:watch": "vitest",
     "db:generate": "pnpm --filter @evictarr/server db:generate",
     "dev:mock": "pnpm --filter @evictarr/server dev:mock",
+    "dev:stack": "PUID=$(id -u) PGID=$(id -g) docker compose -f docker-compose.dev.yml",
+    "dev:stack:seed": "pnpm --filter @evictarr/server dev:stack:seed",
     "test:e2e": "pnpm --filter @evictarr/e2e test"
   },
   "devDependencies": {

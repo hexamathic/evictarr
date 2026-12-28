@@ -1,0 +1,80 @@
+# Throwaway Plex + Tautulli + Sonarr + Radarr (x2) for trying Evictarr against real services.
+# Everything lives in .dev-stack/ (gitignored). Start with `pnpm dev:stack up -d`, then
+# `pnpm dev:stack:seed` (see docs/DEV-STACK.md). Ports 7501-7505 on 127.0.0.1 only, so the
+# stack never clashes with (or is mistaken for) a real Plex/Tautulli/*arr on this machine.
+name: evictarr-dev
+
+x-common: &common
+  environment: &env
+    PUID: ${PUID:-1000}
+    PGID: ${PGID:-1000}
+    TZ: ${TZ:-Etc/UTC}
+  restart: unless-stopped
+
+services:
+  plex:
+    <<: *common
+    image: lscr.io/linuxserver/plex:latest
+    container_name: evictarr-dev-plex
+    hostname: evictarr-dev-plex
+    environment:
+      <<: *env
+      VERSION: docker
+      # One-time claim token from https://plex.tv/claim (valid 4 minutes), only read on first start.
+      PLEX_CLAIM: ${PLEX_CLAIM:-}
+    volumes:
+      - ./.dev-stack/plex:/config
+      - ./.dev-stack/media:/data/media
+    ports:
+      - 127.0.0.1:7501:32400
+
+  tautulli:
+    <<: *common
+    image: lscr.io/linuxserver/tautulli:latest
+    container_name: evictarr-dev-tautulli
+    volumes:
+      - ./.dev-stack/tautulli:/config
+    ports:
+      - 127.0.0.1:7502:8181
+
+  sonarr:
+    <<: *common
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: evictarr-dev-sonarr
+    environment:
+      <<: *env
+      SONARR__AUTH__APIKEY: evictarrdevsonarr00000000000000a
+      SONARR__AUTH__METHOD: External
+    volumes:
+      - ./.dev-stack/sonarr:/config
+      - ./.dev-stack/media:/data/media
+    ports:
+      - 127.0.0.1:7503:8989
+
+  radarr:
+    <<: *common
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: evictarr-dev-radarr
+    environment:
+      <<: *env
+      RADARR__AUTH__APIKEY: evictarrdevradarr00000000000000a
+      RADARR__AUTH__METHOD: External
+    volumes:
+      - ./.dev-stack/radarr:/config
+      - ./.dev-stack/media:/data/media
+    ports:
+      - 127.0.0.1:7504:7878
+
+  radarr-4k:
+    <<: *common
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: evictarr-dev-radarr-4k
+    environment:
+      <<: *env
+      RADARR__AUTH__APIKEY: evictarrdevradarr4k000000000000a
+      RADARR__AUTH__METHOD: External
+    volumes:
+      - ./.dev-stack/radarr-4k:/config
+      - ./.dev-stack/media:/data/media
+    ports:
+      - 127.0.0.1:7505:7878

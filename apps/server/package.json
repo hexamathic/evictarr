@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "dev:mock": "tsx scripts/mock-stack.ts",
-    "dev:mock:seed": "tsx scripts/mock-seed.ts"
+    "dev:mock:seed": "tsx scripts/mock-seed.ts",
+    "dev:stack:seed": "tsx scripts/dev-stack/seed.ts"
   },
   "dependencies": {
     "@evictarr/shared": "workspace:*",
