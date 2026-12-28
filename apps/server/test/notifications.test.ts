@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { and, eq } from 'drizzle-orm';
 import { buildApp, type App } from '../src/app.js';
 import type { AppContext } from '../src/context.js';
-import { jobRun, listItem } from '../src/db/schema.js';
+import { jobRun, listItem, mediaItem } from '../src/db/schema.js';
 import { setSettings } from '../src/settings.js';
 import { server } from './msw/server.js';
 import { allHandlers } from './msw/handlers.js';
@@ -240,6 +240,40 @@ describe('notifications from jobs', () => {
     expect(received.map((r) => r.body.title)).toEqual([
       'Dry run: 2 items would have been deleted automatically',
     ]);
+  });
+
+  it('sends "items added" when the end-of-run re-evaluation of auto-delete adds items', async () => {
+    await add({ type: 'webhook', name: 'W', url: HOOK_URL, events: ['list.itemsAdded'] });
+    // A scheduled list is not evaluated after syncs, so new items wait for its cron time.
+    const list = await createList({ schedule: '0 3 1 1 *' });
+    const tenet = ctx.db
+      .select()
+      .from(mediaItem)
+      .all()
+      .find((m) => m.title === 'Tenet')!;
+    // Tenet arrived after the list's last evaluation.
+    ctx.db.delete(listItem).where(eq(listItem.mediaItemId, tenet.id)).run();
+    ctx.db
+      .update(listItem)
+      .set({
+        addedAt: new Date(Date.now() - 10 * 86_400_000).toISOString(),
+        deleteAt: new Date(Date.now() - 3600_000).toISOString(),
+      })
+      .where(eq(listItem.listId, list.id))
+      .run();
+    // Inception was watched again since the sync: the re-check updates the cache, so the list
+    // is re-evaluated at the end of the run, which brings Tenet in.
+    server.use(
+      http.get(`${f.PLEX_URL}/library/metadata/:key`, ({ params }) => {
+        const meta = f.plexMovies.find((m) => m.ratingKey === params.key)!;
+        return HttpResponse.json({
+          MediaContainer: { Metadata: [{ ...meta, viewCount: 99 }] },
+        });
+      }),
+    );
+    received = [];
+    await ctx.scheduler.trigger('auto-delete', 'manual');
+    expect(received.map((r) => r.body.title)).toEqual(['1 item added to "Big movies"']);
   });
 
   it('a failing webhook does not fail the job; the warning has no URL', async () => {

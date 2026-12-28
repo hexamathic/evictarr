@@ -6,6 +6,7 @@ import { deleteMediaItemsLocked, DeletionCapError } from '../actions/delete.js';
 import { recheckItem } from '../actions/recheck.js';
 import { evaluateList } from '../lists/evaluate-list.js';
 import { isDeletable } from '../media/subject.js';
+import type { EvaluationWithAdded } from '../notifications/events.js';
 import { getSettings } from '../settings.js';
 import { cacheNeedsResync } from '../sync/sync-job.js';
 import { selectWithinBudget, type Budget } from './budget.js';
@@ -57,6 +58,8 @@ export interface AutoDeleteStats extends Record<string, unknown> {
   budget: Budget;
   warnings: string[];
   items: AutoDeleteItem[];
+  /** Re-evaluations at the end of the run, for "items added" notifications. */
+  evaluations: EvaluationWithAdded[];
 }
 
 /**
@@ -160,6 +163,7 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
     budget,
     warnings: [],
     items: [],
+    evaluations: [],
   };
   if (lists.length === 0) return stats;
   const paused = autoDeletePause(db);
@@ -291,7 +295,7 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
   // (non-sticky) lists now instead of at the next sync.
   for (const id of changedLists) {
     const l = db.select().from(list).where(eq(list.id, id)).get();
-    if (l) evaluateList(db, l, new Date(now));
+    if (l) stats.evaluations.push(evaluateList(db, l, new Date(now)));
   }
   return stats;
 }

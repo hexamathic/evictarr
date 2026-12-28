@@ -72,9 +72,13 @@ const jobs: Record<JobName, JobDef> = {
   'auto-delete': {
     label: 'Automatic deletion',
     run: async (db, _input, { now, beat }) => {
-      const { items, ...stats } = await runAutoDelete(db, now.getTime(), beat);
-      // Sent after the run, outside the media lock.
-      const notifyErrors = await notifyDeletedPerMode(db, { automatic: true, items });
+      const { items, evaluations, ...stats } = await runAutoDelete(db, now.getTime(), beat);
+      // Sent after the run, outside the media lock. Fresh watch data can bring new items onto
+      // a list when it is re-evaluated at the end of the run (e.g. a scheduled list).
+      const notifyErrors = [
+        ...(await notifyDeletedPerMode(db, { automatic: true, items })),
+        ...(await notifyItemsAdded(db, evaluations)),
+      ];
       return { ...stats, warnings: [...stats.warnings, ...notifyErrors] };
     },
     idleReason: (db) =>
