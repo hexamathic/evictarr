@@ -9,6 +9,9 @@ export class MediaBusyError extends Error {
  * as present, and two delete requests could run side by side. Evictarr is a single process, so
  * an in-memory lock is enough (job_run still guards against overlapping runs of the same job).
  */
+/** How often `whileWaiting` is called while a caller waits for the lock. */
+export const LOCK_WAIT_BEAT_MS = 60_000;
+
 export class MediaLock {
   private tail: Promise<void> = Promise.resolve();
   /** Holders plus waiters. */
@@ -18,16 +21,24 @@ export class MediaLock {
     return this.pending > 0;
   }
 
-  /** Wait for the lock, then run. Syncs use this: they can wait for a short delete. */
-  async run<T>(fn: () => Promise<T>): Promise<T> {
+  /**
+   * Wait for the lock, then run. Syncs use this: they can wait for a short delete. A job passes
+   * its heartbeat as `whileWaiting`, called every minute until the lock is free, so a run queued
+   * behind a long one is not taken for dead (and started a second time).
+   */
+  async run<T>(fn: () => Promise<T>, whileWaiting?: () => void): Promise<T> {
     const prev = this.tail;
     let release!: () => void;
     this.tail = new Promise((r) => (release = r));
     this.pending++;
+    const timer = whileWaiting ? setInterval(whileWaiting, LOCK_WAIT_BEAT_MS) : null;
+    timer?.unref?.();
     try {
       await prev;
+      if (timer) clearInterval(timer);
       return await fn();
     } finally {
+      if (timer) clearInterval(timer);
       this.pending--;
       release();
     }

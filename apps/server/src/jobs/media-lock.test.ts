@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { MediaBusyError, MediaLock } from './media-lock.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LOCK_WAIT_BEAT_MS, MediaBusyError, MediaLock } from './media-lock.js';
 
 describe('MediaLock', () => {
   it('runs waiting callers one after another', async () => {
@@ -36,5 +36,35 @@ describe('MediaLock', () => {
     const lock = new MediaLock();
     await expect(lock.run(async () => Promise.reject(new Error('x')))).rejects.toThrow('x');
     expect(lock.busy).toBe(false);
+  });
+
+  describe('whileWaiting', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('is called while waiting for the lock, and stops once it is held', async () => {
+      vi.useFakeTimers();
+      const lock = new MediaLock();
+      let release!: () => void;
+      const held = lock.run(() => new Promise<void>((r) => (release = r)));
+      const beats: string[] = [];
+      let finish!: () => void;
+      const waiting = lock.run(
+        () => {
+          beats.push('got lock');
+          return new Promise<void>((r) => (finish = r));
+        },
+        () => beats.push('beat'),
+      );
+      await vi.advanceTimersByTimeAsync(3 * LOCK_WAIT_BEAT_MS);
+      expect(beats).toEqual(['beat', 'beat', 'beat']);
+      release();
+      await held;
+      await vi.advanceTimersByTimeAsync(0);
+      // Holding the lock: the job's own progress reports take over.
+      await vi.advanceTimersByTimeAsync(3 * LOCK_WAIT_BEAT_MS);
+      expect(beats).toEqual(['beat', 'beat', 'beat', 'got lock']);
+      finish();
+      await waiting;
+    });
   });
 });

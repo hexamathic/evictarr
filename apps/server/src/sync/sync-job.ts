@@ -212,7 +212,7 @@ export interface SyncOptions {
 
 export async function runSync(db: Db, opts: SyncOptions = {}): Promise<SyncStats> {
   // Fetch and write under the media lock, so a delete can't happen between the two and be undone.
-  return mediaLock.run(() => syncLocked(db, opts));
+  return mediaLock.run(() => syncLocked(db, opts), opts.onProgress);
 }
 
 /** Counts per Plex library, Sonarr/Radarr instance and Tautulli library (see shrink.ts). */

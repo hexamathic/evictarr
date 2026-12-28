@@ -135,7 +135,7 @@ export async function runAutoDelete(
   now = Date.now(),
   beat: () => void = () => {},
 ): Promise<AutoDeleteStats> {
-  return mediaLock.run(() => autoDeleteLocked(db, now, beat));
+  return mediaLock.run(() => autoDeleteLocked(db, now, beat), beat);
 }
 
 async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<AutoDeleteStats> {

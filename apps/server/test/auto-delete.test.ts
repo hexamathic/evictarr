@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { and, eq, inArray } from 'drizzle-orm';
 import { buildApp, type App } from '../src/app.js';
@@ -20,6 +20,8 @@ import {
   runAutoDelete,
   usedBudget,
 } from '../src/jobs/auto-delete.js';
+import { mediaLock } from '../src/jobs/media-lock.js';
+import { isJobRunning, STALE_AFTER_MS } from '../src/jobs/runner.js';
 import { server } from './msw/server.js';
 import { allHandlers, requestLog } from './msw/handlers.js';
 import * as f from './msw/fixtures.js';
@@ -597,6 +599,25 @@ describe('auto-delete scheduling', () => {
     await syncJob(true);
     const info = ctx.scheduler.info().find((j) => j.job === 'auto-delete');
     expect(info?.note).toMatch(/forced/);
+  });
+
+  it('a run waiting for the media lock keeps its heartbeat, so it is not started twice', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      let release!: () => void;
+      const held = mediaLock.run(() => new Promise<void>((r) => (release = r)));
+      const run = ctx.scheduler.trigger('auto-delete', 'manual');
+      await vi.advanceTimersByTimeAsync(STALE_AFTER_MS + 5 * 60_000);
+      expect(isJobRunning(ctx.db, 'auto-delete')).toBe(true);
+      await expect(ctx.scheduler.trigger('auto-delete', 'manual')).rejects.toThrow(
+        /already running/,
+      );
+      release();
+      await held;
+      expect(await run).toMatchObject({ status: 'success' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('does not run inside the sync (the media lock is free again first)', async () => {
