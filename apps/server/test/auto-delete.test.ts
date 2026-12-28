@@ -7,6 +7,7 @@ import {
   actionLog,
   exclusion,
   jobRun,
+  list,
   listItem,
   mediaItem,
   service,
@@ -318,6 +319,83 @@ describe('auto-delete caps', () => {
     });
     expect(statusOf(b.id, matrix.id)).toBe('deleted');
     expect(usedBudget(ctx.db, false, Date.now()).items).toBe(1);
+  });
+
+  describe('end-of-run re-evaluation', () => {
+    const matrix = (extra: Record<string, unknown>[]) => ({
+      kind: 'group',
+      combinator: 'and',
+      children: [
+        { kind: 'condition', field: 'media.title', op: 'eq', value: 'The Matrix' },
+        ...extra,
+      ],
+    });
+    const notWatchedFor = (days: number) => ({
+      kind: 'group',
+      combinator: 'or',
+      children: [
+        { kind: 'condition', field: 'watch.lastWatched', op: 'olderThanDays', value: days },
+        { kind: 'condition', field: 'watch.lastWatched', op: 'isEmpty' },
+      ],
+    });
+    /** Tautulli reports a play an hour ago (after the last sync). */
+    const watchedSinceSync = () => {
+      const watched = Math.floor(Date.now() / 1000) - 3600;
+      server.use(
+        http.get(`${f.TAUTULLI_URL}/api/v2`, ({ request }) => {
+          const q = new URL(request.url).searchParams;
+          if (q.get('cmd') !== 'get_history') return;
+          return HttpResponse.json({
+            response: {
+              result: 'success',
+              data: { recordsFiltered: 1, data: [{ date: watched, user_id: 3 }] },
+            },
+          });
+        }),
+      );
+    };
+
+    it('re-evaluates the fallback list too, so a watched item drops off it', async () => {
+      // A is due first; both stop matching once the fresh play is known.
+      const a = await createList({ name: 'A', rules: matrix([notWatchedFor(365)]) });
+      const b = await createList({ name: 'B', rules: matrix([notWatchedFor(30)]) });
+      makeDue(a.id);
+      makeDue(b.id);
+      const m = media('The Matrix');
+      expect(statusOf(a.id, m.id)).toBe('active');
+      expect(statusOf(b.id, m.id)).toBe('active');
+      ctx.db
+        .update(listItem)
+        .set({ deleteAt: new Date(Date.now() - 2 * DAY).toISOString() })
+        .where(eq(listItem.listId, a.id))
+        .run();
+      watchedSinceSync();
+      const stats = await runAutoDelete(ctx.db);
+      expect(deleteRequests()).toHaveLength(0);
+      expect(stats.evaluations.map((e) => e.listId).sort()).toEqual([a.id, b.id].sort());
+      expect(statusOf(a.id, m.id)).toBe('removed');
+      expect(statusOf(b.id, m.id)).toBe('removed');
+    });
+
+    it('leaves a list disabled during the run alone', async () => {
+      const a = await createList({ name: 'A', rules: matrix([notWatchedFor(365)]) });
+      makeDue(a.id);
+      const m = media('The Matrix');
+      watchedSinceSync();
+      // Disabled while the item is being re-checked.
+      server.use(
+        http.get(`${f.PLEX_URL}/library/metadata/:key`, ({ params }) => {
+          ctx.db.update(list).set({ enabled: false }).where(eq(list.id, a.id)).run();
+          return HttpResponse.json({
+            MediaContainer: { Metadata: [f.plexMovies.find((p) => p.ratingKey === params.key)] },
+          });
+        }),
+      );
+      const stats = await runAutoDelete(ctx.db);
+      expect(deleteRequests()).toHaveLength(0);
+      expect(stats.evaluations).toEqual([]);
+      expect(statusOf(a.id, m.id)).toBe('active');
+    });
   });
 
   it('lets a smaller item through when a big one does not fit; the big one waits', async () => {

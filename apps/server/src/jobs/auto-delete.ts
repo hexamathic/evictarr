@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lte, ne, sql } from 'drizzle-orm';
 import { AUTO_DELETE_MIN_DAYS, type SyncStats } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { actionLog, list, listItem, mediaItem } from '../db/schema.js';
@@ -261,7 +261,8 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
     stats.warnings.push(`"${d.title}" has an unknown size, so it is not deleted automatically`);
   }
 
-  const changedLists = new Set<number>();
+  /** Media items whose cached watch data the re-check updated during this run. */
+  const updatedItems = new Set<number>();
   let usedBytes = 0;
   let usedItems = 0;
   // An item due on several lists was charged once, for its first list. If that list refuses
@@ -288,7 +289,7 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
         precheck: async (row) => {
           beat();
           const outcome = await recheckItem(db, l, row, now);
-          if (outcome.updated) changedLists.add(l.id);
+          if (outcome.updated) updatedItems.add(row.id);
           return outcome.problem;
         },
       });
@@ -339,13 +340,31 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
     round = retry;
   }
 
-  // Fresh watch data was written to the cache: re-evaluate, so watched items drop off their
-  // (non-sticky) lists now instead of at the next sync.
-  for (const id of changedLists) {
-    const l = db.select().from(list).where(eq(list.id, id)).get();
-    if (l) stats.evaluations.push(evaluateList(db, l, new Date(now)));
-  }
+  // Fresh watch data was written to the cache: re-evaluate every enabled list holding one of
+  // those items, so watched items drop off their (non-sticky) lists now instead of at the next
+  // sync. By item, not by the list that re-checked it: a later list (a fallback) sees the cache
+  // already updated. Lists disabled or deleted during the run are left alone.
+  stats.evaluations.push(...reevaluateListsHolding(db, [...updatedItems], new Date(now)));
   return stats;
+}
+
+/** Evaluate every enabled list with a (not deleted) entry for one of the items. */
+function reevaluateListsHolding(db: Db, mediaItemIds: number[], now: Date) {
+  if (mediaItemIds.length === 0) return [];
+  const listIds = db
+    .selectDistinct({ listId: listItem.listId })
+    .from(listItem)
+    .where(and(inArray(listItem.mediaItemId, mediaItemIds), ne(listItem.status, 'deleted')))
+    .all()
+    .map((r) => r.listId);
+  if (listIds.length === 0) return [];
+  return db
+    .select()
+    .from(list)
+    .where(and(inArray(list.id, listIds), eq(list.enabled, true)))
+    .orderBy(asc(list.id))
+    .all()
+    .map((l) => evaluateList(db, l, now));
 }
 
 function alreadyReported(
