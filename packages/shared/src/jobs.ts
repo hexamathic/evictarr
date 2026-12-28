@@ -41,6 +41,11 @@ export const SyncStats = z.object({
   sources: SyncSourceCounts,
   /** "Sync anyway": the shrink check was skipped. Auto-delete waits for a normal sync after it. */
   forced: z.boolean().optional(),
+  /**
+   * When the sync started fetching, holding the media lock (ISO). Deletes logged after this were
+   * not seen by it. Missing in stats from before it was recorded.
+   */
+  fetchStartedAt: z.string().optional(),
   warnings: z.array(z.string()),
 });
 export type SyncStats = z.infer<typeof SyncStats>;

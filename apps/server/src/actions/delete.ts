@@ -4,7 +4,7 @@ import type { Db } from '../db/client.js';
 import { actionLog, exclusion, listItem, mediaItem, service } from '../db/schema.js';
 import { IntegrationError, RadarrClient, SonarrClient } from '../integrations/index.js';
 import { mediaLock } from '../jobs/media-lock.js';
-import { lastRun } from '../jobs/runner.js';
+import { lastSyncCutoff } from '../sync/sync-job.js';
 import { isDeletable } from '../media/subject.js';
 import { getSettings } from '../settings.js';
 import { logAction, logUnknownItem } from './log.js';
@@ -410,12 +410,13 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
 
 /**
  * The newest DELETE for the item that was sent without a clear result (`outcomeUnknown`, or an
- * attempt row with no outcome at all) since the last successful sync started, or null. Such an
+ * attempt row with no outcome at all) since the last successful sync started fetching, or null. Such an
  * item may already be gone; only the next sync can tell (decision 41), so it is not sent again
  * before that, by the job or by hand.
  */
 export function unresolvedDeleteAt(db: Db, mediaItemId: number): string | null {
-  const since = lastRun(db, 'sync', 'success')?.startedAt ?? '';
+  // Strictly after: a row at the same millisecond was written before the sync took the lock.
+  const since = lastSyncCutoff(db) ?? '';
   const row = db
     .select({ ts: actionLog.ts })
     .from(actionLog)

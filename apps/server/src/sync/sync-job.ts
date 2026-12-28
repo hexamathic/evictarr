@@ -273,6 +273,20 @@ function deletedSince(db: Db, since: string): Record<string, number> {
   return out;
 }
 
+/**
+ * When the last successful sync started fetching, or null if none ran. The sync fetched under
+ * the media lock, so every delete logged up to this moment had landed before it fetched, and
+ * whatever it saw already reflects them. Not the run's `startedAt`: a sync job's run starts
+ * before it waits for the lock, possibly behind a delete (decision 55). Stats from before the
+ * field fall back to `startedAt`.
+ */
+export function lastSyncCutoff(db: Db): string | null {
+  const last = lastRun(db, 'sync', 'success');
+  if (!last) return null;
+  const at = (last.stats as Partial<SyncStats> | null)?.fetchStartedAt;
+  return typeof at === 'string' ? at : last.startedAt;
+}
+
 function guardAgainstShrink(db: Db, current: SourceCounts) {
   const last = lastRun(db, 'sync', 'success');
   const previous = SyncSourceCounts.safeParse(
@@ -282,7 +296,7 @@ function guardAgainstShrink(db: Db, current: SourceCounts) {
   const services = enabledServices(db);
   const hasType = (t: string) => services.some((s) => s.type === t);
   const problem = shrinkProblem(previous.data, current, {
-    deletedSince: deletedSince(db, last.startedAt),
+    deletedSince: deletedSince(db, lastSyncCutoff(db) ?? last.startedAt),
     serviceActive: (key) => {
       const [kind, id] = key.split(':');
       if (kind === 'arr') return services.some((s) => String(s.id) === id);
@@ -293,6 +307,7 @@ function guardAgainstShrink(db: Db, current: SourceCounts) {
 }
 
 async function syncLocked(db: Db, opts: SyncOptions): Promise<SyncStats> {
+  // The caller holds the media lock: no delete can land from here until the result is recorded.
   const started = Date.now();
   const data = await fetchAll(db, opts.onProgress);
   const sources = sourceCounts(data);
@@ -313,6 +328,7 @@ async function syncLocked(db: Db, opts: SyncOptions): Promise<SyncStats> {
     removed,
     sources,
     forced: !!opts.force,
+    fetchStartedAt: new Date(started).toISOString(),
     warnings: data.warnings,
   };
 }

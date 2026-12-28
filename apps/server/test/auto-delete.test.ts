@@ -555,6 +555,103 @@ describe('auto-delete caps', () => {
     expect(usedBudget(ctx.db, false, Date.now())).toEqual({ items: 1, bytes: 15_000_000_000 });
   });
 
+  it('a sync queued behind a result-unknown DELETE settles it, as it fetched after the DELETE', async () => {
+    const tenetOnly = {
+      kind: 'group',
+      combinator: 'and',
+      children: [{ kind: 'condition', field: 'media.title', op: 'eq', value: 'Tenet' }],
+    };
+    const list = await createList({ rules: tenetOnly });
+    makeDue(list.id);
+    const tenet = media('Tenet');
+    let identitySeen!: () => void;
+    const seen = new Promise<void>((r) => (identitySeen = r));
+    let openGate!: () => void;
+    const gate = new Promise<void>((r) => (openGate = r));
+    server.use(
+      // Hold the identity check (before the attempt row) until the sync job has been queued.
+      http.get(
+        `${f.RADARR_URL}/api/v3/movie/3`,
+        async () => {
+          identitySeen();
+          await gate;
+          // Falls through to the normal handler.
+        },
+        { once: true },
+      ),
+      http.delete(
+        `${f.RADARR_URL}/api/v3/movie/3`,
+        ({ request }) => {
+          requestLog.push(request.clone());
+          return HttpResponse.json({}, { status: 504 });
+        },
+        { once: true },
+      ),
+    );
+    const del = runAutoDelete(ctx.db);
+    await seen;
+    // The sync job's run starts now, then waits for the media lock behind the delete.
+    const sync = syncJob();
+    await new Promise((r) => setTimeout(r, 20));
+    openGate();
+    expect(await del).toMatchObject({ unconfirmed: 1 });
+    expect(await sync).toMatchObject({ status: 'success' });
+    const syncRun = ctx.db.select().from(jobRun).where(eq(jobRun.job, 'sync')).all().at(-1)!;
+    const attempt = jobLogs().find((l) => l.action === 'delete_attempt')!;
+    expect(attempt.ts > syncRun.startedAt).toBe(true);
+    // That sync fetched after the DELETE and saw Tenet still there, so the follow-up job sends it
+    // again instead of waiting for yet another sync.
+    expect(deleteRequests()).toHaveLength(2);
+    expect(statusOf(list.id, tenet.id)).toBe('deleted');
+  });
+
+  it('the shrink check does not count a delete twice when a sync waited for the lock behind it', async () => {
+    const list = await createList({
+      rules: {
+        kind: 'group',
+        combinator: 'and',
+        children: [
+          { kind: 'condition', field: 'media.title', op: 'eq', value: 'Inception' },
+          { kind: 'condition', field: 'arr.instance', op: 'eq', value: 'Radarr 4K' },
+        ],
+      },
+    });
+    makeDue(list.id);
+    let fourK = f.radarr4kMovies;
+    let identitySeen!: () => void;
+    const seen = new Promise<void>((r) => (identitySeen = r));
+    let openGate!: () => void;
+    const gate = new Promise<void>((r) => (openGate = r));
+    server.use(
+      http.get(`${f.RADARR4K_URL}/api/v3/movie`, () => HttpResponse.json(fourK)),
+      http.get(
+        `${f.RADARR4K_URL}/api/v3/movie/7`,
+        async () => {
+          identitySeen();
+          await gate;
+        },
+        { once: true },
+      ),
+      http.delete(`${f.RADARR4K_URL}/api/v3/movie/7`, () => {
+        fourK = fourK.filter((m) => m.id !== 7);
+        return new HttpResponse(null, { status: 200 });
+      }),
+    );
+    const del = runAutoDelete(ctx.db);
+    await seen;
+    // Queued before the delete, run after it: it sees Radarr 4K with 1 item (2 before).
+    const sync = syncJob();
+    await new Promise((r) => setTimeout(r, 20));
+    openGate();
+    expect(await del).toMatchObject({ deleted: 1 });
+    expect(await sync).toMatchObject({ status: 'success' });
+    // Radarr 4K now returns nothing: that sync already saw the delete, so it is not expected.
+    fourK = [];
+    const broken = await syncJob();
+    expect(broken).toMatchObject({ status: 'failed' });
+    expect(broken.error).toMatch(/Radarr 4K returned 0 items, 1 last time/);
+  });
+
   it('counts dry-run entries against the dry-run budget only', async () => {
     setSettings(ctx.db, { 'deletion.dryRun': true, 'deletion.maxItemsPerRun': 2 });
     const list = await createList();
