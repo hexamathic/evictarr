@@ -38,7 +38,7 @@ Local data lives in `.dev-config/` (gitignored); set `EVICTARR_CONFIG_DIR` to ch
 
 - Global dry run is ON by default (`deletion.dryRun`); nothing may be deleted while it is on.
 - Deletion only through the Sonarr/Radarr API (`deleteFiles=true`), never the filesystem. Cap deletions per run by count and GB, and re-check rules against fresh Tautulli/Plex data before automatic deletes.
-- Every delete/whitelist goes into `action_log`, which is append-only (DB triggers block UPDATE/DELETE).
+- Every delete, delete attempt and whitelist goes into `action_log`, which is append-only (DB triggers block UPDATE/DELETE). The one exception is deliberate: the auto-delete job does not log the same refusal for an item twice in a row (`quietRepeats`, decision 36).
 - Tests and dev tooling must never call real services, least of all delete endpoints: use MSW (`onUnhandledFrame: 'error'` fails unmocked requests) or the GET-only mock stack.
 - API keys, the Plex token and webhook URLs must never be returned by the API (mask them) or reach the browser (posters go through `/api/media/:id/poster`).
 - Automatic deletion only runs through `jobs/auto-delete.ts` → `deleteMediaItemsLocked`: it pauses after a failed or forced sync, needs `deleteAfterDays >= AUTO_DELETE_MIN_DAYS`, and caps per rolling 24 h.
