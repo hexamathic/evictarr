@@ -242,7 +242,7 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
         limits: { maxItems: budget.items - usedItems, maxBytes: budget.bytes - usedBytes },
         quietRepeats: true,
         logDetails: (row) => ({ deleteAt: deleteAtOf.get(row.id) ?? null }),
-        finalCheck: (row) => stillDue(db, l.id, row.id, nowIso),
+        finalCheck: (row) => stillDue(db, l, row.id, nowIso),
         precheck: async (row) => {
           beat();
           const outcome = await recheckItem(db, l, row, now);
@@ -306,18 +306,20 @@ function alreadyReported(
 }
 
 /**
- * Read right before each delete: the list still exists with auto-delete on, and the item is still
- * active on it and due (a timer reset or edit in the meantime moves it out of this run).
+ * Read right before each delete: the list still exists unchanged with auto-delete on (the
+ * re-check used the rules as they were when the run started), and the item is still active on it
+ * and due (a timer reset or edit in the meantime moves it out of this run).
  */
-function stillDue(db: Db, listId: number, mediaItemId: number, nowIso: string): string | null {
-  const l = db.select().from(list).where(eq(list.id, listId)).get();
+function stillDue(db: Db, started: ListRow, mediaItemId: number, nowIso: string): string | null {
+  const l = db.select().from(list).where(eq(list.id, started.id)).get();
   if (!l || !l.enabled || !l.actionConfig.autoDelete) {
     return 'Auto-delete was turned off for this list during the run';
   }
+  if (l.updatedAt !== started.updatedAt) return 'The list was edited during the run';
   const it = db
     .select({ deleteAt: listItem.deleteAt, status: listItem.status })
     .from(listItem)
-    .where(and(eq(listItem.listId, listId), eq(listItem.mediaItemId, mediaItemId)))
+    .where(and(eq(listItem.listId, started.id), eq(listItem.mediaItemId, mediaItemId)))
     .get();
   if (!it || it.status !== 'active') return null; // reported by the membership check
   if (!it.deleteAt || it.deleteAt > nowIso) return 'Its deletion date was moved; not due any more';

@@ -370,6 +370,36 @@ describe('auto-delete re-checks every item', () => {
     );
   });
 
+  it('skips the rest of a list that was edited during the run', async () => {
+    const list = await createList();
+    makeDue(list.id);
+    server.use(
+      http.get(`${f.PLEX_URL}/library/metadata/:key`, async ({ params }) => {
+        await app.inject({
+          method: 'PUT',
+          url: `/api/lists/${list.id}`,
+          payload: {
+            name: 'Big movies',
+            mediaType: 'movie',
+            rules: neverWatched,
+            actionConfig: { autoDelete: true, deleteAfterDays: 7 },
+          },
+        });
+        return HttpResponse.json({
+          MediaContainer: { Metadata: [f.plexMovies.find((m) => m.ratingKey === params.key)] },
+        });
+      }),
+    );
+    const stats = await runAutoDelete(ctx.db);
+    expect(stats.deleted).toBe(0);
+    expect(deleteRequests()).toHaveLength(0);
+    // Inception (watched) dropped off with the edit; Tenet still matches but the run's rules
+    // are out of date, so it waits for the next run.
+    expect(jobLogs().find((l) => l.mediaItemId === media('Tenet').id)?.details?.error).toBe(
+      'The list was edited during the run',
+    );
+  });
+
   it('stops deleting when dry run is turned on during the run', async () => {
     const list = await createList();
     makeDue(list.id);
