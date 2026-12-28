@@ -279,7 +279,8 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
     // Counted per item: dry run is re-read per item, so one batch can hold both modes.
     result.results.forEach((r, i) => {
       const o = result.outcomes[i]!;
-      // Refused here (logged in Activity); judged again on its next list.
+      // Refused here before any DELETE was sent (logged in Activity); judged again on its next
+      // list. Never after a DELETE went out, whatever the answer: one DELETE per item per run.
       const next = o.outcome === 'refused' ? fallbacks.get(r.mediaItemId)?.shift() : undefined;
       if (next) {
         retry.push(next);

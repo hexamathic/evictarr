@@ -61,8 +61,12 @@ export interface DeleteItemOutcome {
   mediaItemId: number;
   /** Whether dry run was on when the item was handled. */
   dryRun: boolean;
-  /** deleted: confirmed; wouldDelete: dry run; unknown: sent, no clear answer; refused: not done. */
-  outcome: 'deleted' | 'wouldDelete' | 'unknown' | 'refused';
+  /**
+   * deleted: confirmed; wouldDelete: dry run; unknown: sent, no clear answer (may have deleted);
+   * rejected: the DELETE was sent and Sonarr/Radarr clearly refused it (3xx/4xx); refused: not
+   * done, and no DELETE was sent. Only `refused` items may be tried again in the same run.
+   */
+  outcome: 'deleted' | 'wouldDelete' | 'unknown' | 'rejected' | 'refused';
   /** Live size for deleted / unknown, cached size for wouldDelete, else null. */
   bytes: number | null;
 }
@@ -80,16 +84,24 @@ export interface DeleteRunResult extends ListItemActionResult {
 }
 
 /**
+ * 4xx statuses that mean "no answer in time" rather than a refusal: 408 Request Timeout (often a
+ * proxy giving up while Sonarr/Radarr is still deleting) and 499 (nginx: the client went away).
+ */
+const TIMEOUT_STATUSES = new Set([408, 499]);
+
+/**
  * Whether a failed DELETE was clearly refused by Sonarr/Radarr, so nothing was deleted: a 3xx
- * (never followed) or 4xx answer. A timeout, a network error, a 5xx or anything unexpected may
- * still have deleted the files, so those count as "result unknown". Pure.
+ * (never followed) or 4xx answer other than a timeout. A timeout (also as 408/499), a network
+ * error, a 5xx or anything unexpected may still have deleted the files, so those count as
+ * "result unknown". Pure.
  */
 export function deleteClearlyRefused(err: unknown): boolean {
   return (
     err instanceof IntegrationError &&
     err.status !== undefined &&
     err.status >= 300 &&
-    err.status < 500
+    err.status < 500 &&
+    !TIMEOUT_STATUSES.has(err.status)
   );
 }
 
@@ -197,10 +209,14 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
       continue;
     }
     const extra = req.logDetails?.(row) ?? {};
-    const fail = (message: string, details: Record<string, unknown> = {}) => {
+    const fail = (
+      message: string,
+      details: Record<string, unknown> = {},
+      outcome: 'refused' | 'rejected' = 'refused',
+    ) => {
       done(
         { mediaItemId: id, title: row.title, ok: false, message },
-        { dryRun, outcome: 'refused', bytes: null },
+        { dryRun, outcome, bytes: null },
       );
       const action = dryRun ? 'dry_run_delete' : 'delete';
       if (req.quietRepeats && repeatsLastEntry(db, req, row.id, action, message)) return;
@@ -331,11 +347,14 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
         });
         continue;
       }
+      // attemptId is set right before the DELETE, so from here on a clear 3xx/4xx answer to it
+      // is `rejected`: the item was sent once and must not be sent again in this run.
       fail(
         err instanceof IntegrationError || err instanceof DeleteRefusedError
           ? err.message
           : 'Unexpected error while deleting',
         { service: svc.name, request, ...(attemptId !== null ? { attemptId } : {}) },
+        attemptId !== null ? 'rejected' : 'refused',
       );
       continue;
     }

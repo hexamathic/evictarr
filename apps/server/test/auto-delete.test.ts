@@ -339,6 +339,11 @@ describe('auto-delete caps', () => {
   it.each([
     ['a 503', () => HttpResponse.json({}, { status: 503 }), true],
     ['a network error', () => HttpResponse.error(), true],
+    [
+      'a 408 (proxy timeout, may still be deleting)',
+      () => HttpResponse.json({}, { status: 408 }),
+      true,
+    ],
     ['a 404 (clearly refused)', () => HttpResponse.json({}, { status: 404 }), false],
     ['a 400 (clearly refused)', () => HttpResponse.json({}, { status: 400 }), false],
   ])('after %s from the DELETE, charges the budget: %s', async (_case, answer, charged) => {
@@ -364,6 +369,38 @@ describe('auto-delete caps', () => {
     // Not marked deleted: the next sync shows whether it is gone.
     expect(statusOf(list.id, media('Tenet').id)).toBe('active');
   });
+
+  it.each([
+    ['a 409', 409],
+    ['a 400', 400],
+    ['a 429', 429],
+    ['a 302 (never followed)', 302],
+  ])(
+    'after %s answer to a DELETE, does not send it again on the next list in the same run',
+    async (_case, status) => {
+      const tenetOnly = {
+        kind: 'group',
+        combinator: 'and',
+        children: [{ kind: 'condition', field: 'media.title', op: 'eq', value: 'Tenet' }],
+      };
+      const a = await createList({ name: 'A', rules: tenetOnly });
+      const b = await createList({ name: 'B', rules: tenetOnly });
+      makeDue(a.id);
+      makeDue(b.id);
+      server.use(
+        http.delete(`${f.RADARR_URL}/api/v3/movie/3`, ({ request }) => {
+          requestLog.push(request.clone());
+          return new HttpResponse(null, { status, headers: { location: 'http://elsewhere/' } });
+        }),
+      );
+      const stats = await runAutoDelete(ctx.db);
+      expect(deleteRequests()).toHaveLength(1);
+      expect(stats).toMatchObject({ deleted: 0, skipped: 1, unconfirmed: 0 });
+      expect(jobLogs().filter((l) => l.action === 'delete_attempt')).toHaveLength(1);
+      // A clear refusal frees the budget.
+      expect(usedBudget(ctx.db, false, Date.now()).items).toBe(0);
+    },
+  );
 
   it('counts dry-run entries against the dry-run budget only', async () => {
     setSettings(ctx.db, { 'deletion.dryRun': true, 'deletion.maxItemsPerRun': 2 });
