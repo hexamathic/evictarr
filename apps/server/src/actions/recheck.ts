@@ -55,13 +55,20 @@ export class RecheckError extends Error {}
 /**
  * Ask Plex and Tautulli about one item right now (one request each). Items without a Plex
  * ratingKey (only in Sonarr/Radarr) have no watch data anywhere, so nothing is fetched. Any error
- * is thrown: the caller skips the item rather than delete on old data.
+ * is thrown: the caller skips the item rather than delete on old data. An item that is in Plex
+ * but has neither Plex nor Tautulli enabled to ask is refused too (fail closed): its watch data
+ * could only come from the cache.
  */
 export async function fetchFreshWatch(db: Db, row: MediaRow): Promise<FreshWatch> {
   const key = row.plexRatingKey;
   if (!key) return {};
   const [plex] = enabledServices(db, 'plex');
   const [tautulli] = enabledServices(db, 'tautulli');
+  if (!plex && !tautulli) {
+    throw new RecheckError(
+      'Plex and Tautulli are both disabled, so the watch history cannot be re-checked; it was skipped',
+    );
+  }
   const fresh: FreshWatch = {};
   try {
     if (plex) {

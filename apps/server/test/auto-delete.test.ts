@@ -1,9 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { buildApp, type App } from '../src/app.js';
 import type { AppContext } from '../src/context.js';
-import { actionLog, exclusion, jobRun, listItem, mediaItem, setting } from '../src/db/schema.js';
+import {
+  actionLog,
+  exclusion,
+  jobRun,
+  listItem,
+  mediaItem,
+  service,
+  setting,
+} from '../src/db/schema.js';
 import { runSync } from '../src/sync/sync-job.js';
 import { setSettings } from '../src/settings.js';
 import { AUTO_DELETE_ACTOR, autoDeletePause, runAutoDelete } from '../src/jobs/auto-delete.js';
@@ -343,6 +351,29 @@ describe('auto-delete re-checks every item', () => {
     const rows = jobLogs().filter((l) => l.mediaItemId === media('The Matrix').id);
     expect(rows).toHaveLength(1);
     expect(rows[0]!.details?.error).toMatch(/Could not re-check.*Tautulli returned HTTP 503/);
+  });
+
+  it('skips items in Plex when Plex and Tautulli are both disabled (fail closed)', async () => {
+    const list = await createList();
+    makeDue(list.id);
+    ctx.db
+      .update(service)
+      .set({ enabled: false })
+      .where(inArray(service.id, [services.plex.id, services.tautulli.id]))
+      .run();
+    const stats = await runAutoDelete(ctx.db);
+    // Inception (radarr) is in Plex: refused. Tenet and Inception 4K are only in Radarr, so they
+    // have no watch data anywhere and are still judged on the cache (decision 31).
+    expect(stats).toMatchObject({ deleted: 2, skipped: 1 });
+    expect(deleteRequests().some((r) => r.url.includes(`${f.RADARR_URL}/api/v3/movie/1`))).toBe(
+      false,
+    );
+    const inception = media('Inception', services.radarr.id);
+    expect(jobLogs().find((l) => l.mediaItemId === inception.id)?.details).toMatchObject({
+      error: expect.stringMatching(/Plex and Tautulli are both disabled/),
+      skipped: true,
+    });
+    expect(statusOf(list.id, inception.id)).toBe('active');
   });
 
   it('skips an item whose timer was reset during the run', async () => {
