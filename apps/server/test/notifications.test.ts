@@ -7,6 +7,7 @@ import { jobRun, listItem } from '../src/db/schema.js';
 import { setSettings } from '../src/settings.js';
 import { server } from './msw/server.js';
 import { allHandlers } from './msw/handlers.js';
+import * as f from './msw/fixtures.js';
 import { addFixtureServices, createTestContext } from './helpers.js';
 
 let ctx: AppContext;
@@ -212,6 +213,35 @@ describe('notifications from jobs', () => {
     expect(received).toHaveLength(0);
   });
 
+  it('items handled after dry run was turned on mid-run are reported as dry run', async () => {
+    await add({ type: 'webhook', name: 'W', url: HOOK_URL, events: ['media.deleted'] });
+    setSettings(ctx.db, { 'deletion.dryRun': false });
+    const list = await createList();
+    ctx.db
+      .update(listItem)
+      .set({
+        addedAt: new Date(Date.now() - 10 * 86_400_000).toISOString(),
+        deleteAt: new Date(Date.now() - 3600_000).toISOString(),
+      })
+      .where(eq(listItem.listId, list.id))
+      .run();
+    // Dry run is turned on while the first item (the only one in Plex) is being re-checked.
+    server.use(
+      http.get(`${f.PLEX_URL}/library/metadata/:key`, ({ params }) => {
+        setSettings(ctx.db, { 'deletion.dryRun': true });
+        return HttpResponse.json({
+          MediaContainer: { Metadata: [f.plexMovies.find((m) => m.ratingKey === params.key)] },
+        });
+      }),
+    );
+    received = [];
+    const run = await ctx.scheduler.trigger('auto-delete', 'manual');
+    expect(run.stats).toMatchObject({ deleted: 0, wouldDelete: 2 });
+    expect(received.map((r) => r.body.title)).toEqual([
+      'Dry run: 2 items would have been deleted automatically',
+    ]);
+  });
+
   it('a failing webhook does not fail the job; the warning has no URL', async () => {
     await add({
       type: 'webhook',
@@ -260,5 +290,43 @@ describe('notifications from jobs', () => {
         body: expect.objectContaining({ title: '1 item deleted by hand' }),
       }),
     ]);
+  });
+
+  it('a manual delete that switched to dry run mid-batch reports nothing as deleted', async () => {
+    await add({ type: 'webhook', name: 'W', url: HOOK_URL, events: ['media.deleted'] });
+    setSettings(ctx.db, { 'deletion.dryRun': false });
+    const list = await createList({ actionConfig: { autoDelete: false, deleteAfterDays: 30 } });
+    const items = (await app.inject(`/api/lists/${list.id}/items`)).json() as {
+      media: { id: number; title: string };
+    }[];
+    // Dry run is turned on while the first item's identity check is waiting on Radarr.
+    server.use(
+      http.get(`${f.RADARR_URL}/api/v3/movie/:id`, ({ params }) => {
+        setSettings(ctx.db, { 'deletion.dryRun': true });
+        return HttpResponse.json(f.radarrMovies.find((m) => m.id === Number(params.id)));
+      }),
+    );
+    const ids = items.filter((i) => i.media.title !== 'Dune').map((i) => i.media.id);
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/lists/${list.id}/items/actions`,
+      payload: {
+        action: 'delete',
+        mediaItemIds: ids,
+        addImportExclusion: false,
+        expectDryRun: false,
+      },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const body = res.json() as { dryRun: boolean; results: { ok: boolean; message: string }[] };
+    expect(body.dryRun).toBe(true);
+    expect(body.results[0]).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/Dry run was turned on/),
+    });
+    expect(body.results.slice(1).every((r) => r.ok && r.message.startsWith('Dry run'))).toBe(true);
+    expect(body).not.toHaveProperty('outcomes');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(received).toHaveLength(0);
   });
 });

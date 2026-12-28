@@ -132,6 +132,7 @@ const statLabels: Record<string, string> = {
   deleted: 'deleted',
   wouldDelete: 'would delete',
   skipped: 'skipped',
+  unconfirmed: 'sent, result unknown',
   waiting: 'waiting for budget',
 };
 

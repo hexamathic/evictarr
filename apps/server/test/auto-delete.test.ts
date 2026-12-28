@@ -300,7 +300,9 @@ describe('auto-delete caps', () => {
     makeDue(list.id);
     server.use(http.delete(`${f.RADARR_URL}/api/v3/movie/3`, answer));
     const stats = await runAutoDelete(ctx.db);
-    expect(stats).toMatchObject({ deleted: 0, skipped: 1 });
+    expect(stats).toMatchObject(
+      charged ? { deleted: 0, unconfirmed: 1, skipped: 0 } : { deleted: 0, skipped: 1 },
+    );
     expect(usedBudget(ctx.db, false, Date.now())).toEqual(
       charged ? { items: 1, bytes: 15_000_000_000 } : { items: 0, bytes: 0 },
     );
@@ -494,10 +496,16 @@ describe('auto-delete re-checks every item', () => {
         });
       }),
     );
-    await runAutoDelete(ctx.db);
-    expect(deleteRequests().some((r) => r.url.includes(`${f.RADARR_URL}/api/v3/movie/1`))).toBe(
-      false,
-    );
+    const stats = await runAutoDelete(ctx.db);
+    expect(deleteRequests()).toHaveLength(0);
+    // Inception was refused at the last check; the items after it ran in dry run and are
+    // counted (and notified) as "would delete", never as deleted.
+    expect(stats).toMatchObject({ dryRun: false, deleted: 0, wouldDelete: 2, skipped: 1 });
+    expect(stats.items.map((i) => [i.title, i.ok, i.dryRun])).toEqual([
+      ['Inception', false, false],
+      ['Tenet', true, true],
+      ['Inception', true, true],
+    ]);
   });
 });
 

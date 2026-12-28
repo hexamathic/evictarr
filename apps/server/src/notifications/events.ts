@@ -47,3 +47,26 @@ export function notifyDeleted(
 ) {
   return notify(db, 'media.deleted', deletedMessage(input));
 }
+
+/**
+ * The same for a run whose items may differ in mode (dry run is re-read per item, so it can be
+ * turned on during a run): one message per mode, so a dry-run item is never reported as deleted.
+ * `modes` limits which are sent (manual deletes only report real ones). Returns errors.
+ */
+export async function notifyDeletedPerMode(
+  db: Db,
+  input: {
+    automatic: boolean;
+    items: (DeletedItem & { dryRun: boolean })[];
+    modes?: ('real' | 'dryRun')[];
+  },
+) {
+  const errors: string[] = [];
+  for (const mode of input.modes ?? ['real', 'dryRun']) {
+    const dryRun = mode === 'dryRun';
+    const items = input.items.filter((i) => i.dryRun === dryRun);
+    if (items.length === 0) continue;
+    errors.push(...(await notifyDeleted(db, { dryRun, automatic: input.automatic, items })));
+  }
+  return errors;
+}

@@ -10,7 +10,7 @@ import { scheduleDueAt } from '../lists/schedule.js';
 import { enabledServices } from '../services/service-repo.js';
 import { autoDeleteLists, autoDeletePause, runAutoDelete } from './auto-delete.js';
 import { isJobRunning, lastRun, runJob, toJobRunDto, type Beat } from './runner.js';
-import { notifyDeleted, notifyItemsAdded } from '../notifications/events.js';
+import { notifyDeletedPerMode, notifyItemsAdded } from '../notifications/events.js';
 
 const HOUR = 60 * 60 * 1000;
 const RETRY_AFTER_FAILURE_MS = HOUR;
@@ -74,11 +74,7 @@ const jobs: Record<JobName, JobDef> = {
     run: async (db, _input, { now, beat }) => {
       const { items, ...stats } = await runAutoDelete(db, now.getTime(), beat);
       // Sent after the run, outside the media lock.
-      const notifyErrors = await notifyDeleted(db, {
-        dryRun: stats.dryRun,
-        automatic: true,
-        items,
-      });
+      const notifyErrors = await notifyDeletedPerMode(db, { automatic: true, items });
       return { ...stats, warnings: [...stats.warnings, ...notifyErrors] };
     },
     idleReason: (db) =>

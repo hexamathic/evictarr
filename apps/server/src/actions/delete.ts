@@ -56,7 +56,20 @@ export interface DeleteRequest {
   logDetails?: (row: MediaRow) => Record<string, unknown>;
 }
 
+/** What happened to one item, and in which mode (dry run is re-read per item). */
+export interface DeleteItemOutcome {
+  mediaItemId: number;
+  /** Whether dry run was on when the item was handled. */
+  dryRun: boolean;
+  /** deleted: confirmed; wouldDelete: dry run; unknown: sent, no clear answer; refused: not done. */
+  outcome: 'deleted' | 'wouldDelete' | 'unknown' | 'refused';
+  /** Live size for deleted / unknown, cached size for wouldDelete, else null. */
+  bytes: number | null;
+}
+
 export interface DeleteRunResult extends ListItemActionResult {
+  /** One entry per result, in the same order. */
+  outcomes: DeleteItemOutcome[];
   /**
    * Bytes deleted (or that would have been, in dry run), as Sonarr/Radarr reported them,
    * including DELETEs whose result is unknown (they may have deleted).
@@ -97,7 +110,10 @@ export function deleteClearlyRefused(err: unknown): boolean {
  * - Every attempt, successful or not, is written to action_log. A real DELETE is preceded by a
  *   `delete_attempt` row, so even a crash right after the request leaves a trace.
  */
-export async function deleteMediaItems(db: Db, req: DeleteRequest): Promise<ListItemActionResult> {
+export async function deleteMediaItems(
+  db: Db,
+  req: DeleteRequest,
+): Promise<Omit<DeleteRunResult, 'usedBytes' | 'usedItems'>> {
   const {
     usedBytes: _bytes,
     usedItems: _items,
@@ -159,6 +175,11 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
       .map((s) => [s.id, s]),
   );
   const results: ActionItemResult[] = [];
+  const outcomes: DeleteItemOutcome[] = [];
+  const done = (r: ActionItemResult, o: Omit<DeleteItemOutcome, 'mediaItemId'>) => {
+    results.push(r);
+    outcomes.push({ mediaItemId: r.mediaItemId, ...o });
+  };
   /** Bytes deleted (or that would be) so far, using the size Sonarr/Radarr reported. */
   let usedBytes = 0;
   let usedItems = 0;
@@ -169,12 +190,18 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
     const row = byId.get(id);
     if (!row) {
       logUnknownItem(db, { id, actor: req.actor, listId: req.listId, dryRun });
-      results.push({ mediaItemId: id, title: `#${id}`, ok: false, message: 'Item not found' });
+      done(
+        { mediaItemId: id, title: `#${id}`, ok: false, message: 'Item not found' },
+        { dryRun, outcome: 'refused', bytes: null },
+      );
       continue;
     }
     const extra = req.logDetails?.(row) ?? {};
     const fail = (message: string, details: Record<string, unknown> = {}) => {
-      results.push({ mediaItemId: id, title: row.title, ok: false, message });
+      done(
+        { mediaItemId: id, title: row.title, ok: false, message },
+        { dryRun, outcome: 'refused', bytes: null },
+      );
       const action = dryRun ? 'dry_run_delete' : 'delete';
       if (req.quietRepeats && repeatsLastEntry(db, req, row.id, action, message)) return;
       logAction(db, {
@@ -220,12 +247,15 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
         success: true,
         details: { service: svc.name, wouldRequest: request, ...extra },
       });
-      results.push({
-        mediaItemId: id,
-        title: row.title,
-        ok: true,
-        message: `Dry run: would delete through ${svc.name}`,
-      });
+      done(
+        {
+          mediaItemId: id,
+          title: row.title,
+          ok: true,
+          message: `Dry run: would delete through ${svc.name}`,
+        },
+        { dryRun: true, outcome: 'wouldDelete', bytes: row.sizeBytes },
+      );
       continue;
     }
 
@@ -279,7 +309,10 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
         usedItems++;
         const reason = err instanceof IntegrationError ? err.message : 'Unexpected error';
         const message = `${reason}; it may have been deleted anyway (the next sync shows), so it counts against the limits`;
-        results.push({ mediaItemId: id, title: row.title, ok: false, message });
+        done(
+          { mediaItemId: id, title: row.title, ok: false, message },
+          { dryRun: false, outcome: 'unknown', bytes: sentBytes },
+        );
         logAction(db, {
           action: 'delete',
           actor: req.actor,
@@ -334,21 +367,22 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
         .where(eq(mediaItem.id, row.id))
         .run();
     });
-    results.push({
-      mediaItemId: id,
-      title: row.title,
-      ok: true,
-      message: `Deleted through ${svc.name}`,
-    });
+    done(
+      { mediaItemId: id, title: row.title, ok: true, message: `Deleted through ${svc.name}` },
+      { dryRun: false, outcome: 'deleted', bytes: size },
+    );
   }
 
+  const sentForReal = outcomes.some((o) => o.outcome === 'deleted' || o.outcome === 'unknown');
   return {
     action: 'delete',
-    // What the batch started as; each item's message says what actually happened to it.
-    dryRun: startedDry,
+    // Dry run unless a real DELETE went out: dry run can be turned on during a batch, so each
+    // item's outcome (and message) says what actually happened to it.
+    dryRun: !sentForReal && (startedDry || outcomes.some((o) => o.dryRun)),
     succeeded: results.filter((r) => r.ok).length,
     failed: results.filter((r) => !r.ok).length,
     results,
+    outcomes,
     usedBytes,
     usedItems,
   };

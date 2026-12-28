@@ -28,6 +28,8 @@ export interface AutoDeleteItem {
   sizeBytes: number | null;
   ok: boolean;
   message: string;
+  /** Whether dry run was on for this item (it can be turned on during a run). */
+  dryRun: boolean;
 }
 
 export interface AutoDeleteStats extends Record<string, unknown> {
@@ -43,10 +45,13 @@ export interface AutoDeleteStats extends Record<string, unknown> {
   wouldDelete: number;
   /** Refused or failed (re-check no longer matches, whitelisted, Sonarr/Radarr error...). */
   skipped: number;
+  /** The DELETE went out but got no clear answer; may have deleted, counts against the budget. */
+  unconfirmed: number;
   /** Over the remaining budget; tried again in a later run. */
   waiting: number;
   /** Dry run only: already reported as "would delete" for the current deletion date. */
   alreadyReported: number;
+  /** Freed by real deletes, plus what dry-run deletes would have freed. */
   deletedBytes: number;
   /** The budget left when the run started (rolling 24 hours). */
   budget: Budget;
@@ -148,6 +153,7 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
     deleted: 0,
     wouldDelete: 0,
     skipped: 0,
+    unconfirmed: 0,
     waiting: 0,
     alreadyReported: 0,
     deletedBytes: 0,
@@ -260,20 +266,25 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
     }
     usedBytes += result.usedBytes;
     usedItems += result.usedItems;
-    stats.deletedBytes += result.usedBytes;
-    if (result.dryRun) stats.wouldDelete += result.succeeded;
-    else stats.deleted += result.succeeded;
-    stats.skipped += result.failed;
     const sizes = new Map(batch.map((d) => [d.mediaItemId, d.sizeBytes]));
-    for (const r of result.results) {
+    // Counted per item: dry run is re-read per item, so one batch can hold both modes.
+    result.results.forEach((r, i) => {
+      const o = result.outcomes[i]!;
+      if (o.outcome === 'deleted') stats.deleted++;
+      else if (o.outcome === 'wouldDelete') stats.wouldDelete++;
+      else if (o.outcome === 'unknown') stats.unconfirmed++;
+      else stats.skipped++;
+      if (o.outcome === 'deleted' || o.outcome === 'wouldDelete')
+        stats.deletedBytes += o.bytes ?? 0;
       stats.items.push({
         title: r.title,
         listName: l.name,
-        sizeBytes: sizes.get(r.mediaItemId) ?? null,
+        sizeBytes: o.bytes ?? sizes.get(r.mediaItemId) ?? null,
         ok: r.ok,
         message: r.message,
+        dryRun: o.dryRun,
       });
-    }
+    });
   }
 
   // Fresh watch data was written to the cache: re-evaluate, so watched items drop off their

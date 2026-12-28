@@ -29,7 +29,7 @@ import {
 } from '../lists/list-repo.js';
 import { toMediaDto, toRuleSubject } from '../media/subject.js';
 import { scheduleProblem } from '../lists/schedule.js';
-import { notifyDeleted } from '../notifications/events.js';
+import { notifyDeletedPerMode } from '../notifications/events.js';
 import { NotFoundError } from '../services/service-repo.js';
 
 const IdParams = z.object({ id: z.coerce.number().int() });
@@ -194,7 +194,7 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
       const body = req.body;
       switch (body.action) {
         case 'delete': {
-          const result = await deleteMediaItems(db, {
+          const { outcomes, ...result } = await deleteMediaItems(db, {
             mediaItemIds: body.mediaItemIds,
             listId: l.id,
             actor: ACTOR,
@@ -210,8 +210,9 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
             },
             'delete requested',
           );
-          // Real deletes only: a manual dry run is shown to the user right away.
-          if (!result.dryRun) {
+          // Real deletes only (per item: dry run can be turned on during the batch); a manual
+          // dry run is shown to the user right away.
+          if (outcomes.some((o) => !o.dryRun)) {
             const sizes = new Map(
               db
                 .select({ id: mediaItem.id, sizeBytes: mediaItem.sizeBytes })
@@ -220,13 +221,14 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
                 .all()
                 .map((m) => [m.id, m.sizeBytes]),
             );
-            void notifyDeleted(db, {
-              dryRun: false,
+            void notifyDeletedPerMode(db, {
               automatic: false,
-              items: result.results.map((r) => ({
+              modes: ['real'],
+              items: result.results.map((r, i) => ({
                 ...r,
                 listName: l.name,
-                sizeBytes: sizes.get(r.mediaItemId) ?? null,
+                dryRun: outcomes[i]!.dryRun,
+                sizeBytes: outcomes[i]!.bytes ?? sizes.get(r.mediaItemId) ?? null,
               })),
             }).then((errors) => errors.forEach((e) => req.log.warn(e)));
           }
