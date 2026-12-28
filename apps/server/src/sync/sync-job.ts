@@ -215,6 +215,15 @@ export async function runSync(db: Db, opts: SyncOptions = {}): Promise<SyncStats
   return mediaLock.run(() => syncLocked(db, opts), opts.onProgress);
 }
 
+/**
+ * The same, for a caller that already holds the media lock for a longer run: the sync job holds
+ * it until its evaluation and job_run result are recorded (decision 53).
+ */
+export async function runSyncLocked(db: Db, opts: SyncOptions = {}): Promise<SyncStats> {
+  if (!mediaLock.busy) throw new Error('runSyncLocked needs the media lock');
+  return syncLocked(db, opts);
+}
+
 /** Counts per Plex library, Sonarr/Radarr instance and Tautulli library (see shrink.ts). */
 export function sourceCounts(data: FetchedData): SourceCounts {
   const counts: SourceCounts = {};

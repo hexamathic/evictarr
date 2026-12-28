@@ -2,6 +2,7 @@ import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import type { JobName, JobRunDto, JobTrigger } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { jobRun } from '../db/schema.js';
+import type { MediaLock } from './media-lock.js';
 
 export class JobAlreadyRunningError extends Error {
   readonly statusCode = 409;
@@ -30,6 +31,21 @@ const alive = (job: JobName, now = Date.now()) =>
 
 /** Called by a job to show it is still making progress. Cheap; throttled to one write per 10 s. */
 export type Beat = () => void;
+
+/**
+ * Registers work to run once the run's result is recorded and its lock (if any) released, such
+ * as notifications (a slow webhook must never hold the media lock). Returns warnings, which are
+ * added to the run's stats.
+ */
+export type Defer = (after: () => Promise<string[]>) => void;
+
+export interface RunJobOptions {
+  /**
+   * Hold this lock for the whole run, until its result is recorded in job_run. A run queued on
+   * the lock then never sees this one as still running (decision 53). Waiting for it beats.
+   */
+  lock?: MediaLock;
+}
 
 type JobRunRow = typeof jobRun.$inferSelect;
 
@@ -67,7 +83,8 @@ export async function runJob<T extends Record<string, unknown>>(
   db: Db,
   job: JobName,
   trigger: JobTrigger,
-  fn: (beat: Beat) => Promise<T>,
+  fn: (beat: Beat, defer: Defer) => Promise<T>,
+  opts: RunJobOptions = {},
 ): Promise<JobRunDto> {
   const run = db.transaction((tx) => {
     const running = tx.select({ id: jobRun.id }).from(jobRun).where(alive(job)).get();
@@ -89,29 +106,56 @@ export async function runJob<T extends Record<string, unknown>>(
       .where(eq(jobRun.id, run.id))
       .run();
   };
+  const deferred: (() => Promise<string[]>)[] = [];
+  const defer: Defer = (after) => void deferred.push(after);
 
-  try {
-    const stats = await fn(beat);
-    const done = db
-      .update(jobRun)
-      .set({ status: 'success', finishedAt: new Date().toISOString(), stats })
-      .where(eq(jobRun.id, run.id))
-      .returning()
-      .get();
-    return toJobRunDto(done);
-  } catch (err) {
-    const done = db
-      .update(jobRun)
-      .set({
-        status: 'failed',
-        finishedAt: new Date().toISOString(),
-        error: err instanceof Error ? err.message : String(err),
-      })
-      .where(eq(jobRun.id, run.id))
-      .returning()
-      .get();
-    return toJobRunDto(done);
+  /** Run the job and record its result. Never throws. */
+  const settle = async (): Promise<JobRunRow> => {
+    try {
+      const stats = await fn(beat, defer);
+      return db
+        .update(jobRun)
+        .set({ status: 'success', finishedAt: new Date().toISOString(), stats })
+        .where(eq(jobRun.id, run.id))
+        .returning()
+        .get();
+    } catch (err) {
+      deferred.length = 0;
+      return db
+        .update(jobRun)
+        .set({
+          status: 'failed',
+          finishedAt: new Date().toISOString(),
+          error: err instanceof Error ? err.message : String(err),
+        })
+        .where(eq(jobRun.id, run.id))
+        .returning()
+        .get();
+    }
+  };
+  let done = opts.lock ? await opts.lock.run(settle, beat) : await settle();
+
+  // After the result is recorded and the lock released (decision 38: a failing webhook never
+  // fails a job; its warnings are added to the finished run).
+  const warnings: string[] = [];
+  for (const after of deferred) {
+    warnings.push(
+      ...(await after().catch((err: unknown) => [
+        `Follow-up step failed: ${err instanceof Error ? err.message : String(err)}`,
+      ])),
+    );
   }
+  if (warnings.length > 0) {
+    const stats = done.stats ?? {};
+    const before = Array.isArray(stats.warnings) ? (stats.warnings as string[]) : [];
+    done = db
+      .update(jobRun)
+      .set({ stats: { ...stats, warnings: [...before, ...warnings] } })
+      .where(eq(jobRun.id, run.id))
+      .returning()
+      .get();
+  }
+  return toJobRunDto(done);
 }
 
 export function isJobRunning(db: Db, job: JobName, now = Date.now()): boolean {

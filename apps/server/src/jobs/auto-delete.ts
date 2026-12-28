@@ -139,10 +139,11 @@ export function autoDeleteLists(db: Db): ListRow[] {
  */
 export async function runAutoDelete(
   db: Db,
-  now = Date.now(),
+  /** Defaults to the time the media lock is acquired (the run may have waited for it). */
+  now?: number,
   beat: () => void = () => {},
 ): Promise<AutoDeleteStats> {
-  return mediaLock.run(() => autoDeleteLocked(db, now, beat), beat);
+  return mediaLock.run(() => autoDeleteLocked(db, now ?? Date.now(), beat), beat);
 }
 
 async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<AutoDeleteStats> {

@@ -5,6 +5,7 @@ import { buildApp, type App } from '../src/app.js';
 import type { AppContext } from '../src/context.js';
 import { jobRun, listItem, mediaItem } from '../src/db/schema.js';
 import { setSettings } from '../src/settings.js';
+import { mediaLock } from '../src/jobs/media-lock.js';
 import { server } from './msw/server.js';
 import { allHandlers } from './msw/handlers.js';
 import * as f from './msw/fixtures.js';
@@ -311,6 +312,31 @@ describe('notifications from jobs', () => {
     received = [];
     await ctx.scheduler.trigger('auto-delete', 'manual');
     expect(received.map((r) => r.body.title)).toEqual(['1 item added to "Big movies"']);
+  });
+
+  it('a sync sends "items added" after releasing the media lock; a failure is a warning on the run', async () => {
+    await add({
+      type: 'webhook',
+      name: 'Broken',
+      url: 'http://hooks.test/evictarr?token=wrong-SECRET',
+      events: ['list.itemsAdded'],
+    });
+    await createList({ actionConfig: { autoDelete: false, deleteAfterDays: 30 } });
+    ctx.db.delete(listItem).run();
+    let lockBusyAtSend: boolean | null = null;
+    server.use(
+      http.post('http://hooks.test/evictarr', () => {
+        lockBusyAtSend = mediaLock.busy;
+        return HttpResponse.json({}, { status: 403 });
+      }),
+    );
+    const run = await ctx.scheduler.trigger('sync', 'manual');
+    expect(run.status).toBe('success');
+    expect(lockBusyAtSend).toBe(false);
+    expect(run.stats?.warnings).toContain('Notification "Broken" failed: HTTP 403');
+    const stored = ctx.db.select().from(jobRun).where(eq(jobRun.id, run.id)).get();
+    expect(stored?.stats?.warnings).toContain('Notification "Broken" failed: HTTP 403');
+    expect(JSON.stringify(stored)).not.toContain('SECRET');
   });
 
   it('a failing webhook does not fail the job; the warning has no URL', async () => {

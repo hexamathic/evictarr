@@ -4,12 +4,13 @@ import type { JobInfoDto, JobName, JobRunDto, JobRunInput, JobTrigger } from '@e
 import type { Db } from '../db/client.js';
 import { list } from '../db/schema.js';
 import { getSetting } from '../settings.js';
-import { runSync } from '../sync/sync-job.js';
+import { runSyncLocked } from '../sync/sync-job.js';
 import { evaluateAllLists } from '../lists/evaluate-list.js';
 import { scheduleDueAt } from '../lists/schedule.js';
 import { enabledServices } from '../services/service-repo.js';
 import { autoDeleteLists, autoDeletePause, runAutoDelete } from './auto-delete.js';
-import { isJobRunning, lastRun, runJob, toJobRunDto, type Beat } from './runner.js';
+import { isJobRunning, lastRun, runJob, toJobRunDto, type Beat, type Defer } from './runner.js';
+import { mediaLock } from './media-lock.js';
 import { notifyDeletedPerMode, notifyItemsAdded } from '../notifications/events.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -22,6 +23,8 @@ interface RunContext {
   now: Date;
   /** Progress heartbeat, so a long run is not mistaken for a dead one. */
   beat: Beat;
+  /** Work for after the result is recorded and the media lock released (notifications). */
+  defer: Defer;
 }
 
 interface JobDef {
@@ -39,6 +42,8 @@ interface JobDef {
   then?: JobName;
   /** Shown on the Tasks page, e.g. why auto-delete is paused. */
   note?: (db: Db) => string | null;
+  /** Hold the media lock for the whole run, until its result is recorded (decision 53). */
+  holdsMediaLock?: boolean;
 }
 
 const hasSchedule = (l: ListRow) => l.schedule !== null;
@@ -52,27 +57,32 @@ const evaluationStats = (lists: ReturnType<typeof evaluateAllLists>) => ({
 const jobs: Record<JobName, JobDef> = {
   sync: {
     label: 'Library sync',
-    // Lists without their own schedule are re-evaluated after every successful sync.
-    run: async (db, input, { now, beat }) => {
-      const stats = await runSync(db, { force: input.force, onProgress: beat });
-      const lists = evaluateAllLists(db, now, (l) => !hasSchedule(l));
-      const notifyErrors = await notifyItemsAdded(db, lists.results);
+    // Lists without their own schedule are re-evaluated after every successful sync. The whole
+    // run holds the media lock, so an auto-delete queued behind it only starts once the result
+    // (success, failure, forced) is recorded; notifications go out after the lock is released.
+    holdsMediaLock: true,
+    run: async (db, input, { beat, defer }) => {
+      const stats = await runSyncLocked(db, { force: input.force, onProgress: beat });
+      // Read now: the run may have waited for the lock.
+      const lists = evaluateAllLists(db, new Date(), (l) => !hasSchedule(l));
+      defer(() => notifyItemsAdded(db, lists.results));
       return {
         ...stats,
         ...evaluationStats(lists),
-        warnings: [...stats.warnings, ...lists.errors, ...notifyErrors],
+        warnings: [...stats.warnings, ...lists.errors],
       };
     },
     idleReason: (db) =>
       enabledServices(db).length === 0 ? 'No services are configured or enabled' : null,
     intervalMs: (db) => getSetting(db, 'sync.intervalHours') * HOUR,
-    // After runSync has returned and released the media lock (decision 29).
+    // After the sync run has finished and released the media lock (decisions 29, 53).
     then: 'auto-delete',
   },
   'auto-delete': {
     label: 'Automatic deletion',
-    run: async (db, _input, { now, beat }) => {
-      const { items, evaluations, ...stats } = await runAutoDelete(db, now.getTime(), beat);
+    run: async (db, _input, { beat }) => {
+      // No time passed in: the job reads it once it holds the media lock (it may have waited).
+      const { items, evaluations, ...stats } = await runAutoDelete(db, undefined, beat);
       // Sent after the run, outside the media lock. Fresh watch data can bring new items onto
       // a list when it is re-evaluated at the end of the run (e.g. a scheduled list).
       const notifyErrors = [
@@ -195,8 +205,12 @@ export class Scheduler {
   async trigger(job: JobName, trigger: JobTrigger, input: JobRunInput = {}): Promise<JobRunDto> {
     this.log?.info({ job, trigger, ...input }, 'job started');
     const def = jobs[job];
-    const run = await runJob(this.db, job, trigger, (beat) =>
-      def.run(this.db, input, { trigger, now: new Date(), beat }),
+    const run = await runJob(
+      this.db,
+      job,
+      trigger,
+      (beat, defer) => def.run(this.db, input, { trigger, now: new Date(), beat, defer }),
+      def.holdsMediaLock ? { lock: mediaLock } : {},
     );
     if (run.status === 'failed') this.log?.warn({ job, error: run.error }, 'job failed');
     else this.log?.info({ job, stats: run.stats }, 'job finished');

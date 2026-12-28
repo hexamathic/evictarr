@@ -920,6 +920,42 @@ describe('auto-delete scheduling', () => {
     }
   });
 
+  it('an auto-delete queued behind a real sync job runs after it, not paused by it', async () => {
+    const list = await createList();
+    makeDue(list.id);
+    const sync = syncJob();
+    // The sync job holds the media lock while it fetches; this run queues behind it.
+    expect(mediaLock.busy).toBe(true);
+    const del = ctx.scheduler.trigger('auto-delete', 'manual');
+    const [syncRun, delRun] = await Promise.all([sync, del]);
+    expect(syncRun.status).toBe('success');
+    expect(delRun).toMatchObject({
+      status: 'success',
+      stats: { paused: null, wouldDelete: 3 },
+    });
+    // The sync's own follow-up auto-delete found the queued one running and left it the work.
+    const runs = ctx.db.select().from(jobRun).where(eq(jobRun.job, 'auto-delete')).all();
+    expect(runs).toHaveLength(1);
+  });
+
+  it('reads the time after waiting for the media lock, not when the run was queued', async () => {
+    const list = await createList();
+    makeDue(list.id);
+    // Due 100 ms after the run is queued; the lock is free 200 ms later.
+    ctx.db
+      .update(listItem)
+      .set({ deleteAt: new Date(Date.now() + 100).toISOString() })
+      .where(eq(listItem.listId, list.id))
+      .run();
+    let release!: () => void;
+    const held = mediaLock.run(() => new Promise<void>((r) => (release = r)));
+    const run = ctx.scheduler.trigger('auto-delete', 'manual');
+    await new Promise((r) => setTimeout(r, 200));
+    release();
+    await held;
+    expect(await run).toMatchObject({ status: 'success', stats: { due: 4, wouldDelete: 3 } });
+  });
+
   it('does not run inside the sync (the media lock is free again first)', async () => {
     const list = await createList();
     makeDue(list.id);
