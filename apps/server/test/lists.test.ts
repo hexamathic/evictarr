@@ -276,6 +276,16 @@ describe('list schedules', () => {
   const lastEvaluated = (id: number) =>
     ctx.db.select().from(list).where(eq(list.id, id)).get()!.lastEvaluatedAt;
 
+  it('shows no next run when no scheduled list has a time coming up', async () => {
+    const scheduled = await createList({ schedule: '0 3 * * *' });
+    const nextRun = () => ctx.scheduler.info().find((j) => j.job === 'lists')!.nextRunAt;
+    expect(nextRun()).not.toBeNull();
+    // Validated on save; a stored value that no longer resolves never runs, and is not "now".
+    ctx.db.update(list).set({ schedule: '0 0 30 2 *' }).where(eq(list.id, scheduled.id)).run();
+    expect(ctx.scheduler.isDue('lists')).toBe(false);
+    expect(nextRun()).toBeNull();
+  });
+
   it('evaluates scheduled lists on their cron time, not after every sync', async () => {
     const scheduled = await createList({ schedule: '0 3 * * *' });
     const follows = await createList({ name: 'Follows sync' });

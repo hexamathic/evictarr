@@ -160,7 +160,11 @@ export class Scheduler {
 
   nextRunAt(job: JobName): string | null {
     if (jobs[job].idleReason(this.db)) return null;
-    const due = this.dueAt(job) ?? Date.now();
+    const dueAt = this.dueAt(job);
+    // Jobs with their own times (scheduled lists) and none coming up: not "now".
+    if (dueAt === null && jobs[job].dueAt) return null;
+    // Interval jobs that never ran are due at once.
+    const due = dueAt ?? Date.now();
     // Next cron tick at or after the due time.
     const next = this.cron?.nextRun(new Date(Math.max(due, Date.now()) - 1));
     return (next ?? new Date(due)).toISOString();
