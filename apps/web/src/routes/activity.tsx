@@ -47,6 +47,17 @@ const columns: ColumnDef<ActionLogDto>[] = [
           </Badge>
         );
       }
+      // The DELETE went out but timed out or failed without a clear refusal.
+      if (r.action === 'delete' && !r.success && r.details?.outcomeUnknown === true) {
+        return (
+          <Badge
+            variant="warning"
+            title="The DELETE was sent but Sonarr/Radarr gave no clear answer, so it may have deleted the files. It counts against the deletion limits; the next sync shows whether it is gone."
+          >
+            Delete sent, result unknown
+          </Badge>
+        );
+      }
       const variant = !r.success
         ? 'destructive'
         : r.action === 'delete'

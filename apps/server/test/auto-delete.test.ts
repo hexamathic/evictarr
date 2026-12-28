@@ -284,6 +284,33 @@ describe('auto-delete caps', () => {
     expect(charged).toBe(12_000_000_000 + 60_000_000_000 + 18_000_000_000);
   });
 
+  it.each([
+    ['a 503', () => HttpResponse.json({}, { status: 503 }), true],
+    ['a network error', () => HttpResponse.error(), true],
+    ['a 404 (clearly refused)', () => HttpResponse.json({}, { status: 404 }), false],
+    ['a 400 (clearly refused)', () => HttpResponse.json({}, { status: 400 }), false],
+  ])('after %s from the DELETE, charges the budget: %s', async (_case, answer, charged) => {
+    const list = await createList({
+      rules: {
+        kind: 'group',
+        combinator: 'and',
+        children: [{ kind: 'condition', field: 'media.title', op: 'eq', value: 'Tenet' }],
+      },
+    });
+    makeDue(list.id);
+    server.use(http.delete(`${f.RADARR_URL}/api/v3/movie/3`, answer));
+    const stats = await runAutoDelete(ctx.db);
+    expect(stats).toMatchObject({ deleted: 0, skipped: 1 });
+    expect(usedBudget(ctx.db, false, Date.now())).toEqual(
+      charged ? { items: 1, bytes: 15_000_000_000 } : { items: 0, bytes: 0 },
+    );
+    const row = jobLogs().find((l) => l.action === 'delete')!;
+    expect(row).toMatchObject({ success: false, sizeBytes: 15_000_000_000 });
+    expect(row.details?.outcomeUnknown === true).toBe(charged);
+    // Not marked deleted: the next sync shows whether it is gone.
+    expect(statusOf(list.id, media('Tenet').id)).toBe('active');
+  });
+
   it('counts dry-run entries against the dry-run budget only', async () => {
     setSettings(ctx.db, { 'deletion.dryRun': true, 'deletion.maxItemsPerRun': 2 });
     const list = await createList();

@@ -557,10 +557,10 @@ describe('delete', () => {
       mediaItemIds: [inception.id],
       addImportExclusion: false,
     });
-    expect(res.json()).toMatchObject({
-      failed: 1,
-      results: [{ message: 'Radarr returned HTTP 500' }],
-    });
+    // A 500 after the DELETE went out may still have deleted the files: result unknown.
+    const message =
+      'Radarr returned HTTP 500; it may have been deleted anyway (the next sync shows), so it counts against the limits';
+    expect(res.json()).toMatchObject({ failed: 1, results: [{ message }] });
     const [attempt] = logs();
     expect(logs()).toEqual([
       expect.objectContaining({ action: 'delete_attempt' }),
@@ -568,7 +568,8 @@ describe('delete', () => {
         action: 'delete',
         success: false,
         details: expect.objectContaining({
-          error: 'Radarr returned HTTP 500',
+          error: message,
+          outcomeUnknown: true,
           attemptId: attempt!.id,
         }),
       }),

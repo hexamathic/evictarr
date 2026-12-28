@@ -57,8 +57,27 @@ export interface DeleteRequest {
 }
 
 export interface DeleteRunResult extends ListItemActionResult {
-  /** Bytes deleted (or that would have been, in dry run), as Sonarr/Radarr reported them. */
+  /**
+   * Bytes deleted (or that would have been, in dry run), as Sonarr/Radarr reported them,
+   * including DELETEs whose result is unknown (they may have deleted).
+   */
   usedBytes: number;
+  /** Items deleted, dry-run deleted, or sent without a clear result: what counts against caps. */
+  usedItems: number;
+}
+
+/**
+ * Whether a failed DELETE was clearly refused by Sonarr/Radarr, so nothing was deleted: a 3xx
+ * (never followed) or 4xx answer. A timeout, a network error, a 5xx or anything unexpected may
+ * still have deleted the files, so those count as "result unknown". Pure.
+ */
+export function deleteClearlyRefused(err: unknown): boolean {
+  return (
+    err instanceof IntegrationError &&
+    err.status !== undefined &&
+    err.status >= 300 &&
+    err.status < 500
+  );
 }
 
 /**
@@ -79,9 +98,12 @@ export interface DeleteRunResult extends ListItemActionResult {
  *   `delete_attempt` row, so even a crash right after the request leaves a trace.
  */
 export async function deleteMediaItems(db: Db, req: DeleteRequest): Promise<ListItemActionResult> {
-  const { usedBytes: _used, ...result } = await mediaLock.tryRun(
-    'A library sync or another delete is running; try again shortly',
-    () => runDelete(db, req),
+  const {
+    usedBytes: _bytes,
+    usedItems: _items,
+    ...result
+  } = await mediaLock.tryRun('A library sync or another delete is running; try again shortly', () =>
+    runDelete(db, req),
   );
   return result;
 }
@@ -139,6 +161,7 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
   const results: ActionItemResult[] = [];
   /** Bytes deleted (or that would be) so far, using the size Sonarr/Radarr reported. */
   let usedBytes = 0;
+  let usedItems = 0;
 
   for (const id of ids) {
     // Re-read per item: turning dry run on must stop a batch that is already running.
@@ -187,6 +210,7 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
 
     if (dryRun) {
       usedBytes += row.sizeBytes!;
+      usedItems++;
       logAction(db, {
         action: 'dry_run_delete',
         actor: req.actor,
@@ -209,6 +233,7 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
     let attemptId: number | null = null;
     /** The size Sonarr/Radarr reported right before the DELETE. */
     let size: number;
+    let sentBytes = 0;
     try {
       size = await verifyAndDelete(
         row,
@@ -231,6 +256,7 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
           // Logged before the request, so a crash between the DELETE and the result row can
           // never leave a real delete unrecorded (the log is append-only, so the outcome is a
           // second row pointing back here).
+          sentBytes = bytes;
           attemptId = logAction(db, {
             action: 'delete_attempt',
             actor: req.actor,
@@ -243,7 +269,35 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
         },
       );
       usedBytes += size;
+      usedItems++;
     } catch (err) {
+      if (attemptId !== null && !deleteClearlyRefused(err)) {
+        // The DELETE went out and no clear answer came back: Sonarr/Radarr may have deleted the
+        // files. Logged with the live size and `outcomeUnknown`, so the 24 h budget keeps
+        // charging it; the item stays on the list and the next sync shows whether it is gone.
+        usedBytes += sentBytes;
+        usedItems++;
+        const reason = err instanceof IntegrationError ? err.message : 'Unexpected error';
+        const message = `${reason}; it may have been deleted anyway (the next sync shows), so it counts against the limits`;
+        results.push({ mediaItemId: id, title: row.title, ok: false, message });
+        logAction(db, {
+          action: 'delete',
+          actor: req.actor,
+          media: { ...row, sizeBytes: sentBytes },
+          listId: req.listId,
+          dryRun: false,
+          success: false,
+          details: {
+            error: message,
+            outcomeUnknown: true,
+            service: svc.name,
+            request,
+            attemptId,
+            ...extra,
+          },
+        });
+        continue;
+      }
       fail(
         err instanceof IntegrationError || err instanceof DeleteRefusedError
           ? err.message
@@ -296,6 +350,7 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
     failed: results.filter((r) => !r.ok).length,
     results,
     usedBytes,
+    usedItems,
   };
 }
 

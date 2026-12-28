@@ -78,15 +78,17 @@ export function autoDeletePause(db: Db): string | null {
 }
 
 /**
- * What the job has used in the last 24 hours. Live: real deletes, plus attempts whose result was
- * never recorded (they may have deleted). Dry run: "would delete" entries, so a dry run shows
+ * What the job has used in the last 24 hours. Live: real deletes, DELETEs that failed without a
+ * clear refusal (timeout, network error, 5xx: `outcomeUnknown`), and attempts whose result was
+ * never recorded (they may all have deleted). Dry run: "would delete" entries, so a dry run shows
  * what a real run would do and switching dry run off starts with a full budget.
  */
 export function usedBudget(db: Db, dryRun: boolean, now: number): Budget {
   const since = new Date(now - BUDGET_WINDOW_MS).toISOString();
   const kinds = dryRun
     ? sql`(${actionLog.action} = 'dry_run_delete' AND ${actionLog.success} = 1)`
-    : sql`((${actionLog.action} = 'delete' AND ${actionLog.success} = 1 AND ${actionLog.dryRun} = 0)
+    : sql`((${actionLog.action} = 'delete' AND ${actionLog.dryRun} = 0 AND (${actionLog.success} = 1
+          OR json_extract(${actionLog.details}, '$.outcomeUnknown') = 1))
         OR (${actionLog.action} = 'delete_attempt' AND NOT EXISTS (
           SELECT 1 FROM action_log o WHERE json_extract(o.details, '$.attemptId') = ${actionLog.id})))`;
   const row = db
@@ -257,7 +259,7 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
       continue;
     }
     usedBytes += result.usedBytes;
-    usedItems += result.succeeded;
+    usedItems += result.usedItems;
     stats.deletedBytes += result.usedBytes;
     if (result.dryRun) stats.wouldDelete += result.succeeded;
     else stats.deleted += result.succeeded;
