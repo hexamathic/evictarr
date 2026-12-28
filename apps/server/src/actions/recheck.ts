@@ -127,10 +127,13 @@ export async function fetchFreshWatch(db: Db, row: MediaRow): Promise<FreshWatch
  * `isEmpty` would then match everything), so the item is refused (fail closed):
  * - `plex.*` fields need Plex, `tautulli.*` fields need Tautulli, whether or not the item is in
  *   Plex (with Plex disabled, a sync makes every item arr_only and its Plex fields empty);
- * - `watch.*` fields combine both, so they need at least one. They also need Tautulli when the
- *   item has Tautulli data from an earlier sync: Tautulli sees every user, while Plex only sees
- *   the token owner's plays, so Plex alone could miss a play the rules rely on. A setup that never
- *   had Tautulli (no Tautulli data) is judged on Plex alone, as its syncs are.
+ * - `tautulli.*` and `watch.*` fields also need Plex: Tautulli rows are matched to items through
+ *   their Plex ratingKey, so with Plex disabled a sync leaves every item without a ratingKey and
+ *   without Tautulli data, and the re-check has nothing to ask Tautulli about (decision 54);
+ * - `watch.*` fields also need Tautulli when the item has Tautulli data from an earlier sync:
+ *   Tautulli sees every user, while Plex only sees the token owner's plays, so Plex alone could
+ *   miss a play the rules rely on. A setup that never had Tautulli (no Tautulli data) is judged
+ *   on Plex alone, as its syncs are.
  */
 export function sourceCoverageProblem(input: {
   sources: ReadonlySet<FieldSource>;
@@ -143,16 +146,14 @@ export function sourceCoverageProblem(input: {
   const skipped = 'so it cannot be re-checked with fresh data; it was skipped';
   if (sources.has('plex') && !plex)
     return `The list's rules use Plex fields but Plex is disabled, ${skipped}`;
+  if ((sources.has('tautulli') || sources.has('watch')) && !plex) {
+    return `The list's rules use watch history, which Tautulli can only match through Plex, but Plex is disabled, ${skipped}`;
+  }
   if (sources.has('tautulli') && !tautulli) {
     return `The list's rules use Tautulli fields but Tautulli is disabled, ${skipped}`;
   }
-  if (sources.has('watch')) {
-    if (!plex && !tautulli) {
-      return `The list's rules use watch history but Plex and Tautulli are both disabled, ${skipped}`;
-    }
-    if (!tautulli && input.cachedTautulli) {
-      return `The list's rules use watch history, which came from Tautulli at the last sync, but Tautulli is disabled (Plex only sees its own account's plays), ${skipped}`;
-    }
+  if (sources.has('watch') && !tautulli && input.cachedTautulli) {
+    return `The list's rules use watch history, which came from Tautulli at the last sync, but Tautulli is disabled (Plex only sees its own account's plays), ${skipped}`;
   }
   return null;
 }

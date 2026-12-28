@@ -753,6 +753,45 @@ describe('auto-delete re-checks every item', () => {
     expect(statusOf(list.id, inception.id)).toBe('active');
   });
 
+  it.each([
+    ['watch.lastWatched', /only match through Plex/],
+    ['tautulli.playCount', /only match through Plex/],
+  ] as const)(
+    'with Plex disabled and Tautulli on, a sync wipes watch data; %s isEmpty never deletes',
+    async (field, message) => {
+      const list = await createList({
+        rules: {
+          kind: 'group',
+          combinator: 'and',
+          children: [{ kind: 'condition', field, op: 'isEmpty' }],
+        },
+      });
+      // Inception was watched (Plex and Tautulli), so it is not on the list yet.
+      const inception = media('Inception', services.radarr.id);
+      expect(statusOf(list.id, inception.id)).toBeUndefined();
+      ctx.db.update(service).set({ enabled: false }).where(eq(service.id, services.plex.id)).run();
+      expect(await syncJob()).toMatchObject({ status: 'success' });
+      // Every item is now arr_only with no watch data, so the rule matches all of them.
+      expect(media('Inception', services.radarr.id)).toMatchObject({
+        plexRatingKey: null,
+        tautulliPlayCount: null,
+        tautulliLastPlayed: null,
+      });
+      expect(statusOf(list.id, inception.id)).toBe('active');
+      makeDue(list.id);
+      live();
+      requestLog.length = 0;
+      const stats = await runAutoDelete(ctx.db);
+      expect(deleteRequests()).toHaveLength(0);
+      expect(stats).toMatchObject({ deleted: 0, unconfirmed: 0 });
+      expect(stats.skipped).toBeGreaterThan(0);
+      expect(jobLogs().find((l) => l.mediaItemId === inception.id)?.details).toMatchObject({
+        error: expect.stringMatching(message),
+        skipped: true,
+      });
+    },
+  );
+
   it('skips an item whose timer was reset during the run', async () => {
     const list = await createList();
     makeDue(list.id);
