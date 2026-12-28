@@ -19,8 +19,37 @@ export interface WatchData {
   tautulliLastPlayed: string | null;
 }
 
-/** Fresh values from one source; undefined = that source was not asked. */
+/**
+ * Fresh values; undefined = that source was not asked, null = it has no value (never watched).
+ * Either way the cached value is kept (see mergeWatch).
+ */
 export type FreshWatch = Partial<WatchData>;
+
+/**
+ * Plex's answer as watch data. Plex leaves viewCount out for unwatched items; that stays null
+ * (as the sync stores it), so an `isEmpty` rule still matches. Pure.
+ */
+export function plexWatch(meta: {
+  viewCount?: number | null;
+  lastViewedAt?: number | null;
+}): FreshWatch {
+  return {
+    plexViewCount: meta.viewCount ?? null,
+    plexLastViewedAt: unixToIso(meta.lastViewedAt),
+  };
+}
+
+/**
+ * Tautulli's history as watch data. No rows means no plays to report: the count stays as cached
+ * (null if Tautulli did not know the item at the last sync, 0 if it did), never turned into a
+ * new 0. Pure.
+ */
+export function tautulliWatch(history: { plays: number; lastPlayed: number | null }): FreshWatch {
+  return {
+    tautulliPlayCount: history.plays > 0 ? history.plays : null,
+    tautulliLastPlayed: unixToIso(history.lastPlayed),
+  };
+}
 
 const laterIso = (a: string | null, b: string | null | undefined) =>
   b === undefined || b === null ? a : a === null || b > a ? b : a;
@@ -74,16 +103,14 @@ export async function fetchFreshWatch(db: Db, row: MediaRow): Promise<FreshWatch
     if (plex) {
       const meta = await new PlexClient({ url: plex.url, apiKey: plex.apiKey }).getMetadata(key);
       if (!meta) throw new RecheckError('Plex no longer has this item; run a sync first');
-      fresh.plexViewCount = meta.viewCount ?? 0;
-      fresh.plexLastViewedAt = unixToIso(meta.lastViewedAt);
+      Object.assign(fresh, plexWatch(meta));
     }
     if (tautulli) {
       const history = await new TautulliClient({
         url: tautulli.url,
         apiKey: tautulli.apiKey,
       }).getItemHistory(key, row.type);
-      fresh.tautulliPlayCount = history.plays;
-      fresh.tautulliLastPlayed = unixToIso(history.lastPlayed);
+      Object.assign(fresh, tautulliWatch(history));
     }
   } catch (err) {
     if (err instanceof RecheckError) throw err;

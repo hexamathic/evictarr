@@ -395,6 +395,27 @@ describe('auto-delete re-checks every item', () => {
     expect(stats.skipped).toBeGreaterThanOrEqual(1);
   });
 
+  it('keeps an empty Plex view count empty, so an isEmpty rule still matches', async () => {
+    setSettings(ctx.db, { 'deletion.dryRun': true });
+    const list = await createList({
+      rules: {
+        kind: 'group',
+        combinator: 'and',
+        children: [
+          { kind: 'condition', field: 'plex.viewCount', op: 'isEmpty' },
+          { kind: 'condition', field: 'media.title', op: 'eq', value: 'The Matrix' },
+        ],
+      },
+    });
+    makeDue(list.id);
+    const matrix = media('The Matrix');
+    expect(matrix.plexViewCount).toBeNull();
+    const stats = await runAutoDelete(ctx.db);
+    expect(stats).toMatchObject({ wouldDelete: 1, skipped: 0 });
+    expect(media('The Matrix').plexViewCount).toBeNull();
+    expect(statusOf(list.id, matrix.id)).toBe('active');
+  });
+
   it('skips items it cannot re-check (Tautulli down), and logs that once', async () => {
     const list = await createList({ rules: neverWatched });
     makeDue(list.id);
