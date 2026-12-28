@@ -402,6 +402,61 @@ describe('auto-delete caps', () => {
     },
   );
 
+  it('does not send DELETE again for a result-unknown item before the next sync, nor charge it twice', async () => {
+    const tenetOnly = {
+      kind: 'group',
+      combinator: 'and',
+      children: [{ kind: 'condition', field: 'media.title', op: 'eq', value: 'Tenet' }],
+    };
+    const list = await createList({ rules: tenetOnly });
+    makeDue(list.id);
+    const tenet = media('Tenet');
+    server.use(
+      http.delete(
+        `${f.RADARR_URL}/api/v3/movie/3`,
+        ({ request }) => {
+          requestLog.push(request.clone());
+          return HttpResponse.json({}, { status: 504 });
+        },
+        { once: true },
+      ),
+    );
+    expect(await runAutoDelete(ctx.db)).toMatchObject({ unconfirmed: 1 });
+    expect(deleteRequests()).toHaveLength(1);
+
+    // An hour later, no sync in between: not sent again, not charged again.
+    const again = await runAutoDelete(ctx.db, Date.now() + 3600_000);
+    expect(deleteRequests()).toHaveLength(1);
+    expect(again).toMatchObject({ unconfirmed: 0, deleted: 0, skipped: 0 });
+    expect(again.warnings).toContain(
+      '"Tenet" was sent a DELETE without a clear result; it waits for the next library sync to show whether it is gone',
+    );
+    expect(usedBudget(ctx.db, false, Date.now())).toEqual({ items: 1, bytes: 15_000_000_000 });
+
+    // By hand too: refused before anything is sent.
+    const manual = await app.inject({
+      method: 'POST',
+      url: `/api/lists/${list.id}/items/actions`,
+      payload: {
+        action: 'delete',
+        mediaItemIds: [tenet.id],
+        addImportExclusion: false,
+        expectDryRun: false,
+      },
+    });
+    expect(manual.json()).toMatchObject({
+      succeeded: 0,
+      results: [{ ok: false, message: expect.stringMatching(/until the next library sync/) }],
+    });
+    expect(deleteRequests()).toHaveLength(1);
+
+    // The sync shows it is still there; the job after it deletes it, charged once in 24 h.
+    await syncJob();
+    expect(deleteRequests()).toHaveLength(2);
+    expect(statusOf(list.id, tenet.id)).toBe('deleted');
+    expect(usedBudget(ctx.db, false, Date.now())).toEqual({ items: 1, bytes: 15_000_000_000 });
+  });
+
   it('counts dry-run entries against the dry-run budget only', async () => {
     setSettings(ctx.db, { 'deletion.dryRun': true, 'deletion.maxItemsPerRun': 2 });
     const list = await createList();

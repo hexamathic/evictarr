@@ -1,9 +1,10 @@
-import { and, desc, eq, gt, inArray, isNull, or } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { ActionItemResult, ListItemActionResult } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { actionLog, exclusion, listItem, mediaItem, service } from '../db/schema.js';
 import { IntegrationError, RadarrClient, SonarrClient } from '../integrations/index.js';
 import { mediaLock } from '../jobs/media-lock.js';
+import { lastRun } from '../jobs/runner.js';
 import { isDeletable } from '../media/subject.js';
 import { getSettings } from '../settings.js';
 import { logAction, logUnknownItem } from './log.js';
@@ -240,7 +241,7 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
       null;
 
     // Refusals before anything is sent to Sonarr/Radarr are marked `skipped`.
-    let problem = validate(row, services) ?? gate();
+    let problem = validate(row, services) ?? unresolvedDeleteProblem(db, row.id) ?? gate();
     if (!problem && req.precheck) problem = (await req.precheck(row)) ?? gate();
     if (problem) {
       fail(problem, { skipped: true });
@@ -405,6 +406,40 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
     usedBytes,
     usedItems,
   };
+}
+
+/**
+ * The newest DELETE for the item that was sent without a clear result (`outcomeUnknown`, or an
+ * attempt row with no outcome at all) since the last successful sync started, or null. Such an
+ * item may already be gone; only the next sync can tell (decision 41), so it is not sent again
+ * before that, by the job or by hand.
+ */
+export function unresolvedDeleteAt(db: Db, mediaItemId: number): string | null {
+  const since = lastRun(db, 'sync', 'success')?.startedAt ?? '';
+  const row = db
+    .select({ ts: actionLog.ts })
+    .from(actionLog)
+    .where(
+      and(
+        eq(actionLog.mediaItemId, mediaItemId),
+        eq(actionLog.dryRun, false),
+        gt(actionLog.ts, since),
+        sql`((${actionLog.action} = 'delete' AND json_extract(${actionLog.details}, '$.outcomeUnknown') = 1)
+          OR (${actionLog.action} = 'delete_attempt' AND NOT EXISTS (
+            SELECT 1 FROM action_log o WHERE json_extract(o.details, '$.attemptId') = ${actionLog.id})))`,
+      ),
+    )
+    .orderBy(desc(actionLog.ts))
+    .limit(1)
+    .get();
+  return row?.ts ?? null;
+}
+
+function unresolvedDeleteProblem(db: Db, mediaItemId: number): string | null {
+  const at = unresolvedDeleteAt(db, mediaItemId);
+  return at
+    ? `A DELETE sent at ${at} got no clear result, so it may be gone already; it is not sent again until the next library sync shows`
+    : null;
 }
 
 /** An unexpired whitelist entry for the item, global or (when listId is set) for that list. */

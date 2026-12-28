@@ -2,7 +2,7 @@ import { and, asc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 import { AUTO_DELETE_MIN_DAYS, type SyncStats } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { actionLog, list, listItem, mediaItem } from '../db/schema.js';
-import { deleteMediaItemsLocked, DeletionCapError } from '../actions/delete.js';
+import { deleteMediaItemsLocked, DeletionCapError, unresolvedDeleteAt } from '../actions/delete.js';
 import { recheckItem } from '../actions/recheck.js';
 import { evaluateList } from '../lists/evaluate-list.js';
 import { isDeletable } from '../media/subject.js';
@@ -90,6 +90,9 @@ export function autoDeletePause(db: Db): string | null {
  * clear refusal (timeout, network error, 5xx: `outcomeUnknown`), and attempts whose result was
  * never recorded (they may all have deleted). Dry run: "would delete" entries, so a dry run shows
  * what a real run would do and switching dry run off starts with a full budget.
+ *
+ * Each media item counts once, at the largest size logged for it: an item sent DELETE again
+ * after a sync showed it was still there frees its files once, not twice.
  */
 export function usedBudget(db: Db, dryRun: boolean, now: number): Budget {
   const since = new Date(now - BUDGET_WINDOW_MS).toISOString();
@@ -99,15 +102,14 @@ export function usedBudget(db: Db, dryRun: boolean, now: number): Budget {
           OR json_extract(${actionLog.details}, '$.outcomeUnknown') = 1))
         OR (${actionLog.action} = 'delete_attempt' AND NOT EXISTS (
           SELECT 1 FROM action_log o WHERE json_extract(o.details, '$.attemptId') = ${actionLog.id})))`;
-  const row = db
-    .select({
-      n: sql<number>`count(*)`,
-      bytes: sql<number>`coalesce(sum(${actionLog.sizeBytes}), 0)`,
-    })
+  const perItem = db
+    .select({ bytes: sql<number>`coalesce(max(${actionLog.sizeBytes}), 0)` })
     .from(actionLog)
     .where(and(eq(actionLog.actor, AUTO_DELETE_ACTOR), gt(actionLog.ts, since), kinds))
-    .get();
-  return { items: row?.n ?? 0, bytes: row?.bytes ?? 0 };
+    // Rows without a media item (never expected here) count on their own.
+    .groupBy(sql`coalesce(${actionLog.mediaItemId}, -${actionLog.id})`)
+    .all();
+  return { items: perItem.length, bytes: perItem.reduce((n, r) => n + r.bytes, 0) };
 }
 
 /** Enabled lists with auto-delete on. */
@@ -220,10 +222,23 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
     return false;
   });
 
+  // A DELETE that got no clear answer may have deleted the item; only the next sync can tell
+  // (decision 41). Until then it is not sent again (and not charged again every hour).
+  const unresolved = new Set<number>();
+  const settled = deletable.filter((d) => {
+    if (!unresolvedDeleteAt(db, d.mediaItemId)) return true;
+    if (unresolved.has(d.mediaItemId)) return false;
+    unresolved.add(d.mediaItemId);
+    stats.warnings.push(
+      `"${d.title}" was sent a DELETE without a clear result; it waits for the next library sync to show whether it is gone`,
+    );
+    return false;
+  });
+
   // In dry run nothing changes, so the same items stay due. Report each once per deletion date
   // instead of every hour (a reset timer or re-added item gets a new date and is reported again).
-  const fresh = dryRun ? deletable.filter((d) => !alreadyReported(db, d, nowIso)) : deletable;
-  stats.alreadyReported = deletable.length - fresh.length;
+  const fresh = dryRun ? settled.filter((d) => !alreadyReported(db, d, nowIso)) : settled;
+  stats.alreadyReported = settled.length - fresh.length;
 
   const sel = selectWithinBudget(fresh, budget, maxBytes);
   stats.waiting = sel.waiting.length;
