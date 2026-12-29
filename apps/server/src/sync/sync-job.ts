@@ -22,6 +22,8 @@ interface FetchedData {
   tautulli: TautulliMediaInfoRow[];
   /** Rows per Tautulli library, for the shrink check. */
   tautulliLibraries: { sectionId: number; name: string; count: number }[];
+  /** Per Tautulli service, for the gap lookups (fillAllTautulliGaps). */
+  tautulliFetches: TautulliFetch[];
   arr: ArrInstanceInput[];
   warnings: string[];
 }
@@ -45,6 +47,8 @@ async function fetchPlex(s: ServiceRow, progress: Progress): Promise<PlexSection
 }
 
 interface TautulliFetch {
+  service: ServiceRow;
+  client: TautulliClient;
   rows: TautulliMediaInfoRow[];
   libraries: FetchedData['tautulliLibraries'];
 }
@@ -59,12 +63,64 @@ async function fetchTautulli(s: ServiceRow, progress: Progress): Promise<Tautull
   const libraries: TautulliFetch['libraries'] = [];
   for (const lib of libs) {
     if (lib.section_id === null) continue;
-    const libRows = await client.getLibraryMediaInfo(lib.section_id);
+    // Refresh: without it Tautulli answers from a cache that can be months old (see the client).
+    const libRows = await client.getLibraryMediaInfo(lib.section_id, { refresh: true });
     progress();
     rows.push(...libRows);
     libraries.push({ sectionId: lib.section_id, name: lib.section_name, count: libRows.length });
   }
-  return { rows, libraries };
+  return { service: s, client, rows, libraries };
+}
+
+/**
+ * Plex items in a library this Tautulli tracks that have no row in its media info. Without a
+ * row they would look never watched however often they are played, so their plays are read
+ * from Tautulli's history instead. Pure.
+ */
+export function tautulliGaps(
+  plex: PlexSectionInput[],
+  fetched: Pick<TautulliFetch, 'rows' | 'libraries'>,
+): { ratingKey: string; type: 'movie' | 'series' }[] {
+  const tracked = new Set(fetched.libraries.map((l) => String(l.sectionId)));
+  const known = new Set(fetched.rows.map((r) => r.rating_key));
+  return plex.flatMap((sec) => {
+    const type =
+      sec.sectionType === 'movie' ? 'movie' : sec.sectionType === 'show' ? 'series' : null;
+    if (!type || !tracked.has(sec.sectionId)) return [];
+    return sec.items
+      .filter((i) => !known.has(i.ratingKey))
+      .map((i) => ({ ratingKey: i.ratingKey, type }));
+  });
+}
+
+const GAP_CONCURRENCY = 4;
+
+/** Fill the gaps with one get_history lookup per item. A failed lookup fails the sync. */
+async function fillTautulliGaps(
+  plex: PlexSectionInput[],
+  fetched: TautulliFetch,
+  progress: Progress,
+  warnings: string[],
+): Promise<TautulliMediaInfoRow[]> {
+  const gaps = tautulliGaps(plex, fetched);
+  if (gaps.length === 0) return [];
+  const filled: TautulliMediaInfoRow[] = [];
+  for (let i = 0; i < gaps.length; i += GAP_CONCURRENCY) {
+    const batch = gaps.slice(i, i + GAP_CONCURRENCY);
+    const histories = await Promise.all(
+      batch.map((g) => fetched.client.getItemHistory(g.ratingKey, g.type)),
+    );
+    batch.forEach((g, j) => {
+      const h = histories[j]!;
+      filled.push({ rating_key: g.ratingKey, play_count: h.plays, last_played: h.lastPlayed });
+    });
+    progress();
+  }
+  warnings.push(
+    `Tautulli "${fetched.service.name}" had no library entry for ${gaps.length} Plex item(s); ` +
+      'their plays were read from its history instead',
+  );
+  return filled;
 }
 
 async function fetchArr(s: ServiceRow, progress: Progress): Promise<ArrInstanceInput> {
@@ -121,10 +177,29 @@ export async function fetchAll(db: Db, progress: Progress = noProgress): Promise
   return {
     plex: p.value,
     tautulli: t.value.flatMap((r) => r.rows),
+    tautulliFetches: t.value,
     tautulliLibraries: t.value.flatMap((r) => r.libraries),
     arr: a.value,
     warnings,
   };
+}
+
+/**
+ * Add the gap rows (see tautulliGaps) to `data`. Needs Plex's items, so it runs after the fetch,
+ * and after the shrink check: a library Tautulli suddenly returns (nearly) empty would otherwise
+ * mean one lookup per item, under the media lock, for a sync that is then refused anyway. A
+ * failed lookup aborts the sync like any other fetch error.
+ */
+export async function fillAllTautulliGaps(data: FetchedData, progress: Progress = noProgress) {
+  try {
+    for (const fetched of data.tautulliFetches) {
+      data.tautulli.push(...(await fillTautulliGaps(data.plex, fetched, progress, data.warnings)));
+    }
+  } catch (err) {
+    throw new SyncError(
+      `Sync aborted, the cache was not changed: ${String((err as Error)?.message ?? err)}`,
+    );
+  }
 }
 
 const eqId = (id: number) => eq(mediaItem.id, id);
@@ -312,6 +387,7 @@ async function syncLocked(db: Db, opts: SyncOptions): Promise<SyncStats> {
   const data = await fetchAll(db, opts.onProgress);
   const sources = sourceCounts(data);
   if (!opts.force) guardAgainstShrink(db, sources);
+  await fillAllTautulliGaps(data, opts.onProgress);
   const records = matchMedia(data);
   const { removed } = upsertMedia(db, records);
   const count = (s: MediaRecord['matchStatus']) =>

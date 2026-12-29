@@ -5,7 +5,7 @@ import { buildApp } from '../src/app.js';
 import type { AppContext } from '../src/context.js';
 import { actionLog, jobRun, mediaItem } from '../src/db/schema.js';
 import { createService } from '../src/services/service-repo.js';
-import { cacheNeedsResync, runSync, upsertMedia } from '../src/sync/sync-job.js';
+import { cacheNeedsResync, runSync, tautulliGaps, upsertMedia } from '../src/sync/sync-job.js';
 import {
   JobAlreadyRunningError,
   failInterruptedRuns,
@@ -14,7 +14,13 @@ import {
 } from '../src/jobs/runner.js';
 import type { MediaRecord } from '../src/sync/match.js';
 import { server } from './msw/server.js';
-import { allHandlers, plexHandlers, radarrHandlers, requestLog } from './msw/handlers.js';
+import {
+  allHandlers,
+  plexHandlers,
+  radarrHandlers,
+  requestLog,
+  tautulliHandlers,
+} from './msw/handlers.js';
 import * as f from './msw/fixtures.js';
 import { createTestContext } from './helpers.js';
 
@@ -73,6 +79,34 @@ beforeEach(() => {
   server.use(...allHandlers());
 });
 
+describe('tautulliGaps', () => {
+  const sec = (sectionId: string, sectionType: string, keys: string[]) => ({
+    sectionId,
+    sectionTitle: sectionId,
+    sectionType,
+    items: keys.map((ratingKey) => ({ ratingKey, title: ratingKey })),
+  });
+  it.each([
+    ['row present', [sec('1', 'movie', ['a'])], ['a'], [1], []],
+    [
+      'row missing',
+      [sec('1', 'movie', ['a', 'b'])],
+      ['a'],
+      [1],
+      [{ ratingKey: 'b', type: 'movie' }],
+    ],
+    ['show', [sec('2', 'show', ['s'])], [], [2], [{ ratingKey: 's', type: 'series' }]],
+    ['library Tautulli does not track', [sec('3', 'movie', ['x'])], [], [1], []],
+    ['not a movie or show library', [sec('1', 'artist', ['m'])], [], [1], []],
+  ] as const)('%s', (_name, plex, keys, libs, expected) => {
+    const gaps = tautulliGaps(plex as never, {
+      rows: keys.map((rating_key) => ({ rating_key })),
+      libraries: libs.map((sectionId) => ({ sectionId, name: '', count: 0 })),
+    });
+    expect(gaps).toEqual(expected);
+  });
+});
+
 describe('runSync', () => {
   it('builds the media cache from all services', async () => {
     const { radarr } = addAllServices();
@@ -80,13 +114,16 @@ describe('runSync', () => {
     expect(stats).toMatchObject({
       plexItems: 6,
       arrItems: 10,
-      tautulliRows: 4,
+      // 4 media info rows + 2 Plex items without one (104, 202), read from history.
+      tautulliRows: 6,
       matched: 3,
       unmatched: 2,
       ambiguous: 1,
       arrOnly: 3,
       removed: 0,
-      warnings: [],
+      warnings: [
+        'Tautulli "Tautulli" had no library entry for 2 Plex item(s); their plays were read from its history instead',
+      ],
     });
     const inception = active().find((r) => r.plexRatingKey === '101');
     expect(inception).toMatchObject({
@@ -95,6 +132,98 @@ describe('runSync', () => {
       tautulliPlayCount: 3,
       matchStatus: 'matched',
     });
+  });
+
+  it('asks Tautulli to rebuild its stale library cache', async () => {
+    // Tautulli's cached media info has no row for Breaking Bad (Plex re-keyed or added it after
+    // the cache was built): only a refresh returns it. It used to look never watched.
+    const stale = { ...f.tautulliMediaInfo, '2': [] };
+    server.use(
+      http.get(`${f.TAUTULLI_URL}/api/v2`, ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        if (params.get('cmd') !== 'get_library_media_info' || params.get('refresh') === 'true')
+          return undefined;
+        requestLog.push(request.clone());
+        const rows = stale[(params.get('section_id') ?? '') as keyof typeof stale] ?? [];
+        return HttpResponse.json({
+          response: {
+            result: 'success',
+            message: null,
+            data: { recordsTotal: rows.length, recordsFiltered: rows.length, data: rows },
+          },
+        });
+      }),
+    );
+    addAllServices();
+    await runSync(ctx.db);
+    const bb = active().find((r) => r.plexRatingKey === '201')!;
+    expect(bb).toMatchObject({ tautulliPlayCount: 41 });
+    expect(bb.tautulliLastPlayed).toBe('2023-08-01T20:00:00.000Z');
+    const mediaInfo = requestLog
+      .map((r) => new URL(r.url).searchParams)
+      .filter((q) => q.get('cmd') === 'get_library_media_info');
+    expect(mediaInfo.map((q) => q.get('refresh'))).toEqual(['true', 'true']);
+  });
+
+  it('reads plays from history for a Plex item Tautulli has no row for', async () => {
+    // Even after a refresh (e.g. Plex added it between the two fetches).
+    server.use(
+      ...tautulliHandlers(f.TAUTULLI_URL, f.TAUTULLI_KEY, { ...f.tautulliMediaInfo, '2': [] }),
+    );
+    addAllServices();
+    await runSync(ctx.db);
+    const bb = active().find((r) => r.plexRatingKey === '201')!;
+    expect(bb).toMatchObject({ tautulliPlayCount: 1 });
+    expect(bb.tautulliLastPlayed).toBe('2023-08-01T20:00:00.000Z');
+    const lookup = requestLog
+      .map((r) => new URL(r.url).searchParams)
+      .find((q) => q.get('cmd') === 'get_history' && q.get('grandparent_rating_key') === '201');
+    expect(lookup).toBeDefined();
+  });
+
+  it('aborts the sync when a history lookup for a gap fails', async () => {
+    addAllServices();
+    await runSync(ctx.db);
+    const before = active().find((r) => r.plexRatingKey === '201')!;
+    server.use(
+      http.get(`${f.TAUTULLI_URL}/api/v2`, ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        if (params.get('cmd') === 'get_library_media_info' && params.get('section_id') === '2')
+          return HttpResponse.json({
+            response: {
+              result: 'success',
+              message: null,
+              data: { recordsTotal: 0, recordsFiltered: 0, data: [] },
+            },
+          });
+        if (params.get('cmd') === 'get_history') return HttpResponse.error();
+        return undefined;
+      }),
+    );
+    const err = await runSync(ctx.db, { force: true }).catch((e: Error) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toMatch(
+      /^Sync aborted, the cache was not changed: Could not reach Tautulli/,
+    );
+    expect((err as Error).message).not.toContain(f.TAUTULLI_KEY);
+    expect(active().find((r) => r.plexRatingKey === '201')).toEqual(before);
+  });
+
+  it('refuses a shrunk Tautulli library before looking up its items one by one', async () => {
+    addAllServices();
+    expect((await ctx.scheduler.trigger('sync', 'manual')).status).toBe('success');
+    requestLog.length = 0;
+    // Tautulli's refresh came back empty for the TV library (Plex was briefly unreachable).
+    server.use(
+      ...tautulliHandlers(f.TAUTULLI_URL, f.TAUTULLI_KEY, { ...f.tautulliMediaInfo, '2': [] }),
+    );
+    const stopped = await ctx.scheduler.trigger('sync', 'manual');
+    expect(stopped.status).toBe('failed');
+    expect(stopped.error).toMatch(/^Sync stopped: Tautulli library "TV Shows" returned 0 items/);
+    const lookups = requestLog.filter(
+      (r) => new URL(r.url).searchParams.get('cmd') === 'get_history',
+    );
+    expect(lookups).toEqual([]);
   });
 
   it('only issues GET requests (Phase 2 is read-only)', async () => {

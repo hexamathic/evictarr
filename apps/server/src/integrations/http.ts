@@ -60,15 +60,18 @@ export class HttpClient {
       method?: 'GET' | 'DELETE';
       query?: Record<string, QueryValue>;
       headers?: Record<string, string>;
+      /** Overrides the client's timeout for this request. */
+      timeoutMs?: number;
     } = {},
   ): Promise<Response> {
     const url = this.buildUrl(path, init.query);
+    const timeoutMs = init.timeoutMs ?? this.timeoutMs;
     let res: Response;
     try {
       res = await fetch(url, {
         method: init.method ?? 'GET',
         headers: { Accept: 'application/json', ...this.opts.headers, ...init.headers },
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal: AbortSignal.timeout(timeoutMs),
         // Never follow redirects: fetch would resend the key headers (and a DELETE) to wherever
         // the server points.
         redirect: 'manual',
@@ -76,7 +79,7 @@ export class HttpClient {
     } catch (err) {
       const reason =
         err instanceof Error && err.name === 'TimeoutError'
-          ? `timed out after ${this.timeoutMs} ms`
+          ? `timed out after ${timeoutMs} ms`
           : describeFetchError(err);
       throw new IntegrationError(
         this.opts.service,
@@ -120,7 +123,11 @@ export class HttpClient {
   async getJson<S extends z.ZodType>(
     path: string,
     schema: S,
-    init: { query?: Record<string, QueryValue>; headers?: Record<string, string> } = {},
+    init: {
+      query?: Record<string, QueryValue>;
+      headers?: Record<string, string>;
+      timeoutMs?: number;
+    } = {},
   ): Promise<z.infer<S>> {
     const res = await this.raw(path, init);
     let body: unknown;

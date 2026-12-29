@@ -734,6 +734,44 @@ describe('auto-delete re-checks every item', () => {
     expect(stats.skipped).toBeGreaterThanOrEqual(1);
   });
 
+  it('skips an item whose plays Tautulli recorded under an older ratingKey', async () => {
+    // Plex re-keyed the movie (Fix Match, agent change): get_history by the current key is
+    // empty, the plays are only found by title.
+    const list = await createList({ rules: neverWatched });
+    makeDue(list.id);
+    const matrix = media('The Matrix');
+    expect(matrix.year).toBe(1999);
+    const watched = Math.floor(Date.now() / 1000) - 7200;
+    server.use(
+      http.get(`${f.TAUTULLI_URL}/api/v2`, ({ request }) => {
+        const q = new URL(request.url).searchParams;
+        if (q.get('cmd') !== 'get_history') return;
+        const rows =
+          q.get('search') === 'The Matrix' && q.get('media_type') === 'movie'
+            ? [
+                // Search matches substrings and other years; only the first row counts.
+                { date: watched + 50, user_id: 3, title: 'The Matrix Reloaded', year: 2003 },
+                { date: watched + 10, user_id: 3, title: 'The Matrix', year: 2030 },
+                { date: watched, user_id: 3, title: 'the matrix ', year: 1999 },
+              ]
+            : [];
+        return HttpResponse.json({
+          response: { result: 'success', data: { recordsFiltered: rows.length, data: rows } },
+        });
+      }),
+    );
+    await runAutoDelete(ctx.db);
+    expect(deleteRequests().some((r) => r.url.includes('/api/v3/movie/2'))).toBe(false);
+    expect(jobLogs().find((l) => l.mediaItemId === matrix.id)?.details).toMatchObject({
+      error: expect.stringMatching(/watched since the last sync/),
+      skipped: true,
+    });
+    expect(media('The Matrix')).toMatchObject({
+      tautulliLastPlayed: new Date(watched * 1000).toISOString(),
+      tautulliPlayCount: 1,
+    });
+  });
+
   it('keeps an empty Plex view count empty, so an isEmpty rule still matches', async () => {
     setSettings(ctx.db, { 'deletion.dryRun': true });
     const list = await createList({

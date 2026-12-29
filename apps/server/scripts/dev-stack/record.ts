@@ -258,7 +258,7 @@ async function recordPlexAndTautulli() {
   const taut = new TautulliClient({ url: STACK.tautulli.url, apiKey: STACK.tautulli.key });
   await taut.getInfo();
   for (const lib of await taut.getLibraries()) {
-    if (lib.section_id !== null) await taut.getLibraryMediaInfo(lib.section_id);
+    if (lib.section_id !== null) await taut.getLibraryMediaInfo(lib.section_id, { refresh: true });
   }
   for (const { key, type } of ratingKeys) await taut.getItemHistory(key, type);
   const tautBad = new TautulliClient({ url: STACK.tautulli.url, apiKey: WRONG_KEY });

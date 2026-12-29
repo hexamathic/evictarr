@@ -51,6 +51,18 @@ export function tautulliWatch(history: { plays: number; lastPlayed: number | nul
   };
 }
 
+/** The higher play count and the later play of two Tautulli lookups. Pure. */
+export function combineHistory(
+  a: { plays: number; lastPlayed: number | null },
+  b: { plays: number; lastPlayed: number | null },
+): { plays: number; lastPlayed: number | null } {
+  const dates = [a.lastPlayed, b.lastPlayed].filter((d): d is number => d !== null);
+  return {
+    plays: Math.max(a.plays, b.plays),
+    lastPlayed: dates.length ? Math.max(...dates) : null,
+  };
+}
+
 const laterIso = (a: string | null, b: string | null | undefined) =>
   b === undefined || b === null ? a : a === null || b > a ? b : a;
 const higher = (a: number | null, b: number | null | undefined) =>
@@ -82,7 +94,7 @@ export const watchChanged = (a: WatchData, b: WatchData) => watchKeys.some((k) =
 export class RecheckError extends Error {}
 
 /**
- * Ask Plex and Tautulli about one item right now (one request each). Items without a Plex
+ * Ask Plex and Tautulli about one item right now (Plex once; Tautulli by ratingKey and by title). Items without a Plex
  * ratingKey (only in Sonarr/Radarr) have no watch data anywhere, so nothing is fetched. Any error
  * is thrown: the caller skips the item rather than delete on old data. An item that is in Plex
  * but has neither Plex nor Tautulli enabled to ask is refused too (fail closed): its watch data
@@ -106,11 +118,11 @@ export async function fetchFreshWatch(db: Db, row: MediaRow): Promise<FreshWatch
       Object.assign(fresh, plexWatch(meta));
     }
     if (tautulli) {
-      const history = await new TautulliClient({
-        url: tautulli.url,
-        apiKey: tautulli.apiKey,
-      }).getItemHistory(key, row.type);
-      Object.assign(fresh, tautulliWatch(history));
+      const client = new TautulliClient({ url: tautulli.url, apiKey: tautulli.apiKey });
+      // By ratingKey, and by title for plays recorded under an older ratingKey (decision 63).
+      const byKey = await client.getItemHistory(key, row.type);
+      const byTitle = await client.getTitleHistory(row.title, row.type, row.year);
+      Object.assign(fresh, tautulliWatch(combineHistory(byKey, byTitle)));
     }
   } catch (err) {
     if (err instanceof RecheckError) throw err;

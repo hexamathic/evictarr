@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import {
   IntegrationError,
   PlexClient,
@@ -104,6 +104,84 @@ describe('TautulliClient', () => {
     expect(rows[2]?.last_played).toBeNull();
     const starts = requestLog.map((r) => new URL(r.url).searchParams.get('start'));
     expect(starts).toEqual(['0', '2']);
+  });
+
+  it('refreshes the library cache on the first page only, with the longer timeout', async () => {
+    server.use(
+      http.get(`${f.TAUTULLI_URL}/api/v2`, async ({ request }) => {
+        // The refreshing request is slower than the normal timeout.
+        if (new URL(request.url).searchParams.get('refresh') === 'true') await delay(150);
+        return undefined;
+      }),
+    );
+    const client = new TautulliClient({
+      url: f.TAUTULLI_URL,
+      apiKey: f.TAUTULLI_KEY,
+      pageSize: 2,
+      timeoutMs: 100,
+      refreshTimeoutMs: 2000,
+    });
+    const rows = await client.getLibraryMediaInfo(1, { refresh: true });
+    expect(rows).toHaveLength(3);
+    const q = requestLog.map((r) => new URL(r.url).searchParams);
+    expect(q.map((p) => [p.get('start'), p.get('refresh')])).toEqual([
+      ['0', 'true'],
+      ['2', null],
+    ]);
+  });
+
+  it('finds plays by exact title, for plays under an older ratingKey', async () => {
+    const d = (n: number) => 1_700_000_000 + n;
+    const history = (rows: Record<string, unknown>[]) =>
+      http.get(`${f.TAUTULLI_URL}/api/v2`, ({ request }) => {
+        requestLog.push(request.clone());
+        const q = new URL(request.url).searchParams;
+        const start = Number(q.get('start'));
+        const page = rows.slice(start, start + Number(q.get('length')));
+        return HttpResponse.json({
+          response: { result: 'success', data: { recordsFiltered: rows.length, data: page } },
+        });
+      });
+    const client = new TautulliClient({ url: f.TAUTULLI_URL, apiKey: f.TAUTULLI_KEY, pageSize: 2 });
+
+    server.use(
+      history([
+        { date: d(9), grandparent_title: 'The Rookie: Feds', title: 'Ep' },
+        { date: d(8), grandparent_title: 'The Rookie', title: 'Ep' },
+        { date: d(7), grandparent_title: 'THE ROOKIE', title: 'Ep' },
+        { date: d(6), grandparent_title: null, title: 'The Rookie' },
+        { date: d(5), grandparent_title: 'The Rookie', title: 'Ep' },
+      ]),
+    );
+    expect(await client.getTitleHistory('The Rookie', 'series', 2018)).toEqual({
+      plays: 3,
+      lastPlayed: d(8),
+    });
+    const q = requestLog.map((r) => new URL(r.url).searchParams);
+    expect(q[0]?.get('search')).toBe('The Rookie');
+    expect(q[0]?.get('media_type')).toBe('episode');
+    expect(q.map((p) => p.get('start'))).toEqual(['0', '2', '4']);
+
+    requestLog.length = 0;
+    server.use(
+      history([
+        { date: d(3), title: 'Dune', year: 1984 },
+        { date: d(2), title: 'Dune', year: null },
+        { date: d(1), title: 'Dune', year: 2021 },
+      ]),
+    );
+    expect(await client.getTitleHistory('Dune', 'movie', 2021)).toEqual({
+      plays: 2,
+      lastPlayed: d(2),
+    });
+    expect(new URL(requestLog[0]!.url).searchParams.get('media_type')).toBe('movie');
+
+    // Page cap: a lower bound on plays, but the newest play is still found.
+    server.use(history(Array.from({ length: 6 }, (_, i) => ({ date: d(100 - i), title: 'X' }))));
+    expect(await client.getTitleHistory('X', 'movie', null, 2)).toEqual({
+      plays: 4,
+      lastPlayed: d(100),
+    });
   });
 
   it('reads the newest play and the play count of one item', async () => {

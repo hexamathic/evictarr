@@ -48,6 +48,12 @@ export const TautulliHistoryRow = z.looseObject({
   /** Start of the play, unix seconds. */
   date: optionalNumberish,
   user_id: optionalNumberish,
+  media_type: z.string().nullable().optional(),
+  /** Movie or episode title. */
+  title: z.string().nullable().optional(),
+  /** Show title, for episodes. */
+  grandparent_title: z.string().nullable().optional(),
+  year: optionalNumberish,
 });
 
 const HistoryPage = z.looseObject({
@@ -63,13 +69,23 @@ export interface TautulliItemHistory {
   plays: number;
 }
 
+/**
+ * A refreshing get_library_media_info makes Tautulli fetch the whole library from Plex before it
+ * answers, which can take minutes on a large library and modest hardware.
+ */
+const REFRESH_TIMEOUT_MS = 10 * 60_000;
+
+const normTitle = (t: string) => t.trim().toLowerCase();
+
 export interface TautulliClientOptions extends ServiceConnection {
   pageSize?: number;
+  refreshTimeoutMs?: number;
 }
 
 export class TautulliClient {
   private readonly http: HttpClient;
   private readonly pageSize: number;
+  private readonly refreshTimeoutMs: number;
 
   constructor(conn: TautulliClientOptions) {
     this.http = new HttpClient({
@@ -79,14 +95,16 @@ export class TautulliClient {
       timeoutMs: conn.timeoutMs ?? 60_000,
     });
     this.pageSize = conn.pageSize ?? 1000;
+    this.refreshTimeoutMs = conn.refreshTimeoutMs ?? REFRESH_TIMEOUT_MS;
   }
 
   private async cmd<S extends z.ZodType>(
     cmd: string,
     schema: S,
     params: Record<string, string | number | undefined> = {},
+    timeoutMs?: number,
   ): Promise<z.infer<S>> {
-    const body = await this.http.getJson('', Envelope, { query: { cmd, ...params } });
+    const body = await this.http.getJson('', Envelope, { query: { cmd, ...params }, timeoutMs });
     // Check the result first: error envelopes carry `data: {}` that would not match the schema.
     if (body.response.result !== 'success') {
       throw new IntegrationError(
@@ -138,19 +156,77 @@ export class TautulliClient {
   }
 
   /**
+   * Plays of a movie or show found by title rather than ratingKey, for plays Tautulli recorded
+   * under an older ratingKey (Plex gives an item a new one after Fix Match, an agent change, or
+   * a folder move with "empty trash"): get_history by the current key never sees those.
+   * Tautulli's search matches anywhere in the title, so the rows are filtered here to the exact
+   * title (and, for movies, the year when both sides have one). It can still over-count, e.g. two
+   * shows with the same name, which only makes the item look more watched: the safe direction.
+   * Reads at most `maxPages` pages, newest first: the play count is then a lower bound, but the
+   * last play is exact.
+   */
+  async getTitleHistory(
+    title: string,
+    mediaType: 'movie' | 'series',
+    year: number | null,
+    maxPages = 5,
+  ): Promise<TautulliItemHistory> {
+    const want = normTitle(title);
+    let plays = 0;
+    let lastPlayed: number | null = null;
+    for (let pageNo = 0; pageNo < maxPages; pageNo++) {
+      const page = await this.cmd('get_history', HistoryPage, {
+        search: title,
+        media_type: mediaType === 'movie' ? 'movie' : 'episode',
+        start: pageNo * this.pageSize,
+        length: this.pageSize,
+        order_column: 'date',
+        order_dir: 'desc',
+      });
+      for (const row of page.data) {
+        const rowTitle = mediaType === 'movie' ? row.title : row.grandparent_title;
+        if (!rowTitle || normTitle(rowTitle) !== want) continue;
+        if (mediaType === 'movie' && year !== null && row.year != null && row.year !== year)
+          continue;
+        plays++;
+        const date = row.date ?? null;
+        if (date !== null && date > 0 && (lastPlayed === null || date > lastPlayed))
+          lastPlayed = date;
+      }
+      if (page.data.length < this.pageSize) break;
+    }
+    return { lastPlayed, plays };
+  }
+
+  /**
    * All top-level items of a library section with last_played / play_count, fetched in pages.
    * For show libraries the rows are shows (rating_key = Plex show ratingKey).
+   *
+   * Tautulli serves these rows from a cached copy of the Plex library that it only rebuilds when
+   * asked: a stale cache has no row for anything Plex added (or re-keyed) since, so a show watched
+   * every week can be missing. `refresh` rebuilds it, on the first page only (the later pages
+   * read the cache that request just wrote).
    */
-  async getLibraryMediaInfo(sectionId: number | string): Promise<TautulliMediaInfoRow[]> {
+  async getLibraryMediaInfo(
+    sectionId: number | string,
+    opts: { refresh?: boolean } = {},
+  ): Promise<TautulliMediaInfoRow[]> {
     const rows: TautulliMediaInfoRow[] = [];
     for (let start = 0; ; start += this.pageSize) {
-      const page = await this.cmd('get_library_media_info', MediaInfoPage, {
-        section_id: sectionId,
-        start,
-        length: this.pageSize,
-        order_column: 'sort_title',
-        order_dir: 'asc',
-      });
+      const refresh = opts.refresh && start === 0;
+      const page = await this.cmd(
+        'get_library_media_info',
+        MediaInfoPage,
+        {
+          section_id: sectionId,
+          start,
+          length: this.pageSize,
+          order_column: 'sort_title',
+          order_dir: 'asc',
+          refresh: refresh ? 'true' : undefined,
+        },
+        refresh ? this.refreshTimeoutMs : undefined,
+      );
       rows.push(...page.data);
       const total = page.recordsFiltered ?? page.recordsTotal ?? rows.length;
       if (page.data.length < this.pageSize || rows.length >= total) break;
