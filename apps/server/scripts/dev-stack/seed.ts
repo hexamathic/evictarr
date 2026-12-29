@@ -36,23 +36,13 @@ import {
   plexToken,
   repoRoot,
   tautulli,
+  waitFor,
 } from './stack.js';
 
 const media = join(dataDir, 'media');
 const templates = join(dataDir, 'templates');
 
 const log = (msg: string) => console.log(`[seed] ${msg}`);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-async function waitFor(name: string, check: () => Promise<boolean>, timeoutMs = 120_000) {
-  const until = Date.now() + timeoutMs;
-  while (Date.now() < until) {
-    if (await check().catch(() => false)) return;
-    await sleep(2000);
-  }
-  throw new Error(`timed out waiting for ${name}`);
-}
-
 // ---------------------------------------------------------------- media files
 
 function template(name: string, seconds: number): string {
@@ -296,24 +286,39 @@ async function seedPlex() {
 
   const expectedMovies =
     movies.filter((m) => !m.noFile && m.root !== 'movies-not-in-plex').length + homeVideos.length;
-  const expectedShows = series.filter(
-    (s) => s.root === 'tv' && Object.keys(s.episodes).length,
-  ).length;
+  const inPlex = series.filter((s) => s.root === 'tv' && Object.keys(s.episodes).length);
+  const expectedShows = inPlex.length;
+  // A show appears as soon as its first episode is scanned, so count the episodes too.
+  const expectedEpisodes = inPlex.reduce(
+    (n, s) => n + Object.values(s.episodes).reduce((x, y) => x + y, 0),
+    0,
+  );
   await waitFor(
     'plex to scan and match',
     async () => {
       let found = 0;
       let matched = 0;
-      for (const s of await sections()) {
-        const all = await plex<{ MediaContainer: { Metadata?: { guid: string }[] } }>(
-          `/library/sections/${s.key}/all`,
+      let episodes = 0;
+      const list = (path: string) =>
+        plex<{ MediaContainer: { Metadata?: { guid: string }[] } }>(path).then(
+          (r) => r.MediaContainer.Metadata ?? [],
         );
-        for (const item of all.MediaContainer.Metadata ?? []) {
+      for (const s of await sections()) {
+        for (const item of await list(`/library/sections/${s.key}/all`)) {
           found++;
           if (!item.guid.startsWith('local://')) matched++;
         }
+        if (s.type === 'show') {
+          for (const ep of await list(`/library/sections/${s.key}/all?type=4`)) {
+            if (!ep.guid.startsWith('local://')) episodes++;
+          }
+        }
       }
-      return found >= expectedMovies + expectedShows && matched >= found - homeVideos.length;
+      return (
+        found >= expectedMovies + expectedShows &&
+        matched >= found - homeVideos.length &&
+        episodes >= expectedEpisodes
+      );
     },
     300_000,
   );
@@ -368,7 +373,14 @@ async function seedTautulli() {
   }
   await waitFor('tautulli api', async () => (await tautulli('arnold'), true));
   await tautulli('refresh_libraries_list');
-  log('tautulli: libraries refreshed');
+  // The history step needs the Plex owner as Tautulli's admin user.
+  await tautulli('refresh_users_list');
+  await waitFor('tautulli admin user', async () =>
+    (await tautulli<{ is_admin: number | string }[]>('get_users')).some(
+      (u) => Number(u.is_admin) === 1,
+    ),
+  );
+  log('tautulli: libraries and users refreshed');
 }
 
 // ---------------------------------------------------------------- Evictarr
@@ -392,13 +404,27 @@ async function register() {
       apiKey: STACK['radarr-4k'].key,
     },
   ];
+  // Re-running must not add a second Sonarr/Radarr for the same URL (every title would then
+  // match two identical instances and turn ambiguous): update what is already there.
+  const norm = (u: string) => u.replace(/\/+$/, '');
+  const existingRes = await fetch(`${api}/api/services`);
+  if (!existingRes.ok) throw new Error(`evictarr: GET /api/services: ${existingRes.status}`);
+  const existing = (await existingRes.json()) as { id: number; type: string; url: string }[];
   for (const s of services) {
-    const res = await fetch(`${api}/api/services`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...s, enabled: true }),
-    });
-    log(`evictarr: ${s.name}: ${res.status}${res.ok ? '' : ` ${await res.text()}`}`);
+    const match = existing.find((e) => e.type === s.type && norm(e.url) === norm(s.url));
+    const res = match
+      ? await fetch(`${api}/api/services/${match.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: s.name, url: s.url, apiKey: s.apiKey, enabled: true }),
+        })
+      : await fetch(`${api}/api/services`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...s, enabled: true }),
+        });
+    const what = match ? 'updated' : 'added';
+    log(`evictarr: ${s.name}: ${res.ok ? what : `${res.status} ${await res.text()}`}`);
   }
 }
 

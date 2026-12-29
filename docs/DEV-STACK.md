@@ -20,7 +20,7 @@ a real Plex/Tautulli/*arr on the same machine. Everything lives in `.dev-stack/`
 1. Get a claim token at https://plex.tv/claim (valid for 4 minutes) and start the stack:
    `PLEX_CLAIM=claim-xxxx pnpm dev:stack up -d`
 2. `pnpm dev:stack:seed` (add `--register` to also add the five services to a running
-   `pnpm dev` server).
+   `pnpm dev` server; later runs update them rather than adding copies).
 
 Plex has to be claimed: an unclaimed server answers the host without a token but refuses
 Tautulli, Sonarr and Radarr inside the Docker network. The claimed server appears in your
@@ -59,9 +59,11 @@ wrapper, so the recordings hold exactly the paths and queries they send, plus a 
 per service and missing-id 404s. `test/recorded.test.ts` replays them (`test/msw/recorded.ts`)
 through the clients and a full sync and checks the result against the catalogue.
 
-Before writing, the recorder replaces the Plex owner's email, username, avatar and plex.tv id,
-the server's machine id, its country and Tautulli's host details, and cuts long cast/crew lists
-to two entries. It refuses to write anything if a key, token or account detail is still there.
+Before writing, the recorder replaces the Plex owner's email, username, avatar and plex.tv id
+(taken from Tautulli, Plex and Preferences.xml, matched without regard to case), the server's
+machine id, its country and the host details Plex and Tautulli report, and cuts long cast/crew
+lists to two entries. It refuses to write anything if a key, token, account detail, plex.tv
+avatar URL, or this machine's kernel build or host name is still there.
 Re-record after changing a client's requests (the replay answers unknown requests with a 501
 naming them) or to pick up new Plex/Tautulli/Sonarr/Radarr versions, then review the diff.
 Because "days ago" is checked against the recording time, re-recording needs a fresh seed.

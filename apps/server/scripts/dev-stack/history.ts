@@ -14,7 +14,7 @@ import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { episodeKey, movieFolder, movies, series, seriesFolder, type Play } from './catalogue.js';
-import { compose, dataDir, plex } from './stack.js';
+import { compose, dataDir, plex, tautulli, waitFor } from './stack.js';
 
 const PLEX_DB =
   '/config/Library/Application Support/Plex Media Server/Plug-in Support/Databases/com.plexapp.plugins.library.db';
@@ -153,16 +153,10 @@ async function seedPlex(plays: Resolved[], byFile: Awaited<ReturnType<typeof ple
     compose('start', 'plex');
   }
   // Plex takes a few seconds to answer again; later steps (and a sync right after) need it.
-  for (let i = 0; i < 60; i++) {
-    if (
-      await plex('/library/sections').then(
-        () => true,
-        () => false,
-      )
-    )
-      break;
-    await new Promise((r) => setTimeout(r, 1000));
-  }
+  await waitFor(
+    'plex after the history update',
+    async () => (await plex('/library/sections'), true),
+  );
   console.log(`[seed] plex: ${admin.length} admin plays backdated`);
 }
 
@@ -238,5 +232,6 @@ export async function seedHistory() {
   const byFile = await plexItemsByFile();
   const plays = resolvePlays(byFile);
   seedTautulli(plays);
+  await waitFor('tautulli after the history update', async () => (await tautulli('arnold'), true));
   await seedPlex(plays, byFile);
 }

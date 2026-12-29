@@ -62,3 +62,15 @@ export async function tautulli<T = unknown>(
     throw new Error(`tautulli ${cmd}: ${body.response.message}`);
   return body.response.data;
 }
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Polls `check` every 2 s; throws (never returns quietly) when it is still false at the timeout. */
+export async function waitFor(name: string, check: () => Promise<boolean>, timeoutMs = 120_000) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    if (await check().catch(() => false)) return;
+    await sleep(2000);
+  }
+  throw new Error(`timed out waiting for ${name}`);
+}
