@@ -171,11 +171,24 @@ async function ensurePlexConnection(a: Arr) {
   await arr(a, '/notification?forceSave=true', { method: 'POST', body: JSON.stringify(body) });
 }
 
+/** Deletes from Evictarr tests can leave import exclusions; they would block nothing here but
+ * make a re-seeded stack differ from a fresh one. */
+async function clearExclusions(a: Arr, path: string, ids: { tmdbId?: number; tvdbId?: number }[]) {
+  const list = await arr<{ id: number; tmdbId?: number; tvdbId?: number }[]>(a, path);
+  for (const e of list) {
+    const ours = ids.some(
+      (i) => (i.tmdbId && i.tmdbId === e.tmdbId) || (i.tvdbId && i.tvdbId === e.tvdbId),
+    );
+    if (ours) await arr(a, `${path}/${e.id}`, { method: 'DELETE' });
+  }
+}
+
 async function seedRadarr(instance: 'radarr' | 'radarr-4k') {
   const a = STACK[instance];
   const titles = movies.filter((m) => m.radarr === instance);
   await ensureRootFolders(a, [...new Set(titles.map((m) => `/data/media/${m.root}`))]);
   const profileId = await qualityProfile(a, instance === 'radarr-4k' ? 'Ultra-HD' : 'HD-1080p');
+  await clearExclusions(a, '/exclusions', titles);
   const existing = new Set((await arr<{ tmdbId: number }[]>(a, '/movie')).map((m) => m.tmdbId));
   for (const m of titles) {
     if (existing.has(m.tmdbId)) continue;
@@ -206,6 +219,7 @@ async function seedSonarr() {
   const a = STACK.sonarr;
   await ensureRootFolders(a, [...new Set(series.map((s) => `/data/media/${s.root}`))]);
   const profileId = await qualityProfile(a, 'HD-1080p');
+  await clearExclusions(a, '/importlistexclusion', series);
   const existing = new Set((await arr<{ tvdbId: number }[]>(a, '/series')).map((s) => s.tvdbId));
   for (const s of series) {
     if (existing.has(s.tvdbId)) continue;

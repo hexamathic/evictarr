@@ -27,6 +27,7 @@ type PlexItem = {
   parentRatingKey?: string;
   grandparentRatingKey?: string;
   guid: string;
+  viewCount?: number;
   parentGuid?: string;
   grandparentGuid?: string;
   title: string;
@@ -98,8 +99,15 @@ function resolvePlays(byFile: Awaited<ReturnType<typeof plexItemsByFile>>): Reso
 
 // ---------------------------------------------------------------- Plex
 
-async function seedPlex(plays: Resolved[]) {
+async function seedPlex(plays: Resolved[], byFile: Awaited<ReturnType<typeof plexItemsByFile>>) {
   const admin = plays.filter((p) => !p.play.user).sort((a, b) => a.at - b.at);
+  // Views the catalogue does not have (marked watched by hand while testing) are undone.
+  const played = new Set(admin.map((p) => p.item.guid));
+  for (const { item } of byFile.values()) {
+    if ((item.viewCount ?? 0) > 0 && !played.has(item.guid)) {
+      await plex(`/:/unscrobble?identifier=com.plexapp.plugins.library&key=${item.ratingKey}`);
+    }
+  }
   for (const p of admin) {
     await plex(`/:/scrobble?identifier=com.plexapp.plugins.library&key=${p.item.ratingKey}`);
   }
@@ -227,7 +235,8 @@ function seedTautulli(plays: Resolved[]) {
 }
 
 export async function seedHistory() {
-  const plays = resolvePlays(await plexItemsByFile());
+  const byFile = await plexItemsByFile();
+  const plays = resolvePlays(byFile);
   seedTautulli(plays);
-  await seedPlex(plays);
+  await seedPlex(plays, byFile);
 }

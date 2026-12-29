@@ -66,6 +66,31 @@ Re-record after changing a client's requests (the replay answers unknown request
 naming them) or to pick up new Plex/Tautulli/Sonarr/Radarr versions, then review the diff.
 Because "days ago" is checked against the recording time, re-recording needs a fresh seed.
 
+## Trying real deletes
+
+Use a scratch Evictarr so your own `.dev-config` keeps dry run on:
+
+```sh
+EVICTARR_CONFIG_DIR=/tmp/evictarr-scratch EVICTARR_PORT=7476 EVICTARR_DISABLE_SCHEDULER=1 \
+  pnpm --filter @evictarr/server exec tsx src/index.ts
+EVICTARR_API_URL=http://127.0.0.1:7476 pnpm dev:stack:seed --register
+```
+
+Sync, build a list, turn dry run off (Settings, or `PUT /api/settings` with
+`confirm: "delete for real"`) and delete from the list. What to check: the folder is gone under
+`.dev-stack/media`, the title is gone from Sonarr/Radarr, an import exclusion exists only when
+asked for, the Plex log shows a `/library/sections/N/refresh?path=…` from that instance, and the
+item is gone from Plex and logged in Activity.
+
+Automatic deletes need an item to be due (`deleteAt` passed) **and** on the list for at least 7
+days (`addedAt`). To try one without waiting, move both back in the scratch database's
+`list_item` table, then run the auto-delete job. Marking an item watched in Plex
+(`/:/scrobble?identifier=com.plexapp.plugins.library&key=<ratingKey>`) first, without a sync,
+shows the fresh re-check refusing it.
+
+Re-running the seed afterwards restores the deleted titles, removes their import exclusions and
+undoes views the catalogue does not have.
+
 ## Resetting
 
 `pnpm dev:stack down`, then `rm -rf .dev-stack` (keep `.dev-stack/templates` to skip the
