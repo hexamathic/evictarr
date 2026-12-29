@@ -5,3 +5,4 @@ apps/server/drizzle/
 apps/web/src/routeTree.gen.ts
 LICENSE
 docs/PLAN.md
+apps/server/test/msw/recorded/

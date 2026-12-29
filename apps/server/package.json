@@ -11,7 +11,8 @@
     "db:generate": "drizzle-kit generate",
     "dev:mock": "tsx scripts/mock-stack.ts",
     "dev:mock:seed": "tsx scripts/mock-seed.ts",
-    "dev:stack:seed": "tsx scripts/dev-stack/seed.ts"
+    "dev:stack:seed": "tsx scripts/dev-stack/seed.ts",
+    "dev:stack:record": "tsx scripts/dev-stack/record.ts"
   },
   "dependencies": {
     "@evictarr/shared": "workspace:*",

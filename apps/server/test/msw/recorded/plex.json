@@ -1,0 +1,3596 @@
+{
+  "service": "plex",
+  "version": "1.43.6.11212-fa660d0cd",
+  "recordedAt": "2026-12-29T00:30:56.455Z",
+  "entries": [
+    {
+      "method": "GET",
+      "path": "/",
+      "query": {},
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "MediaContainer": {
+          "size": 25,
+          "allowCameraUpload": true,
+          "allowChannelAccess": true,
+          "allowMediaDeletion": true,
+          "allowSharing": true,
+          "allowSync": true,
+          "allowTuners": true,
+          "apiVersion": "1.2.5",
+          "backgroundProcessing": true,
+          "certificate": true,
+          "companionProxy": true,
+          "countryCode": "usa",
+          "diagnostics": "logs,databases,streaminglogs",
+          "eventStream": true,
+          "friendlyName": "evictarr-dev-plex",
+          "hubSearch": true,
+          "itemClusters": true,
+          "livetv": 7,
+          "machineIdentifier": "evictarrdevmachine0000000000000000000000",
+          "mediaProviders": true,
+          "multiuser": true,
+          "musicAnalysis": 2,
+          "myPlex": true,
+          "myPlexMappingState": "unknown",
+          "myPlexSigninState": "ok",
+          "myPlexSubscription": false,
+          "myPlexUsername": "admin@example.com",
+          "offlineTranscode": 1,
+          "ownerFeatures": "00077925-6031-401b-8679-f6617ed0cec6,007fb90d-2224-4d24-bd42-e87ffde13558,044a1fac-6b55-47d0-9933-25a035709432,04d7d794-b76c-49ef-9184-52f8f1f501ee,05826f20-284b-4bcb-b45c-2367e5c0ea72,06d14b9e-2af8-4c2b-a4a1-ea9d5c515824,093d49aa-e4f1-44f5-bf40-760184bd22ad,0e2acda2-d70d-4df6-96e0-f63cf264d217,0eee866d-782b-4dfd-b42b-3bbe8eb0af16,1417df52-986e-4e4b-8dcd-3997fbc5c976,1b870b8e-f1a7-497c-80b2-857d45f3123f,1f952ea5-0837-44cb-8539-a69a14a75d4a,228a6439-ee2f-4a9b-b0fc-1bfcd48b5095,22b27e12-472e-4383-92ea-2ec3976d8e72,24b4cf36-b296-4002-86b7-f1adb657e76a,2797e341-b062-46ed-862f-0acbba5dd522,298a11d3-9324-4104-8047-0ac10df4a8a6,2c3311e6-a303-4c24-b560-f498a24e08ac,2ea0e464-ea4f-4be2-97c1-ce6ed4b377dd,300231e0-69aa-4dce-97f4-52d8c00e3e8c,34ddfac9-3a76-459a-974d-591520b809dd,34e182bd-2f62-4678-a9e9-d13b3e25019d,359796ce-d614-427f-8165-19ff62ca053a,39dbdd84-8339-4736-96a1-0eb105cc2e08,3ae06d3a-a76b-435e-8cef-2d2008610ba2,3c376154-d47e-4bbf-9428-2ea2592fd20a,3eb2789b-200c-4a15-91d2-dedfe560953c,3f6baa76-7488-479a-9e4f-49ff2c0d3711,4742780c-af9d-4b44-bf5b-7b27e3369aa8,4b522f91-ae89-4f62-af9c-76f44d8ef61c,4cd4dc0e-6cbe-456c-9988-9f073fadcd73,52ee04dc-2b82-4142-9e0a-e7ce8087c5b6,547514ab-3284-46e5-af77-bbaff247e3fc,567033ef-ffee-44fb-8f90-f678077445f9,592e6f99-ee8d-44eb-97a2-bcd69758eb6d,5b6190a9-77a4-477e-9fbc-c8118e35a4c1,5d819d02-5d04-4116-8eec-f49def4e2d6f,5da9789d-f6cb-4df5-964b-037eb1deeed9,5e2a89ec-fb26-4234-b66e-14d37f35dff2,5f09fe50-f141-4440-8293-7a18a7a8daf0,62b1e357-5450-41d8-9b60-c7705f750849,644c4466-05fa-45e0-a478-c594cf81778f,64adaa4e-aa7e-457d-b385-51438216d7fe,65685ff8-4375-4e4c-a806-ec1f0b4a8b7f,67c80530-eae3-4500-a9fa-9b6947d0f6d1,68747f3a-ce13-46ce-9274-1e0544c9f500,6b85840c-d79d-40c2-8d8f-dfc0b7d26776,6c4d66d9-729d-49dc-b70d-ab2652abf15a,6d7be725-9a96-42c7-8af4-01e735138822,7b392594-6949-4736-9894-e57a9dfe4037,7dcb10a8-7181-4089-a8f8-0c7cfac043bd,7e27dc1f-5f54-4f2d-b5e0-88a9fc1b6d4e,7f46bf17-fabf-4f96-99a2-cf374f6eed71,81c8d5fa-8d90-4833-aa10-a31a51310e2f,849433b0-ef60-4a71-9dd9-939bc01f5362,8536058d-e1dd-4ae7-b30f-e8b059b7cc17,85ebfb7b-77fb-4afd-bb1a-2fe2fefdddbe,86da2200-58db-4d78-ba46-f146ba25906b,88aba3a3-bd62-42a5-91bb-0558a4c1db57,8b46de05-1f96-4278-87b3-010ba5b1e386,8d15fdf2-89dc-407e-a2f6-0e7c31daa09a,93bf35b9-3b62-4a8a-b09b-5c85437fa67b,96cac76e-c5bc-4596-87eb-4fdfef9aaa11,9a67bff2-cb80-4bf9-81c6-9ad2f4c78afd,9aea4ca5-2095-4619-9339-88c1e662fde6,9e93f8a8-7ccd-4d15-99fa-76a158027660,a19d495a-1cef-4f7c-ab77-5186e63e17f7,a3d2d5c4-46a0-436e-a2d6-80d26f32b369,a536a6e1-0ece-498a-bf64-99b53c27de3a,a548af72-b804-4d05-8569-52785952d31d,a6f3f9b3-c10c-4b94-ad59-755e30ac6c90,a84c0e63-47e3-4b96-ba7d-a504aeb75792,abd37b14-706c-461f-8255-fa9563882af3,adaptive_bitrate,af291e9e-813f-4467-8779-5d215abc3b5f,b227c158-e062-4ff1-95d8-8ed11cecafb1,b2403ac6-4885-4971-8b96-59353fd87c72,b25b878c-4f60-4337-9f6b-2d97ef41d036,b3b87f19-5ccd-4b14-bb62-b9d7b982392e,b46d16ae-cbd6-4226-8ee9-ab2b27e5dd42,b5874ecb-6610-47b2-8906-1b5a897acb02,b612f571-83c3-431a-88eb-3f05ce08da4a,b77e6744-c18d-415a-8e7c-7aac5d7a7750,b8298a04-46a0-4f9c-ba1b-3b85a7d9f3b9,bb50c92f-b412-44fe-8d8a-b1684f212a44,bec2ba97-4b25-472b-9cfc-674f5c68c2ae,c36a6985-eee3-4400-a394-c5787fad15b5,c55d5900-b546-416d-a8c5-45b24a13e9bc,c757f4d0-2ce6-42d8-ab73-b4808b97cc81,c7ae6f8f-05e6-48bb-9024-c05c1dc3c43e,c987122a-a796-432f-af00-953821c127bb,c9d9b7ee-fdd9-474e-b143-5039c04e9b9b,camera_upload,cc987706-05d8-4c1f-9386-2e86f402706d,cc9bea3b-11ab-4402-a222-4958bb129cab,ccef9d3a-537a-43d9-8161-4c7113c6e2bb,ce30800e-9c3c-4a1f-8bb3-d93d6149ff5f,ce8f644e-87ce-4ba5-b165-fadd69778019,collections,d14556be-ae6d-4407-89d0-b83953f4789a,d1477307-4dac-4e57-9258-252e5b908693,d20f9af2-fdb1-4927-99eb-a2eb8fbff799,d29f0ee0-3d3a-46c3-b582-4bc69bc17c29,d85cb60c-0986-4a02-b1e1-36c64c609712,d9f42aea-bc9d-47db-9814-cd7a577aff48,dab501df-5d99-48ef-afc2-3e839e4ddc9a,dac9c45e-6485-4704-a1e2-f9ffb215faa0,db965785-ca5c-46fd-bab6-7b3d29c18492,dd69b465-7eb3-4c18-a1c0-7bc0015969e8,de65add8-2782-4bb8-b156-e0b57a844479,download_certificates,e45bc5ae-1c3a-4729-922b-c69388c571b7,e4a9fd6f-4105-476b-bc57-adccd009323b,e66aa31c-abdd-483d-93bc-e17485d8837f,e703655b-ee05-4e24-97e3-a138da62c425,ea442c16-044a-4fa7-8461-62643f313c62,ea791163-c28d-4b7c-af88-bcc9553b206d,eb9e316f-f3f7-48cc-83d6-d2d31c7ca453,ee352392-2934-4061-ba35-5f3189f19ab4,f1ac7a53-c524-4311-9a27-713562fc24fa,f3235e61-c0eb-4718-ac0a-7d6eb3d8ff75,f3a99481-9671-4274-a0d3-4c06a72ef746,f6a0e423-1a83-418c-8448-a1c7105fd71a,f83450e2-759a-4de4-8b31-e4a163896d43,f8463032-28f1-447b-a76c-8b57a071acad,f87f382b-4a41-4951-b4e4-d5822c69e4c6,f8ea4f37-c554-476a-8852-1cbd2912f3f6,fb34e64d-cd89-47b8-8bae-a6d20c542bae,fc24f0ec-0617-4bbe-98da-50e555302e60,fec722a0-a6d4-4fbd-96dc-4ffb02b072c5,federated-auth,home,kevin-bacon,livetv,loudness,radio,server-manager,shared-radio,tuner-sharing,type-first,unsupportedtuners",
+          "platform": "Linux",
+          "platformVersion": "6.8.0-generic",
+          "pluginHost": true,
+          "pushNotifications": false,
+          "readOnlyLibraries": false,
+          "streamingBrainABRVersion": 3,
+          "streamingBrainVersion": 2,
+          "sync": true,
+          "transcoderActiveVideoSessions": 0,
+          "transcoderAudio": true,
+          "transcoderLyrics": true,
+          "transcoderPhoto": true,
+          "transcoderSubtitles": true,
+          "transcoderVideo": true,
+          "transcoderVideoBitrates": "64,96,208,320,720,1500,2000,3000,4000,8000,10000,12000,20000",
+          "transcoderVideoQualities": "0,1,2,3,4,5,6,7,8,9,10,11,12",
+          "transcoderVideoResolutions": "128,128,160,240,320,480,768,720,720,1080,1080,1080,1080",
+          "updatedAt": -1,
+          "updater": true,
+          "version": "1.43.6.11212-fa660d0cd",
+          "voiceSearch": true,
+          "Directory": [
+            {
+              "count": 1,
+              "key": "actions",
+              "title": "actions"
+            },
+            {
+              "count": 1,
+              "key": "activities",
+              "title": "activities"
+            },
+            {
+              "count": 1,
+              "key": "butler",
+              "title": "butler"
+            },
+            {
+              "count": 1,
+              "key": "channels",
+              "title": "channels"
+            },
+            {
+              "count": 1,
+              "key": "clients",
+              "title": "clients"
+            },
+            {
+              "count": 1,
+              "key": "devices",
+              "title": "devices"
+            },
+            {
+              "count": 1,
+              "key": "diagnostics",
+              "title": "diagnostics"
+            },
+            {
+              "count": 1,
+              "key": "downloadQueue",
+              "title": "downloadQueue"
+            },
+            {
+              "count": 1,
+              "key": "hubs",
+              "title": "hubs"
+            },
+            {
+              "count": 3,
+              "key": "library",
+              "title": "library"
+            },
+            {
+              "count": 3,
+              "key": "livetv",
+              "title": "livetv"
+            },
+            {
+              "count": 3,
+              "key": "media",
+              "title": "media"
+            },
+            {
+              "count": 1,
+              "key": "neighborhood",
+              "title": "neighborhood"
+            },
+            {
+              "count": 1,
+              "key": "playQueues",
+              "title": "playQueues"
+            },
+            {
+              "count": 1,
+              "key": "playlists",
+              "title": "playlists"
+            },
+            {
+              "count": 1,
+              "key": "resources",
+              "title": "resources"
+            },
+            {
+              "count": 1,
+              "key": "search",
+              "title": "search"
+            },
+            {
+              "count": 1,
+              "key": "server",
+              "title": "server"
+            },
+            {
+              "count": 1,
+              "key": "servers",
+              "title": "servers"
+            },
+            {
+              "count": 1,
+              "key": "service",
+              "title": "service"
+            },
+            {
+              "count": 1,
+              "key": "statistics",
+              "title": "statistics"
+            },
+            {
+              "count": 1,
+              "key": "system",
+              "title": "system"
+            },
+            {
+              "count": 1,
+              "key": "transcode",
+              "title": "transcode"
+            },
+            {
+              "count": 1,
+              "key": "updater",
+              "title": "updater"
+            },
+            {
+              "count": 1,
+              "key": "user",
+              "title": "user"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/library/sections",
+      "query": {},
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "MediaContainer": {
+          "size": 3,
+          "allowSync": false,
+          "title1": "Plex Library",
+          "Directory": [
+            {
+              "allowSync": true,
+              "filters": true,
+              "refreshing": false,
+              "key": "1",
+              "type": "movie",
+              "title": "Movies",
+              "agent": "tv.plex.agents.movie",
+              "scanner": "Plex Movie",
+              "language": "en-US",
+              "metadataAgentProviderGroupId": 1,
+              "uuid": "c5961237-955f-4cca-98db-de0ac5e7ba2f",
+              "updatedAt": 1798501300,
+              "createdAt": 1798501300,
+              "scannedAt": 1798504222,
+              "content": true,
+              "directory": true,
+              "contentChangedAt": 1063,
+              "hidden": 0,
+              "Location": [
+                {
+                  "id": 1,
+                  "path": "/data/media/movies"
+                }
+              ]
+            },
+            {
+              "allowSync": true,
+              "filters": true,
+              "refreshing": false,
+              "key": "2",
+              "type": "movie",
+              "title": "Movies 4K",
+              "agent": "tv.plex.agents.movie",
+              "scanner": "Plex Movie",
+              "language": "en-US",
+              "metadataAgentProviderGroupId": 1,
+              "uuid": "2b5d3b33-a374-484e-be8b-e6186b3fcb81",
+              "updatedAt": 1798501300,
+              "createdAt": 1798501300,
+              "scannedAt": 1798504222,
+              "content": true,
+              "directory": true,
+              "contentChangedAt": 1086,
+              "hidden": 0,
+              "Location": [
+                {
+                  "id": 2,
+                  "path": "/data/media/movies-4k"
+                }
+              ]
+            },
+            {
+              "allowSync": true,
+              "filters": true,
+              "refreshing": false,
+              "key": "3",
+              "type": "show",
+              "title": "TV Shows",
+              "agent": "tv.plex.agents.series",
+              "scanner": "Plex TV Series",
+              "language": "en-US",
+              "metadataAgentProviderGroupId": 2,
+              "uuid": "f10f69db-d909-4dcd-8e71-e0e1a37a113d",
+              "updatedAt": 1798501300,
+              "createdAt": 1798501300,
+              "scannedAt": 1798504222,
+              "content": true,
+              "directory": true,
+              "contentChangedAt": 1327,
+              "hidden": 0,
+              "Location": [
+                {
+                  "id": 3,
+                  "path": "/data/media/tv"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/library/sections/1/all",
+      "query": {
+        "includeGuids": "1",
+        "X-Plex-Container-Size": "500",
+        "X-Plex-Container-Start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "MediaContainer": {
+          "size": 10,
+          "totalSize": 10,
+          "offset": 0,
+          "allowSync": true,
+          "art": "/:/resources/movie-fanart.jpg",
+          "identifier": "com.plexapp.plugins.library",
+          "librarySectionID": 1,
+          "librarySectionTitle": "Movies",
+          "librarySectionUUID": "c5961237-955f-4cca-98db-de0ac5e7ba2f",
+          "thumb": "/:/resources/movie.png",
+          "title1": "Movies",
+          "title2": "All Movies",
+          "viewGroup": "movie",
+          "viewMode": 65592,
+          "Metadata": [
+            {
+              "ratingKey": "210",
+              "key": "/library/metadata/210",
+              "guid": "plex://movie/5d776b83fb0d55001f56a04b",
+              "slug": "arrival-2016",
+              "studio": "FilmNation Entertainment",
+              "type": "movie",
+              "title": "Arrival",
+              "contentRating": "PG-13",
+              "contentRatingAge": 11,
+              "summary": "Linguist Louise Banks leads a team of investigators when gigantic spaceships touch down around the world. As nations teeter on the verge of global war, Banks and her crew must find a way to communicate with the extraterrestrial visitors.",
+              "rating": 9.4,
+              "audienceRating": 8.3,
+              "year": 2016,
+              "tagline": "Why are they here?",
+              "thumb": "/library/metadata/210/thumb/1798503477",
+              "art": "/library/metadata/210/art/1798503477",
+              "duration": 6000128,
+              "originallyAvailableAt": "2016-11-10",
+              "addedAt": 1798503476,
+              "updatedAt": 1798503477,
+              "audienceRatingImage": "rottentomatoes://image.rating.upright",
+              "hasPremiumExtras": "1",
+              "hasPremiumPrimaryExtra": "1",
+              "ratingImage": "rottentomatoes://image.rating.ripe",
+              "Media": [
+                {
+                  "id": 523,
+                  "duration": 6000128,
+                  "bitrate": 3436,
+                  "width": 128,
+                  "height": 72,
+                  "aspectRatio": 1.78,
+                  "audioChannels": 1,
+                  "audioCodec": "aac",
+                  "videoCodec": "h264",
+                  "videoResolution": "sd",
+                  "container": "mkv",
+                  "audioProfile": "lc",
+                  "videoProfile": "constrained baseline",
+                  "Part": [
+                    {
+                      "id": 523,
+                      "key": "/library/parts/523/1798503474/file.mkv",
+                      "duration": 6000128,
+                      "file": "/data/media/movies/Arrival (2016) {tmdb-329865}/Arrival (2016) {tmdb-329865}.mkv",
+                      "size": 2576980378,
+                      "audioProfile": "lc",
+                      "container": "mkv",
+                      "videoProfile": "constrained baseline"
+                    }
+                  ]
+                }
+              ],
+              "Image": [
+                {
+                  "alt": "Arrival",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/210/thumb/1798503477"
+                },
+                {
+                  "alt": "Arrival",
+                  "type": "background",
+                  "url": "/library/metadata/210/art/1798503477"
+                },
+                {
+                  "alt": "Arrival",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/210/clearLogo/1798503477"
+                },
+                {
+                  "alt": "Arrival",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/210/squareArt/1798503477"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "192224",
+                "topRight": "30150a",
+                "bottomRight": "242a2c",
+                "bottomLeft": "565955"
+              },
+              "Guid": [
+                {
+                  "id": "imdb://tt2543164"
+                },
+                {
+                  "id": "tmdb://329865"
+                },
+                {
+                  "id": "tvdb://219"
+                }
+              ],
+              "Genre": [
+                {
+                  "tag": "Science Fiction"
+                },
+                {
+                  "tag": "Drama"
+                }
+              ],
+              "Country": [
+                {
+                  "tag": "United States of America"
+                }
+              ],
+              "Director": [
+                {
+                  "tag": "Denis Villeneuve"
+                }
+              ],
+              "Writer": [
+                {
+                  "tag": "Ted Chiang"
+                },
+                {
+                  "tag": "Eric Heisserer"
+                }
+              ],
+              "Role": [
+                {
+                  "tag": "Amy Adams"
+                },
+                {
+                  "tag": "Jeremy Renner"
+                }
+              ]
+            },
+            {
+              "ratingKey": "2",
+              "key": "/library/metadata/2",
+              "guid": "plex://movie/5d776b95594b2b001e6de3f3",
+              "slug": "blade-runner-2049-2017",
+              "studio": "Alcon Entertainment",
+              "type": "movie",
+              "title": "Blade Runner 2049",
+              "contentRating": "R",
+              "contentRatingAge": 16,
+              "summary": "Thirty years after the events of Blade Runner (1982), a new Blade Runner, L.A.P.D. Officer \"K\" (Ryan Gosling), unearths a long-buried secret that has the potential to plunge what's left of society into chaos. K's discovery leads him on a quest to find Rick Deckard (Harrison Ford), a former L.A.P.D. Blade Runner, who has been missing for thirty years.",
+              "rating": 8.8,
+              "audienceRating": 8.8,
+              "year": 2017,
+              "tagline": "The key to the future is finally unearthed.",
+              "thumb": "/library/metadata/2/thumb/1798501301",
+              "art": "/library/metadata/2/art/1798501301",
+              "duration": 6000128,
+              "originallyAvailableAt": "2017-10-04",
+              "addedAt": 1798499374,
+              "updatedAt": 1798501301,
+              "audienceRatingImage": "rottentomatoes://image.rating.upright",
+              "hasPremiumExtras": "1",
+              "hasPremiumPrimaryExtra": "1",
+              "ratingImage": "rottentomatoes://image.rating.ripe",
+              "Media": [
+                {
+                  "id": 2,
+                  "duration": 6000128,
+                  "bitrate": 6872,
+                  "width": 128,
+                  "height": 72,
+                  "aspectRatio": 1.78,
+                  "audioChannels": 1,
+                  "audioCodec": "aac",
+                  "videoCodec": "h264",
+                  "videoResolution": "sd",
+                  "container": "mkv",
+                  "audioProfile": "lc",
+                  "videoProfile": "constrained baseline",
+                  "Part": [
+                    {
+                      "id": 2,
+                      "key": "/library/parts/2/1798499374/file.mkv",
+                      "duration": 6000128,
+                      "file": "/data/media/movies/Blade Runner 2049 (2017) {tmdb-335984}/Blade Runner 2049 (2017) {tmdb-335984}.mkv",
+                      "size": 5153960755,
+                      "audioProfile": "lc",
+                      "container": "mkv",
+                      "videoProfile": "constrained baseline"
+                    }
+                  ]
+                }
+              ],
+              "Image": [
+                {
+                  "alt": "Blade Runner 2049",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/2/thumb/1798501301"
+                },
+                {
+                  "alt": "Blade Runner 2049",
+                  "type": "background",
+                  "url": "/library/metadata/2/art/1798501301"
+                },
+                {
+                  "alt": "Blade Runner 2049",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/2/clearLogo/1798501301"
+                },
+                {
+                  "alt": "Blade Runner 2049",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/2/squareArt/1798501301"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "53140d",
+                "topRight": "056881",
+                "bottomRight": "06516a",
+                "bottomLeft": "800f0c"
+              },
+              "Guid": [
+                {
+                  "id": "imdb://tt1856101"
+                },
+                {
+                  "id": "tmdb://335984"
+                },
+                {
+                  "id": "tvdb://117"
+                }
+              ],
+              "Genre": [
+                {
+                  "tag": "Science Fiction"
+                },
+                {
+                  "tag": "Mystery"
+                }
+              ],
+              "Country": [
+                {
+                  "tag": "Canada"
+                },
+                {
+                  "tag": "United Kingdom"
+                }
+              ],
+              "Director": [
+                {
+                  "tag": "Denis Villeneuve"
+                }
+              ],
+              "Writer": [
+                {
+                  "tag": "Hampton Fancher"
+                },
+                {
+                  "tag": "Michael Green"
+                }
+              ],
+              "Role": [
+                {
+                  "tag": "Ryan Gosling"
+                },
+                {
+                  "tag": "Harrison Ford"
+                }
+              ]
+            },
+            {
+              "ratingKey": "3",
+              "key": "/library/metadata/3",
+              "guid": "local://3",
+              "type": "movie",
+              "title": "Evictarr Home Video",
+              "summary": "",
+              "year": 2019,
+              "thumb": "/library/metadata/3/thumb/1798501301",
+              "art": "/library/metadata/3/art/1798501301",
+              "duration": 6000128,
+              "addedAt": 1798499374,
+              "updatedAt": 1798501301,
+              "Media": [
+                {
+                  "id": 3,
+                  "duration": 6000128,
+                  "bitrate": 1145,
+                  "width": 128,
+                  "height": 72,
+                  "aspectRatio": 1.78,
+                  "audioChannels": 1,
+                  "audioCodec": "aac",
+                  "videoCodec": "h264",
+                  "videoResolution": "sd",
+                  "container": "mkv",
+                  "audioProfile": "lc",
+                  "videoProfile": "constrained baseline",
+                  "Part": [
+                    {
+                      "id": 3,
+                      "key": "/library/parts/3/1798499374/file.mkv",
+                      "duration": 6000128,
+                      "file": "/data/media/movies/Evictarr Home Video (2019)/Evictarr Home Video (2019).mkv",
+                      "size": 858993459,
+                      "audioProfile": "lc",
+                      "container": "mkv",
+                      "videoProfile": "constrained baseline"
+                    }
+                  ]
+                }
+              ],
+              "Image": [
+                {
+                  "alt": "Evictarr Home Video",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/3/thumb/1798501301"
+                },
+                {
+                  "alt": "Evictarr Home Video",
+                  "type": "background",
+                  "url": "/library/metadata/3/art/1798501301"
+                }
+              ]
+            },
+            {
+              "ratingKey": "209",
+              "key": "/library/metadata/209",
+              "guid": "plex://movie/5d7768285af944001f1f708d",
+              "slug": "heat-1995",
+              "studio": "Warner Bros. Pictures",
+              "type": "movie",
+              "title": "Heat",
+              "contentRating": "R",
+              "contentRatingAge": 16,
+              "summary": "Neil McCauley, an expert thief with an obsession for his craft, orchestrates a series of bold robberies across Los Angeles. On his trail is relentless detective Vincent Hanna, who admires McCauley's skill and commitment. Even with mutual respect between them, both men understand their intense chase could culminate in a violent confrontation.",
+              "rating": 8.4,
+              "audienceRating": 9.4,
+              "year": 1995,
+              "tagline": "A Los Angeles crime saga.",
+              "thumb": "/library/metadata/209/thumb/1798503477",
+              "art": "/library/metadata/209/art/1798503477",
+              "duration": 6000128,
+              "originallyAvailableAt": "1995-12-15",
+              "addedAt": 1798503476,
+              "updatedAt": 1798503477,
+              "audienceRatingImage": "rottentomatoes://image.rating.upright",
+              "hasPremiumExtras": "1",
+              "hasPremiumPrimaryExtra": "1",
+              "ratingImage": "rottentomatoes://image.rating.ripe",
+              "Media": [
+                {
+                  "id": 522,
+                  "duration": 6000128,
+                  "bitrate": 5011,
+                  "width": 128,
+                  "height": 72,
+                  "aspectRatio": 1.78,
+                  "audioChannels": 1,
+                  "audioCodec": "aac",
+                  "videoCodec": "h264",
+                  "videoResolution": "sd",
+                  "container": "mkv",
+                  "audioProfile": "lc",
+                  "videoProfile": "constrained baseline",
+                  "Part": [
+                    {
+                      "id": 522,
+                      "key": "/library/parts/522/1798503474/file.mkv",
+                      "duration": 6000128,
+                      "file": "/data/media/movies/Heat (1995) {tmdb-949}/Heat (1995) {tmdb-949}.mkv",
+                      "size": 3758096384,
+                      "audioProfile": "lc",
+                      "container": "mkv",
+                      "videoProfile": "constrained baseline"
+                    }
+                  ]
+                }
+              ],
+              "Image": [
+                {
+                  "alt": "Heat",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/209/thumb/1798503477"
+                },
+                {
+                  "alt": "Heat",
+                  "type": "background",
+                  "url": "/library/metadata/209/art/1798503477"
+                },
+                {
+                  "alt": "Heat",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/209/clearLogo/1798503477"
+                },
+                {
+                  "alt": "Heat",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/209/squareArt/1798503477"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "2c2d33",
+                "topRight": "0b0209",
+                "bottomRight": "0b090b",
+                "bottomLeft": "19191b"
+              },
+              "Guid": [
+                {
+                  "id": "imdb://tt0113277"
+                },
+                {
+                  "id": "tmdb://949"
+                },
+                {
+                  "id": "tvdb://1305"
+                }
+              ],
+              "Genre": [
+                {
+                  "tag": "Action"
+                },
+                {
+                  "tag": "Crime"
+                }
+              ],
+              "Country": [
+                {
+                  "tag": "United States of America"
+                }
+              ],
+              "Director": [
+                {
+                  "tag": "Michael Mann"
+                }
+              ],
+              "Writer": [
+                {
+                  "tag": "Michael Mann"
+                }
+              ],
+              "Role": [
+                {
+                  "tag": "Al Pacino"
+                },
+                {
+                  "tag": "Robert De Niro"
+                }
+              ]
+            },
+            {
+              "ratingKey": "5",
+              "key": "/library/metadata/5",
+              "guid": "plex://movie/5d77685333f255001e852e11",
+              "slug": "inception-2010",
+              "studio": "Warner Bros. Pictures",
+              "type": "movie",
+              "title": "Inception",
+              "contentRating": "PG-13",
+              "contentRatingAge": 14,
+              "summary": "A burglar specializing in extracting company secrets via dream-sharing methods faces a reverse challenge: to implant an idea within a CEO's mind. However, his sorrowful history threatens to derail the endeavor and put his group at risk.",
+              "rating": 8.6,
+              "audienceRating": 9.1,
+              "viewCount": 1,
+              "lastViewedAt": 1763944223,
+              "year": 2010,
+              "tagline": "Your mind is the scene of the crime.",
+              "thumb": "/library/metadata/5/thumb/1798501302",
+              "art": "/library/metadata/5/art/1798501302",
+              "duration": 6000128,
+              "originallyAvailableAt": "2010-07-14",
+              "addedAt": 1798499374,
+              "updatedAt": 1798501302,
+              "audienceRatingImage": "rottentomatoes://image.rating.upright",
+              "hasPremiumExtras": "1",
+              "hasPremiumPrimaryExtra": "1",
+              "ratingImage": "rottentomatoes://image.rating.ripe",
+              "Media": [
+                {
+                  "id": 5,
+                  "duration": 6000128,
+                  "bitrate": 3006,
+                  "width": 128,
+                  "height": 72,
+                  "aspectRatio": 1.78,
+                  "audioChannels": 1,
+                  "audioCodec": "aac",
+                  "videoCodec": "h264",
+                  "videoResolution": "sd",
+                  "container": "mkv",
+                  "audioProfile": "lc",
+                  "videoProfile": "constrained baseline",
+                  "Part": [
+                    {
+                      "id": 5,
+                      "key": "/library/parts/5/1798499374/file.mkv",
+                      "duration": 6000128,
+                      "file": "/data/media/movies/Inception (2010) {tmdb-27205}/Inception (2010) {tmdb-27205}.mkv",
+                      "size": 2254857830,
+                      "audioProfile": "lc",
+                      "container": "mkv",
+                      "videoProfile": "constrained baseline"
+                    }
+                  ]
+                }
+              ],
+              "Image": [
+                {
+                  "alt": "Inception",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/5/thumb/1798501302"
+                },
+                {
+                  "alt": "Inception",
+                  "type": "background",
+                  "url": "/library/metadata/5/art/1798501302"
+                },
+                {
+                  "alt": "Inception",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/5/clearLogo/1798501302"
+                },
+                {
+                  "alt": "Inception",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/5/squareArt/1798501302"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "113339",
+                "topRight": "1b4850",
+                "bottomRight": "0c2631",
+                "bottomLeft": "133344"
+              },
+              "Guid": [
+                {
+                  "id": "imdb://tt1375666"
+                },
+                {
+                  "id": "tmdb://27205"
+                },
+                {
+                  "id": "tvdb://113"
+                }
+              ],
+              "Genre": [
+                {
+                  "tag": "Adventure"
+                },
+                {
+                  "tag": "Action"
+                }
+              ],
+              "Country": [
+                {
+                  "tag": "United Kingdom"
+                },
+                {
+                  "tag": "United States of America"
+                }
+              ],
+              "Director": [
+                {
+                  "tag": "Christopher Nolan"
+                }
+              ],
+              "Writer": [
+                {
+                  "tag": "Christopher Nolan"
+                }
+              ],
+              "Role": [
+                {
+                  "tag": "Leonardo DiCaprio"
+                },
+                {
+                  "tag": "Joseph Gordon-Levitt"
+                }
+              ]
+            },
+            {
+              "ratingKey": "50",
+              "key": "/library/metadata/50",
+              "guid": "plex://movie/5d7769cefb0d55001f530acd",
+              "slug": "interstellar-2014",
+              "studio": "Legendary Pictures",
+              "type": "movie",
+              "title": "Interstellar",
+              "contentRating": "PG-13",
+              "contentRatingAge": 11,
+              "summary": "In a dystopian future where Earth has become near-uninhabitable, a team of astronauts embark on a mission to find a new home for humanity.",
+              "rating": 7.3,
+              "audienceRating": 8.7,
+              "viewCount": 2,
+              "lastViewedAt": 1798072223,
+              "year": 2014,
+              "tagline": "Mankind was born on Earth. It was never meant to die here.",
+              "thumb": "/library/metadata/50/thumb/1798501302",
+              "art": "/library/metadata/50/art/1798501302",
+              "duration": 6000128,
+              "originallyAvailableAt": "2014-11-05",
+              "addedAt": 1798499374,
+              "updatedAt": 1798501302,
+              "audienceRatingImage": "rottentomatoes://image.rating.upright",
+              "hasPremiumExtras": "1",
+              "hasPremiumPrimaryExtra": "1",
+              "ratingImage": "rottentomatoes://image.rating.ripe",
+              "Media": [
+                {
+                  "id": 138,
+                  "duration": 6000128,
+                  "bitrate": 4581,
+                  "width": 128,
+                  "height": 72,
+                  "aspectRatio": 1.78,
+                  "audioChannels": 1,
+                  "audioCodec": "aac",
+                  "videoCodec": "h264",
+                  "videoResolution": "sd",
+                  "container": "mkv",
+                  "audioProfile": "lc",
+                  "videoProfile": "constrained baseline",
+                  "Part": [
+                    {
+                      "id": 138,
+                      "key": "/library/parts/138/1798499374/file.mkv",
+                      "duration": 6000128,
+                      "file": "/data/media/movies/Interstellar (2014) {tmdb-157336}/Interstellar (2014) {tmdb-157336}.mkv",
+                      "size": 3435973837,
+                      "audioProfile": "lc",
+                      "container": "mkv",
+                      "videoProfile": "constrained baseline"
+                    }
+                  ]
+                }
+              ],
+              "Image": [
+                {
+                  "alt": "Interstellar",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/50/thumb/1798501302"
+                },
+                {
+                  "alt": "Interstellar",
+                  "type": "background",
+                  "url": "/library/metadata/50/art/1798501302"
+                },
+                {
+                  "alt": "Interstellar",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/50/clearLogo/1798501302"
+                },
+                {
+                  "alt": "Interstellar",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/50/squareArt/1798501302"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "12323f",
+                "topRight": "03030f",
+                "bottomRight": "295e78",
+                "bottomLeft": "2d6484"
+              },
+              "Guid": [
+                {
+                  "id": "imdb://tt0816692"
+                },
+                {
+                  "id": "tmdb://157336"
+                },
+                {
+                  "id": "tvdb://131079"
+                }
+              ],
+              "Genre": [
+                {
+                  "tag": "Science Fiction"
+                },
+                {
+                  "tag": "Adventure"
+                }
+              ],
+              "Country": [
+                {
+                  "tag": "United Kingdom"
+                },
+                {
+                  "tag": "United States of America"
+                }
+              ],
+              "Director": [
+                {
+                  "tag": "Christopher Nolan"
+                }
+              ],
+              "Writer": [
+                {
+                  "tag": "Jonathan Nolan"
+                },
+                {
+                  "tag": "Christopher Nolan"
+                }
+              ],
+              "Role": [
+                {
+                  "tag": "Matthew McConaughey"
+                },
+                {
+                  "tag": "Anne Hathaway"
+                }
+              ]
+            },
+            {
+              "ratingKey": "62",
+              "key": "/library/metadata/62",
+              "guid": "plex://movie/5d7768baad5437001f74e5ef",
+              "slug": "mad-max-fury-road-2015",
+              "studio": "Warner Bros. Pictures",
+              "type": "movie",
+              "title": "Mad Max: Fury Road",
+              "contentRating": "R",
+              "contentRatingAge": 16,
+              "summary": "An apocalyptic story set in the furthest reaches of our planet, in a stark desert landscape where humanity is broken, and most everyone is crazed fighting for the necessities of life. Within this world exist two rebels on the run who just might be able to restore order.",
+              "rating": 9.7,
+              "audienceRating": 8.6,
+              "viewCount": 1,
+              "lastViewedAt": 1790728223,
+              "year": 2015,
+              "tagline": "The future belongs to the mad.",
+              "thumb": "/library/metadata/62/thumb/1798501302",
+              "art": "/library/metadata/62/art/1798501302",
+              "duration": 6000128,
+              "originallyAvailableAt": "2015-05-13",
+              "addedAt": 1798499374,
+              "updatedAt": 1798501302,
+              "audienceRatingImage": "rottentomatoes://image.rating.upright",
+              "hasPremiumExtras": "1",
+              "hasPremiumPrimaryExtra": "1",
+              "ratingImage": "rottentomatoes://image.rating.ripe",
+              "Media": [
+                {
+                  "id": 172,
+                  "duration": 6000128,
+                  "bitrate": 4152,
+                  "width": 128,
+                  "height": 72,
+                  "aspectRatio": 1.78,
+                  "audioChannels": 1,
+                  "audioCodec": "aac",
+                  "videoCodec": "h264",
+                  "videoResolution": "sd",
+                  "container": "mkv",
+                  "audioProfile": "lc",
+                  "videoProfile": "constrained baseline",
+                  "Part": [
+                    {
+                      "id": 172,
+                      "key": "/library/parts/172/1798499374/file.mkv",
+                      "duration": 6000128,
+                      "file": "/data/media/movies/Mad Max Fury Road (2015) {tmdb-76341}/Mad Max Fury Road (2015) {tmdb-76341}.mkv",
+                      "size": 3113851290,
+                      "audioProfile": "lc",
+                      "container": "mkv",
+                      "videoProfile": "constrained baseline"
+                    }
+                  ]
+                }
+              ],
+              "Image": [
+                {
+                  "alt": "Mad Max: Fury Road",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/62/thumb/1798501302"
+                },
+                {
+                  "alt": "Mad Max: Fury Road",
+                  "type": "background",
+                  "url": "/library/metadata/62/art/1798501302"
+                },
+                {
+                  "alt": "Mad Max: Fury Road",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/62/clearLogo/1798501302"
+                },
+                {
+                  "alt": "Mad Max: Fury Road",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/62/squareArt/1798501302"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "18351f",
+                "topRight": "8f4622",
+                "bottomRight": "5b3112",
+                "bottomLeft": "9b3a24"
+              },
+              "Guid": [
+                {
+                  "id": "imdb://tt1392190"
+                },
+                {
+                  "id": "tmdb://76341"
+                },
+                {
+                  "id": "tvdb://383"
+                }
+              ],
+              "Genre": [
+                {
+                  "tag": "Action"
+                },
+                {
+                  "tag": "Adventure"
+                }
+              ],
+              "Country": [
+                {
+                  "tag": "Australia"
+                },
+                {
+                  "tag": "United States of America"
+                }
+              ],
+              "Director": [
+                {
+                  "tag": "George Miller"
+                }
+              ],
+              "Writer": [
+                {
+                  "tag": "Nico Lathouris"
+                },
+                {
+                  "tag": "George Miller"
+                }
+              ],
+              "Role": [
+                {
+                  "tag": "Tom Hardy"
+                },
+                {
+                  "tag": "Charlize Theron"
+                }
+              ]
+            },
+            {
+              "ratingKey": "64",
+              "key": "/library/metadata/64",
+              "guid": "plex://movie/5d776827880197001ec90904",
+              "slug": "the-matrix-1999",
+              "studio": "Village Roadshow Pictures",
+              "type": "movie",
+              "title": "The Matrix",
+              "titleSort": "Matrix",
+              "contentRating": "R",
+              "contentRatingAge": 15,
+              "summary": "A computer hacker discovers that his life is nothing more than an elaborate simulation run by an evil AI.",
+              "rating": 8.3,
+              "audienceRating": 8.5,
+              "viewCount": 1,
+              "lastViewedAt": 1736296223,
+              "year": 1999,
+              "tagline": "Believe the unbelievable.",
+              "thumb": "/library/metadata/64/thumb/1798501302",
+              "art": "/library/metadata/64/art/1798501302",
+              "duration": 6000128,
+              "originallyAvailableAt": "1999-03-31",
+              "addedAt": 1798499374,
+              "updatedAt": 1798501302,
+              "audienceRatingImage": "rottentomatoes://image.rating.upright",
+              "hasPremiumExtras": "1",
+              "hasPremiumPrimaryExtra": "1",
+              "ratingImage": "rottentomatoes://image.rating.ripe",
+              "Media": [
+                {
+                  "id": 174,
+                  "duration": 6000128,
+                  "bitrate": 2291,
+                  "width": 128,
+                  "height": 72,
+                  "aspectRatio": 1.78,
+                  "audioChannels": 1,
+                  "audioCodec": "aac",
+                  "videoCodec": "h264",
+                  "videoResolution": "sd",
+                  "container": "mkv",
+                  "audioProfile": "lc",
+                  "videoProfile": "constrained baseline",
+                  "Part": [
+                    {
+                      "id": 174,
+                      "key": "/library/parts/174/1798499374/file.mkv",
+                      "duration": 6000128,
+                      "file": "/data/media/movies/The Matrix (1999) {tmdb-603}/The Matrix (1999) {tmdb-603}.mkv",
+                      "size": 1717986918,
+                      "audioProfile": "lc",
+                      "container": "mkv",
+                      "videoProfile": "constrained baseline"
+                    }
+                  ]
+                }
+              ],
+              "Image": [
+                {
+                  "alt": "The Matrix",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/64/thumb/1798501302"
+                },
+                {
+                  "alt": "The Matrix",
+                  "type": "background",
+                  "url": "/library/metadata/64/art/1798501302"
+                },
+                {
+                  "alt": "The Matrix",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/64/clearLogo/1798501302"
+                },
+                {
+                  "alt": "The Matrix",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/64/squareArt/1798501302"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "11333b",
+                "topRight": "2a6466",
+                "bottomRight": "082c37",
+                "bottomLeft": "1d616e"
+              },
+              "Guid": [
+                {
+                  "id": "imdb://tt0133093"
+                },
+                {
+                  "id": "tmdb://603"
+                },
+                {
+                  "id": "tvdb://169"
+                }
+              ],
+              "Genre": [
+                {
+                  "tag": "Action"
+                },
+                {
+                  "tag": "Science Fiction"
+                }
+              ],
+              "Country": [
+                {
+                  "tag": "United States of America"
+                }
+              ],
+              "Director": [
+                {
+                  "tag": "Lana Wachowski"
+                },
+                {
+                  "tag": "Lilly Wachowski"
+                }
+              ],
+              "Writer": [
+                {
+                  "tag": "Lana Wachowski"
+                },
+                {
+                  "tag": "Lilly Wachowski"
+                }
+              ],
+              "Role": [
+                {
+                  "tag": "Keanu Reeves"
+                },
+                {
+                  "tag": "Laurence Fishburne"
+                }
+              ]
+            },
+            {
+              "ratingKey": "63",
+              "key": "/library/metadata/63",
+              "guid": "plex://movie/5d776d8efb0d55001f5a3c34",
+              "slug": "parasite-2019",
+              "studio": "Barunson E&A",
+              "type": "movie",
+              "title": "Parasite",
+              "originalTitle": "기생충",
+              "contentRating": "R",
+              "contentRatingAge": 16,
+              "summary": "Greed and class discrimination threaten the newly formed symbiotic relationship between the wealthy Park family and the destitute Kim clan.",
+              "rating": 9.9,
+              "audienceRating": 9,
+              "year": 2019,
+              "tagline": "Act like you own the place.",
+              "thumb": "/library/metadata/63/thumb/1798501302",
+              "art": "/library/metadata/63/art/1798501302",
+              "duration": 6000128,
+              "originallyAvailableAt": "2019-05-30",
+              "addedAt": 1798499374,
+              "updatedAt": 1798501302,
+              "audienceRatingImage": "rottentomatoes://image.rating.upright",
+              "ratingImage": "rottentomatoes://image.rating.ripe",
+              "Media": [
+                {
+                  "id": 173,
+                  "duration": 6000128,
+                  "bitrate": 3150,
+                  "width": 128,
+                  "height": 72,
+                  "aspectRatio": 1.78,
+                  "audioChannels": 1,
+                  "audioCodec": "aac",
+                  "videoCodec": "h264",
+                  "videoResolution": "sd",
+                  "container": "mkv",
+                  "audioProfile": "lc",
+                  "videoProfile": "constrained baseline",
+                  "Part": [
+                    {
+                      "id": 173,
+                      "key": "/library/parts/173/1798499374/file.mkv",
+                      "duration": 6000128,
+                      "file": "/data/media/movies/Parasite (2019) {tmdb-496243}/Parasite (2019) {tmdb-496243}.mkv",
+                      "size": 2362232013,
+                      "audioProfile": "lc",
+                      "container": "mkv",
+                      "videoProfile": "constrained baseline"
+                    }
+                  ]
+                }
+              ],
+              "Image": [
+                {
+                  "alt": "Parasite",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/63/thumb/1798501302"
+                },
+                {
+                  "alt": "Parasite",
+                  "type": "background",
+                  "url": "/library/metadata/63/art/1798501302"
+                },
+                {
+                  "alt": "Parasite",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/63/clearLogo/1798501302"
+                },
+                {
+                  "alt": "Parasite",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/63/squareArt/1798501302"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "08333e",
+                "topRight": "195349",
+                "bottomRight": "224f40",
+                "bottomLeft": "102f2b"
+              },
+              "Guid": [
+                {
+                  "id": "imdb://tt6751668"
+                },
+                {
+                  "id": "tmdb://496243"
+                },
+                {
+                  "id": "tvdb://41517"
+                }
+              ],
+              "Genre": [
+                {
+                  "tag": "Drama"
+                },
+                {
+                  "tag": "Comedy"
+                }
+              ],
+              "Country": [
+                {
+                  "tag": "Republic of Korea"
+                }
+              ],
+              "Director": [
+                {
+                  "tag": "Bong Joon Ho"
+                }
+              ],
+              "Writer": [
+                {
+                  "tag": "Kim Dae-hwan"
+                },
+                {
+                  "tag": "Bong Joon Ho"
+                }
+              ],
+              "Role": [
+                {
+                  "tag": "Song Kang-ho"
+                },
+                {
+                  "tag": "Lee Sun-kyun"
+                }
+              ]
+            },
+            {
+              "ratingKey": "80",
+              "key": "/library/metadata/80",
+              "guid": "plex://movie/5d776828999c64001ec2ce66",
+              "slug": "the-prestige-2006",
+              "studio": "Warner Bros. Pictures",
+              "type": "movie",
+              "title": "The Prestige",
+              "titleSort": "Prestige",
+              "contentRating": "PG-13",
+              "contentRatingAge": 14,
+              "summary": "Two magicians dismantle their lives to outmaneuver each other following a shared tragedy. They chase the ultimate illusion across Victorian London, sacrificing sanity and safety to master a teleportation feat that defies all logic.",
+              "rating": 7.7,
+              "audienceRating": 9.2,
+              "viewCount": 1,
+              "lastViewedAt": 1798417823,
+              "year": 2006,
+              "tagline": "Are you watching closely?",
+              "thumb": "/library/metadata/80/thumb/1798501302",
+              "art": "/library/metadata/80/art/1798501302",
+              "duration": 6000128,
+              "originallyAvailableAt": "2006-10-19",
+              "addedAt": 1798499374,
+              "updatedAt": 1798501302,
+              "audienceRatingImage": "rottentomatoes://image.rating.upright",
+              "hasPremiumPrimaryExtra": "1",
+              "ratingImage": "rottentomatoes://image.rating.ripe",
+              "Media": [
+                {
+                  "id": 212,
+                  "duration": 6000128,
+                  "bitrate": 2720,
+                  "width": 128,
+                  "height": 72,
+                  "aspectRatio": 1.78,
+                  "audioChannels": 1,
+                  "audioCodec": "aac",
+                  "videoCodec": "h264",
+                  "videoResolution": "sd",
+                  "container": "mkv",
+                  "audioProfile": "lc",
+                  "videoProfile": "constrained baseline",
+                  "Part": [
+                    {
+                      "id": 212,
+                      "key": "/library/parts/212/1798499374/file.mkv",
+                      "duration": 6000128,
+                      "file": "/data/media/movies/The Prestige (2006) {tmdb-1124}/The Prestige (2006) {tmdb-1124}.mkv",
+                      "size": 2040109466,
+                      "audioProfile": "lc",
+                      "container": "mkv",
+                      "videoProfile": "constrained baseline"
+                    }
+                  ]
+                }
+              ],
+              "Image": [
+                {
+                  "alt": "The Prestige",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/80/thumb/1798501302"
+                },
+                {
+                  "alt": "The Prestige",
+                  "type": "background",
+                  "url": "/library/metadata/80/art/1798501302"
+                },
+                {
+                  "alt": "The Prestige",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/80/clearLogo/1798501302"
+                },
+                {
+                  "alt": "The Prestige",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/80/squareArt/1798501302"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "050504",
+                "topRight": "173a4f",
+                "bottomRight": "214e68",
+                "bottomLeft": "2d6484"
+              },
+              "Guid": [
+                {
+                  "id": "imdb://tt0482571"
+                },
+                {
+                  "id": "tmdb://1124"
+                },
+                {
+                  "id": "tvdb://302"
+                }
+              ],
+              "Genre": [
+                {
+                  "tag": "Drama"
+                },
+                {
+                  "tag": "Mystery"
+                }
+              ],
+              "Country": [
+                {
+                  "tag": "United Kingdom"
+                },
+                {
+                  "tag": "United States of America"
+                }
+              ],
+              "Director": [
+                {
+                  "tag": "Christopher Nolan"
+                }
+              ],
+              "Writer": [
+                {
+                  "tag": "Christopher Nolan"
+                },
+                {
+                  "tag": "Jonathan Nolan"
+                }
+              ],
+              "Role": [
+                {
+                  "tag": "Hugh Jackman"
+                },
+                {
+                  "tag": "Christian Bale"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/library/sections/2/all",
+      "query": {
+        "includeGuids": "1",
+        "X-Plex-Container-Size": "500",
+        "X-Plex-Container-Start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "MediaContainer": {
+          "size": 3,
+          "totalSize": 3,
+          "offset": 0,
+          "allowSync": true,
+          "art": "/:/resources/movie-fanart.jpg",
+          "identifier": "com.plexapp.plugins.library",
+          "librarySectionID": 2,
+          "librarySectionTitle": "Movies 4K",
+          "librarySectionUUID": "2b5d3b33-a374-484e-be8b-e6186b3fcb81",
+          "thumb": "/:/resources/movie.png",
+          "title1": "Movies 4K",
+          "title2": "All Movies 4K",
+          "viewGroup": "movie",
+          "viewMode": 65592,
+          "Metadata": [
+            {
+              "ratingKey": "217",
+              "key": "/library/metadata/217",
+              "guid": "plex://movie/5d776cac47dd6e001f6ee059",
+              "slug": "dune-2021",
+              "studio": "Legendary Pictures",
+              "type": "movie",
+              "title": "Dune",
+              "originalTitle": "Dune: Part One",
+              "contentRating": "PG-13",
+              "contentRatingAge": 13,
+              "summary": "Paul Atreides, a brilliant and gifted young man born into a great destiny beyond his understanding, must travel to the most dangerous planet in the universe to ensure the future of his family and his people. As malevolent forces explode into conflict over the planet's exclusive supply of the most precious resource in existence - a commodity capable of unlocking humanity's greatest potential - only those who can conquer their fear will survive.",
+              "rating": 8.3,
+              "audienceRating": 9,
+              "year": 2021,
+              "tagline": "It begins.",
+              "thumb": "/library/metadata/217/thumb/1798503477",
+              "art": "/library/metadata/217/art/1798503477",
+              "duration": 6000128,
+              "originallyAvailableAt": "2021-09-15",
+              "addedAt": 1798503477,
+              "updatedAt": 1798503477,
+              "audienceRatingImage": "rottentomatoes://image.rating.upright",
+              "hasPremiumExtras": "1",
+              "hasPremiumPrimaryExtra": "1",
+              "ratingImage": "rottentomatoes://image.rating.ripe",
+              "Media": [
+                {
+                  "id": 539,
+                  "duration": 6000128,
+                  "bitrate": 45383,
+                  "width": 128,
+                  "height": 72,
+                  "aspectRatio": 1.78,
+                  "audioChannels": 1,
+                  "audioCodec": "aac",
+                  "videoCodec": "h264",
+                  "videoResolution": "sd",
+                  "container": "mkv",
+                  "audioProfile": "lc",
+                  "videoProfile": "constrained baseline",
+                  "Part": [
+                    {
+                      "id": 539,
+                      "key": "/library/parts/539/1798503474/file.mkv",
+                      "duration": 6000128,
+                      "file": "/data/media/movies-4k/Dune (2021) {tmdb-438631}/Dune (2021) {tmdb-438631}.mkv",
+                      "size": 34037615821,
+                      "audioProfile": "lc",
+                      "container": "mkv",
+                      "videoProfile": "constrained baseline"
+                    }
+                  ]
+                }
+              ],
+              "Image": [
+                {
+                  "alt": "Dune",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/217/thumb/1798503477"
+                },
+                {
+                  "alt": "Dune",
+                  "type": "background",
+                  "url": "/library/metadata/217/art/1798503477"
+                },
+                {
+                  "alt": "Dune",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/217/clearLogo/1798503477"
+                },
+                {
+                  "alt": "Dune",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/217/squareArt/1798503477"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "113338",
+                "topRight": "2a2522",
+                "bottomRight": "2b686d",
+                "bottomLeft": "286165"
+              },
+              "Guid": [
+                {
+                  "id": "imdb://tt1160419"
+                },
+                {
+                  "id": "tmdb://438631"
+                },
+                {
+                  "id": "tvdb://6187"
+                }
+              ],
+              "Genre": [
+                {
+                  "tag": "Science Fiction"
+                },
+                {
+                  "tag": "Action"
+                }
+              ],
+              "Country": [
+                {
+                  "tag": "United States of America"
+                }
+              ],
+              "Director": [
+                {
+                  "tag": "Denis Villeneuve"
+                }
+              ],
+              "Writer": [
+                {
+                  "tag": "Frank Herbert"
+                },
+                {
+                  "tag": "Eric Roth"
+                }
+              ],
+              "Role": [
+                {
+                  "tag": "Timothée Chalamet"
+                },
+                {
+                  "tag": "Rebecca Ferguson"
+                }
+              ]
+            },
+            {
+              "ratingKey": "137",
+              "key": "/library/metadata/137",
+              "guid": "plex://movie/5d77685333f255001e852e11",
+              "slug": "inception-2010",
+              "studio": "Warner Bros. Pictures",
+              "type": "movie",
+              "title": "Inception",
+              "contentRating": "PG-13",
+              "contentRatingAge": 14,
+              "summary": "A burglar specializing in extracting company secrets via dream-sharing methods faces a reverse challenge: to implant an idea within a CEO's mind. However, his sorrowful history threatens to derail the endeavor and put his group at risk.",
+              "rating": 8.6,
+              "audienceRating": 9.1,
+              "viewCount": 1,
+              "lastViewedAt": 1763944223,
+              "year": 2010,
+              "tagline": "Your mind is the scene of the crime.",
+              "thumb": "/library/metadata/137/thumb/1798501302",
+              "art": "/library/metadata/137/art/1798501302",
+              "duration": 6000128,
+              "originallyAvailableAt": "2010-07-14",
+              "addedAt": 1798499374,
+              "updatedAt": 1798501302,
+              "audienceRatingImage": "rottentomatoes://image.rating.upright",
+              "hasPremiumExtras": "1",
+              "hasPremiumPrimaryExtra": "1",
+              "ratingImage": "rottentomatoes://image.rating.ripe",
+              "Media": [
+                {
+                  "id": 373,
+                  "duration": 6000128,
+                  "bitrate": 26342,
+                  "width": 128,
+                  "height": 72,
+                  "aspectRatio": 1.78,
+                  "audioChannels": 1,
+                  "audioCodec": "aac",
+                  "videoCodec": "h264",
+                  "videoResolution": "sd",
+                  "container": "mkv",
+                  "audioProfile": "lc",
+                  "videoProfile": "constrained baseline",
+                  "Part": [
+                    {
+                      "id": 373,
+                      "key": "/library/parts/373/1798499374/file.mkv",
+                      "duration": 6000128,
+                      "file": "/data/media/movies-4k/Inception (2010) {tmdb-27205}/Inception (2010) {tmdb-27205}.mkv",
+                      "size": 19756849562,
+                      "audioProfile": "lc",
+                      "container": "mkv",
+                      "videoProfile": "constrained baseline"
+                    }
+                  ]
+                }
+              ],
+              "Image": [
+                {
+                  "alt": "Inception",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/137/thumb/1798501302"
+                },
+                {
+                  "alt": "Inception",
+                  "type": "background",
+                  "url": "/library/metadata/137/art/1798501302"
+                },
+                {
+                  "alt": "Inception",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/137/clearLogo/1798501302"
+                },
+                {
+                  "alt": "Inception",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/137/squareArt/1798501302"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "113339",
+                "topRight": "1b4850",
+                "bottomRight": "0c2631",
+                "bottomLeft": "133344"
+              },
+              "Guid": [
+                {
+                  "id": "imdb://tt1375666"
+                },
+                {
+                  "id": "tmdb://27205"
+                },
+                {
+                  "id": "tvdb://113"
+                }
+              ],
+              "Genre": [
+                {
+                  "tag": "Adventure"
+                },
+                {
+                  "tag": "Action"
+                }
+              ],
+              "Country": [
+                {
+                  "tag": "United Kingdom"
+                },
+                {
+                  "tag": "United States of America"
+                }
+              ],
+              "Director": [
+                {
+                  "tag": "Christopher Nolan"
+                }
+              ],
+              "Writer": [
+                {
+                  "tag": "Christopher Nolan"
+                }
+              ],
+              "Role": [
+                {
+                  "tag": "Leonardo DiCaprio"
+                },
+                {
+                  "tag": "Joseph Gordon-Levitt"
+                }
+              ]
+            },
+            {
+              "ratingKey": "140",
+              "key": "/library/metadata/140",
+              "guid": "plex://movie/5d7769cefb0d55001f530acd",
+              "slug": "interstellar-2014",
+              "studio": "Legendary Pictures",
+              "type": "movie",
+              "title": "Interstellar",
+              "contentRating": "PG-13",
+              "contentRatingAge": 11,
+              "summary": "In a dystopian future where Earth has become near-uninhabitable, a team of astronauts embark on a mission to find a new home for humanity.",
+              "rating": 7.3,
+              "audienceRating": 8.7,
+              "viewCount": 2,
+              "lastViewedAt": 1798072223,
+              "year": 2014,
+              "tagline": "Mankind was born on Earth. It was never meant to die here.",
+              "thumb": "/library/metadata/140/thumb/1798501302",
+              "art": "/library/metadata/140/art/1798501302",
+              "duration": 6000128,
+              "originallyAvailableAt": "2014-11-05",
+              "addedAt": 1798499374,
+              "updatedAt": 1798501302,
+              "audienceRatingImage": "rottentomatoes://image.rating.upright",
+              "hasPremiumExtras": "1",
+              "hasPremiumPrimaryExtra": "1",
+              "ratingImage": "rottentomatoes://image.rating.ripe",
+              "Media": [
+                {
+                  "id": 380,
+                  "duration": 6000128,
+                  "bitrate": 35647,
+                  "width": 128,
+                  "height": 72,
+                  "aspectRatio": 1.78,
+                  "audioChannels": 1,
+                  "audioCodec": "aac",
+                  "videoCodec": "h264",
+                  "videoResolution": "sd",
+                  "container": "mkv",
+                  "audioProfile": "lc",
+                  "videoProfile": "constrained baseline",
+                  "Part": [
+                    {
+                      "id": 380,
+                      "key": "/library/parts/380/1798499374/file.mkv",
+                      "duration": 6000128,
+                      "file": "/data/media/movies-4k/Interstellar (2014) {tmdb-157336}/Interstellar (2014) {tmdb-157336}.mkv",
+                      "size": 26736171418,
+                      "audioProfile": "lc",
+                      "container": "mkv",
+                      "videoProfile": "constrained baseline"
+                    }
+                  ]
+                }
+              ],
+              "Image": [
+                {
+                  "alt": "Interstellar",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/140/thumb/1798501302"
+                },
+                {
+                  "alt": "Interstellar",
+                  "type": "background",
+                  "url": "/library/metadata/140/art/1798501302"
+                },
+                {
+                  "alt": "Interstellar",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/140/clearLogo/1798501302"
+                },
+                {
+                  "alt": "Interstellar",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/140/squareArt/1798501302"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "12323f",
+                "topRight": "03030f",
+                "bottomRight": "295e78",
+                "bottomLeft": "2d6484"
+              },
+              "Guid": [
+                {
+                  "id": "imdb://tt0816692"
+                },
+                {
+                  "id": "tmdb://157336"
+                },
+                {
+                  "id": "tvdb://131079"
+                }
+              ],
+              "Genre": [
+                {
+                  "tag": "Science Fiction"
+                },
+                {
+                  "tag": "Adventure"
+                }
+              ],
+              "Country": [
+                {
+                  "tag": "United Kingdom"
+                },
+                {
+                  "tag": "United States of America"
+                }
+              ],
+              "Director": [
+                {
+                  "tag": "Christopher Nolan"
+                }
+              ],
+              "Writer": [
+                {
+                  "tag": "Jonathan Nolan"
+                },
+                {
+                  "tag": "Christopher Nolan"
+                }
+              ],
+              "Role": [
+                {
+                  "tag": "Matthew McConaughey"
+                },
+                {
+                  "tag": "Anne Hathaway"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/library/sections/3/all",
+      "query": {
+        "includeGuids": "1",
+        "X-Plex-Container-Size": "500",
+        "X-Plex-Container-Start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "MediaContainer": {
+          "size": 4,
+          "totalSize": 4,
+          "offset": 0,
+          "allowSync": true,
+          "art": "/:/resources/show-fanart.jpg",
+          "identifier": "com.plexapp.plugins.library",
+          "librarySectionID": 3,
+          "librarySectionTitle": "TV Shows",
+          "librarySectionUUID": "f10f69db-d909-4dcd-8e71-e0e1a37a113d",
+          "nocache": true,
+          "thumb": "/:/resources/show.png",
+          "title1": "TV Shows",
+          "title2": "All Shows",
+          "viewGroup": "show",
+          "viewMode": 65592,
+          "Metadata": [
+            {
+              "ratingKey": "278",
+              "key": "/library/metadata/278/children",
+              "guid": "plex://show/5d9c083402391c001f583d09",
+              "slug": "breaking-bad",
+              "studio": "Sony Pictures Television",
+              "type": "show",
+              "title": "Breaking Bad",
+              "contentRating": "TV-MA",
+              "contentRatingAge": 17,
+              "summary": "Walter White, a New Mexico chemistry teacher, is diagnosed with Stage III cancer and given a prognosis of only two years left to live. He becomes filled with a sense of fearlessness and an unrelenting desire to secure his family's financial future at any cost as he enters the dangerous world of drugs and crime.",
+              "index": 1,
+              "audienceRating": 9,
+              "viewCount": 2,
+              "lastViewedAt": 1755390623,
+              "year": 2008,
+              "tagline": "In the no-holds-barred world of Walt White, the end justifies the extreme. (season 2)",
+              "thumb": "/library/metadata/278/thumb/1798504183",
+              "art": "/library/metadata/278/art/1798504183",
+              "theme": "/library/metadata/278/theme/1798504183",
+              "duration": 2880000,
+              "originallyAvailableAt": "2008-01-20",
+              "leafCount": 5,
+              "viewedLeafCount": 2,
+              "childCount": 2,
+              "addedAt": 1798504182,
+              "updatedAt": 1798504183,
+              "audienceRatingImage": "themoviedb://image.rating",
+              "hasPremiumPrimaryExtra": "1",
+              "primaryExtraKey": "/library/metadata/286",
+              "Image": [
+                {
+                  "alt": "Breaking Bad",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/278/thumb/1798504183"
+                },
+                {
+                  "alt": "Breaking Bad",
+                  "type": "background",
+                  "url": "/library/metadata/278/art/1798504183"
+                },
+                {
+                  "alt": "Breaking Bad",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/278/clearLogo/1798504183"
+                },
+                {
+                  "alt": "Breaking Bad",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/278/squareArt/1798504183"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "113436",
+                "topRight": "2b686e",
+                "bottomRight": "553513",
+                "bottomLeft": "9f332a"
+              },
+              "Guid": [
+                {
+                  "id": "imdb://tt0903747"
+                },
+                {
+                  "id": "tmdb://1396"
+                },
+                {
+                  "id": "tvdb://81189"
+                }
+              ],
+              "Genre": [
+                {
+                  "tag": "Drama"
+                },
+                {
+                  "tag": "Crime"
+                }
+              ],
+              "Country": [
+                {
+                  "tag": "United States of America"
+                }
+              ],
+              "Role": [
+                {
+                  "tag": "Bryan Cranston"
+                },
+                {
+                  "tag": "Aaron Paul"
+                }
+              ]
+            },
+            {
+              "ratingKey": "186",
+              "key": "/library/metadata/186/children",
+              "guid": "plex://show/5d9c08f708fddd001f2a4fa8",
+              "slug": "chernobyl",
+              "studio": "SISTER",
+              "type": "show",
+              "title": "Chernobyl",
+              "contentRating": "TV-MA",
+              "contentRatingAge": 16,
+              "summary": "In April 1986, the city of Chernobyl in the Soviet Union suffers one of the worst nuclear disasters in the history of mankind. Consequently, many heroes put their lives on the line in the following days, weeks and months.",
+              "index": 1,
+              "audienceRating": 8.7,
+              "viewCount": 3,
+              "lastViewedAt": 1772757023,
+              "year": 2019,
+              "tagline": "What is the cost of lies?",
+              "thumb": "/library/metadata/186/thumb/1798501304",
+              "art": "/library/metadata/186/art/1798501304",
+              "theme": "/library/metadata/186/theme/1798501304",
+              "duration": 3600000,
+              "originallyAvailableAt": "2019-05-06",
+              "leafCount": 5,
+              "viewedLeafCount": 3,
+              "childCount": 1,
+              "addedAt": 1798501303,
+              "updatedAt": 1798501304,
+              "audienceRatingImage": "themoviedb://image.rating",
+              "hasPremiumExtras": "1",
+              "hasPremiumPrimaryExtra": "1",
+              "primaryExtraKey": "/library/metadata/204",
+              "Image": [
+                {
+                  "alt": "Chernobyl",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/186/thumb/1798501304"
+                },
+                {
+                  "alt": "Chernobyl",
+                  "type": "background",
+                  "url": "/library/metadata/186/art/1798501304"
+                },
+                {
+                  "alt": "Chernobyl",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/186/clearLogo/1798501304"
+                },
+                {
+                  "alt": "Chernobyl",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/186/squareArt/1798501304"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "113339",
+                "topRight": "13363f",
+                "bottomRight": "21535a",
+                "bottomLeft": "12353b"
+              },
+              "Guid": [
+                {
+                  "id": "imdb://tt7366338"
+                },
+                {
+                  "id": "tmdb://87108"
+                },
+                {
+                  "id": "tvdb://360893"
+                }
+              ],
+              "Genre": [
+                {
+                  "tag": "Drama"
+                },
+                {
+                  "tag": "History"
+                }
+              ],
+              "Country": [
+                {
+                  "tag": "United States of America"
+                }
+              ],
+              "Role": [
+                {
+                  "tag": "Jared Harris"
+                },
+                {
+                  "tag": "Stellan Skarsgård"
+                }
+              ]
+            },
+            {
+              "ratingKey": "199",
+              "key": "/library/metadata/199/children",
+              "guid": "plex://show/5d9c0873ef619b002047fda0",
+              "slug": "the-office-us",
+              "studio": "Universal Television",
+              "type": "show",
+              "title": "The Office (US)",
+              "titleSort": "Office (US)",
+              "contentRating": "TV-14",
+              "contentRatingAge": 14,
+              "summary": "A mediocre paper company in the hands of Scranton, PA branch manager Michael Scott. This mockumentary follows the everyday lives of the manager and the employees he \"manages.\" The crew follows the employees around 24/7 and captures their quite humorous and bizarre encounters as they will do what it takes to keep the company thriving.",
+              "index": 1,
+              "audienceRating": 8.6,
+              "year": 2005,
+              "tagline": "A comedy for anyone whose boss is an idiot.",
+              "thumb": "/library/metadata/199/thumb/1798501304",
+              "art": "/library/metadata/199/art/1798501304",
+              "theme": "/library/metadata/199/theme/1798501304",
+              "duration": 1320000,
+              "originallyAvailableAt": "2005-03-24",
+              "leafCount": 3,
+              "viewedLeafCount": 0,
+              "childCount": 1,
+              "addedAt": 1798501303,
+              "updatedAt": 1798501304,
+              "audienceRatingImage": "themoviedb://image.rating",
+              "Image": [
+                {
+                  "alt": "The Office (US)",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/199/thumb/1798501304"
+                },
+                {
+                  "alt": "The Office (US)",
+                  "type": "background",
+                  "url": "/library/metadata/199/art/1798501304"
+                },
+                {
+                  "alt": "The Office (US)",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/199/clearLogo/1798501304"
+                },
+                {
+                  "alt": "The Office (US)",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/199/squareArt/1798501304"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "05314b",
+                "topRight": "2a5880",
+                "bottomRight": "8f4437",
+                "bottomLeft": "6c3e21"
+              },
+              "Guid": [
+                {
+                  "id": "imdb://tt0386676"
+                },
+                {
+                  "id": "tmdb://2316"
+                },
+                {
+                  "id": "tvdb://73244"
+                }
+              ],
+              "Genre": [
+                {
+                  "tag": "Comedy"
+                }
+              ],
+              "Country": [
+                {
+                  "tag": "United States of America"
+                }
+              ],
+              "Role": [
+                {
+                  "tag": "Rainn Wilson"
+                },
+                {
+                  "tag": "John Krasinski"
+                }
+              ]
+            },
+            {
+              "ratingKey": "262",
+              "key": "/library/metadata/262/children",
+              "guid": "plex://show/5e1622d34f2292003e91314a",
+              "slug": "severance",
+              "studio": "Endeavor Content",
+              "type": "show",
+              "title": "Severance",
+              "contentRating": "TV-MA",
+              "contentRatingAge": 15,
+              "summary": "Mark leads a team of office workers whose memories have been surgically divided between their work and personal lives. When a mysterious colleague appears outside of work, it begins a journey to discover the truth about their jobs.",
+              "index": 1,
+              "audienceRating": 8.4,
+              "year": 2022,
+              "thumb": "/library/metadata/262/thumb/1798503477",
+              "art": "/library/metadata/262/art/1798503477",
+              "theme": "/library/metadata/262/theme/1798503477",
+              "duration": 3000000,
+              "originallyAvailableAt": "2022-02-18",
+              "leafCount": 2,
+              "viewedLeafCount": 0,
+              "childCount": 1,
+              "addedAt": 1798503477,
+              "updatedAt": 1798503477,
+              "audienceRatingImage": "themoviedb://image.rating",
+              "hasPremiumPrimaryExtra": "1",
+              "primaryExtraKey": "/library/metadata/277",
+              "Image": [
+                {
+                  "alt": "Severance",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/262/thumb/1798503477"
+                },
+                {
+                  "alt": "Severance",
+                  "type": "background",
+                  "url": "/library/metadata/262/art/1798503477"
+                },
+                {
+                  "alt": "Severance",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/262/clearLogo/1798503477"
+                },
+                {
+                  "alt": "Severance",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/262/squareArt/1798503477"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "123142",
+                "topRight": "13658c",
+                "bottomRight": "0a2e4f",
+                "bottomLeft": "071b25"
+              },
+              "Guid": [
+                {
+                  "id": "imdb://tt11280740"
+                },
+                {
+                  "id": "tmdb://95396"
+                },
+                {
+                  "id": "tvdb://371980"
+                }
+              ],
+              "Genre": [
+                {
+                  "tag": "Drama"
+                },
+                {
+                  "tag": "Science Fiction"
+                }
+              ],
+              "Country": [
+                {
+                  "tag": "United States of America"
+                }
+              ],
+              "Role": [
+                {
+                  "tag": "Adam Scott"
+                },
+                {
+                  "tag": "Britt Lower"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/library/metadata/210",
+      "query": {},
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "MediaContainer": {
+          "size": 1,
+          "allowSync": true,
+          "identifier": "com.plexapp.plugins.library",
+          "librarySectionID": 1,
+          "librarySectionTitle": "Movies",
+          "librarySectionUUID": "c5961237-955f-4cca-98db-de0ac5e7ba2f",
+          "Metadata": [
+            {
+              "ratingKey": "210",
+              "key": "/library/metadata/210",
+              "guid": "plex://movie/5d776b83fb0d55001f56a04b",
+              "slug": "arrival-2016",
+              "studio": "FilmNation Entertainment",
+              "type": "movie",
+              "title": "Arrival",
+              "librarySectionTitle": "Movies",
+              "librarySectionID": 1,
+              "librarySectionKey": "/library/sections/1",
+              "contentRating": "PG-13",
+              "contentRatingAge": 11,
+              "summary": "Linguist Louise Banks leads a team of investigators when gigantic spaceships touch down around the world. As nations teeter on the verge of global war, Banks and her crew must find a way to communicate with the extraterrestrial visitors.",
+              "rating": 9.4,
+              "audienceRating": 8.3,
+              "year": 2016,
+              "tagline": "Why are they here?",
+              "thumb": "/library/metadata/210/thumb/1798503477",
+              "art": "/library/metadata/210/art/1798503477",
+              "duration": 6000128,
+              "originallyAvailableAt": "2016-11-10",
+              "addedAt": 1798503476,
+              "updatedAt": 1798503477,
+              "audienceRatingImage": "rottentomatoes://image.rating.upright",
+              "hasPremiumExtras": "1",
+              "hasPremiumPrimaryExtra": "1",
+              "ratingImage": "rottentomatoes://image.rating.ripe",
+              "Media": [
+                {
+                  "id": 523,
+                  "duration": 6000128,
+                  "bitrate": 3436,
+                  "width": 128,
+                  "height": 72,
+                  "aspectRatio": 1.78,
+                  "audioChannels": 1,
+                  "audioCodec": "aac",
+                  "videoCodec": "h264",
+                  "videoResolution": "sd",
+                  "container": "mkv",
+                  "audioProfile": "lc",
+                  "videoProfile": "constrained baseline",
+                  "Part": [
+                    {
+                      "id": 523,
+                      "key": "/library/parts/523/1798503474/file.mkv",
+                      "duration": 6000128,
+                      "file": "/data/media/movies/Arrival (2016) {tmdb-329865}/Arrival (2016) {tmdb-329865}.mkv",
+                      "size": 2576980378,
+                      "audioProfile": "lc",
+                      "container": "mkv",
+                      "videoProfile": "constrained baseline",
+                      "Stream": [
+                        {
+                          "id": 1045,
+                          "streamType": 1,
+                          "codec": "h264",
+                          "index": 0,
+                          "bitrate": 3436,
+                          "language": "English",
+                          "languageTag": "en",
+                          "languageCode": "eng",
+                          "bitDepth": 8,
+                          "chromaLocation": "left",
+                          "chromaSubsampling": "4:2:0",
+                          "codedHeight": 80,
+                          "codedWidth": 128,
+                          "colorRange": "tv",
+                          "frameRate": 1,
+                          "hasScalingMatrix": false,
+                          "height": 72,
+                          "level": 10,
+                          "profile": "constrained baseline",
+                          "refFrames": 1,
+                          "scanType": "progressive",
+                          "width": 128,
+                          "displayTitle": "SD",
+                          "extendedDisplayTitle": "SD (H.264 Constrained Baseline)"
+                        },
+                        {
+                          "id": 1046,
+                          "streamType": 2,
+                          "selected": true,
+                          "codec": "aac",
+                          "index": 1,
+                          "channels": 1,
+                          "language": "English",
+                          "languageTag": "en",
+                          "languageCode": "eng",
+                          "audioChannelLayout": "mono",
+                          "profile": "lc",
+                          "samplingRate": 8000,
+                          "displayTitle": "English (AAC Mono)",
+                          "extendedDisplayTitle": "English (AAC Mono)"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "Image": [
+                {
+                  "alt": "Arrival",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/210/thumb/1798503477"
+                },
+                {
+                  "alt": "Arrival",
+                  "type": "background",
+                  "url": "/library/metadata/210/art/1798503477"
+                },
+                {
+                  "alt": "Arrival",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/210/clearLogo/1798503477"
+                },
+                {
+                  "alt": "Arrival",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/210/squareArt/1798503477"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "192224",
+                "topRight": "30150a",
+                "bottomRight": "242a2c",
+                "bottomLeft": "565955"
+              },
+              "Genre": [
+                {
+                  "id": 6,
+                  "filter": "genre=6",
+                  "tag": "Science Fiction"
+                },
+                {
+                  "id": 7,
+                  "filter": "genre=7",
+                  "tag": "Drama"
+                },
+                {
+                  "id": 8,
+                  "filter": "genre=8",
+                  "tag": "Mystery"
+                }
+              ],
+              "Country": [
+                {
+                  "id": 91,
+                  "filter": "country=91",
+                  "tag": "United States of America"
+                }
+              ],
+              "Guid": [
+                {
+                  "id": "imdb://tt2543164"
+                },
+                {
+                  "id": "tmdb://329865"
+                },
+                {
+                  "id": "tvdb://219"
+                }
+              ],
+              "Rating": [
+                {
+                  "image": "imdb://image.rating",
+                  "value": 7.9,
+                  "type": "audience"
+                },
+                {
+                  "image": "rottentomatoes://image.rating.ripe",
+                  "value": 9.4,
+                  "type": "critic"
+                },
+                {
+                  "image": "rottentomatoes://image.rating.upright",
+                  "value": 8.3,
+                  "type": "audience"
+                },
+                {
+                  "image": "themoviedb://image.rating",
+                  "value": 7.6,
+                  "type": "audience"
+                }
+              ],
+              "Director": [
+                {
+                  "id": 9,
+                  "filter": "director=9",
+                  "tag": "Denis Villeneuve",
+                  "tagKey": "5d77684954c0f0001f305b2b",
+                  "thumb": "https://metadata-static.plex.tv/3/people/350bbfe1ef2b9b3d99920bd947eae703.jpg"
+                }
+              ],
+              "Writer": [
+                {
+                  "id": 10,
+                  "filter": "writer=10",
+                  "tag": "Ted Chiang",
+                  "tagKey": "5d7770df81ba41001faf9c66",
+                  "thumb": "https://metadata-static.plex.tv/b/people/bf69d3d912e38e52cf04160b5ab7b3cc.jpg"
+                },
+                {
+                  "id": 11,
+                  "filter": "writer=11",
+                  "tag": "Eric Heisserer",
+                  "tagKey": "5d77684c880197001ec975ff",
+                  "thumb": "https://metadata-static.plex.tv/d/people/d6b96b9500fe9b46d822883941123e88.jpg"
+                }
+              ],
+              "Role": [
+                {
+                  "id": 13,
+                  "filter": "actor=13",
+                  "tag": "Amy Adams",
+                  "tagKey": "5d7768273c3c2a001fbcb1e8",
+                  "role": "Louise Banks",
+                  "thumb": "https://metadata-static.plex.tv/1/people/14cc99fc2e984b5c7d887737a1ec1de6.jpg"
+                },
+                {
+                  "id": 14,
+                  "filter": "actor=14",
+                  "tag": "Jeremy Renner",
+                  "tagKey": "5d77682a3c3c2a001fbcbd6c",
+                  "role": "Ian Donnelly",
+                  "thumb": "https://metadata-static.plex.tv/d/people/d072367bde7406e796221bd7059331e2.jpg"
+                }
+              ],
+              "Producer": [
+                {
+                  "id": 85,
+                  "filter": "producer=85",
+                  "tag": "Shawn Levy",
+                  "tagKey": "5d77682a151a60001f24b483",
+                  "thumb": "https://metadata-static.plex.tv/6/people/6f7f5113f3f7338a8fc2214768d438b4.jpg"
+                },
+                {
+                  "id": 86,
+                  "filter": "producer=86",
+                  "tag": "Karen Lunder",
+                  "tagKey": "5d776b83fb0d55001f56a076",
+                  "thumb": "https://metadata-static.plex.tv/4/people/4f33105f63fe801ccaa292915c84363c.jpg"
+                }
+              ],
+              "CommonSenseMedia": [
+                {
+                  "id": 124,
+                  "oneLiner": "Great, deeply thoughtful, compassionate sci-fi tale.",
+                  "AgeRating": [
+                    {
+                      "type": "official",
+                      "rating": 5,
+                      "age": 11
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/library/metadata/50",
+      "query": {},
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "MediaContainer": {
+          "size": 1,
+          "allowSync": true,
+          "identifier": "com.plexapp.plugins.library",
+          "librarySectionID": 1,
+          "librarySectionTitle": "Movies",
+          "librarySectionUUID": "c5961237-955f-4cca-98db-de0ac5e7ba2f",
+          "Metadata": [
+            {
+              "ratingKey": "50",
+              "key": "/library/metadata/50",
+              "guid": "plex://movie/5d7769cefb0d55001f530acd",
+              "slug": "interstellar-2014",
+              "studio": "Legendary Pictures",
+              "type": "movie",
+              "title": "Interstellar",
+              "librarySectionTitle": "Movies",
+              "librarySectionID": 1,
+              "librarySectionKey": "/library/sections/1",
+              "contentRating": "PG-13",
+              "contentRatingAge": 11,
+              "summary": "In a dystopian future where Earth has become near-uninhabitable, a team of astronauts embark on a mission to find a new home for humanity.",
+              "rating": 7.3,
+              "audienceRating": 8.7,
+              "viewCount": 2,
+              "lastViewedAt": 1798072223,
+              "year": 2014,
+              "tagline": "Mankind was born on Earth. It was never meant to die here.",
+              "thumb": "/library/metadata/50/thumb/1798501302",
+              "art": "/library/metadata/50/art/1798501302",
+              "duration": 6000128,
+              "originallyAvailableAt": "2014-11-05",
+              "addedAt": 1798499374,
+              "updatedAt": 1798501302,
+              "audienceRatingImage": "rottentomatoes://image.rating.upright",
+              "hasPremiumExtras": "1",
+              "hasPremiumPrimaryExtra": "1",
+              "ratingImage": "rottentomatoes://image.rating.ripe",
+              "Media": [
+                {
+                  "id": 138,
+                  "duration": 6000128,
+                  "bitrate": 4581,
+                  "width": 128,
+                  "height": 72,
+                  "aspectRatio": 1.78,
+                  "audioChannels": 1,
+                  "audioCodec": "aac",
+                  "videoCodec": "h264",
+                  "videoResolution": "sd",
+                  "container": "mkv",
+                  "audioProfile": "lc",
+                  "videoProfile": "constrained baseline",
+                  "Part": [
+                    {
+                      "id": 138,
+                      "key": "/library/parts/138/1798499374/file.mkv",
+                      "duration": 6000128,
+                      "file": "/data/media/movies/Interstellar (2014) {tmdb-157336}/Interstellar (2014) {tmdb-157336}.mkv",
+                      "size": 3435973837,
+                      "audioProfile": "lc",
+                      "container": "mkv",
+                      "videoProfile": "constrained baseline",
+                      "Stream": [
+                        {
+                          "id": 341,
+                          "streamType": 1,
+                          "codec": "h264",
+                          "index": 0,
+                          "bitrate": 4581,
+                          "language": "English",
+                          "languageTag": "en",
+                          "languageCode": "eng",
+                          "bitDepth": 8,
+                          "chromaLocation": "left",
+                          "chromaSubsampling": "4:2:0",
+                          "codedHeight": 80,
+                          "codedWidth": 128,
+                          "colorRange": "tv",
+                          "frameRate": 1,
+                          "hasScalingMatrix": false,
+                          "height": 72,
+                          "level": 10,
+                          "profile": "constrained baseline",
+                          "refFrames": 1,
+                          "scanType": "progressive",
+                          "width": 128,
+                          "displayTitle": "SD",
+                          "extendedDisplayTitle": "SD (H.264 Constrained Baseline)"
+                        },
+                        {
+                          "id": 342,
+                          "streamType": 2,
+                          "selected": true,
+                          "codec": "aac",
+                          "index": 1,
+                          "channels": 1,
+                          "language": "English",
+                          "languageTag": "en",
+                          "languageCode": "eng",
+                          "audioChannelLayout": "mono",
+                          "profile": "lc",
+                          "samplingRate": 8000,
+                          "displayTitle": "English (AAC Mono)",
+                          "extendedDisplayTitle": "English (AAC Mono)"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "Image": [
+                {
+                  "alt": "Interstellar",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/50/thumb/1798501302"
+                },
+                {
+                  "alt": "Interstellar",
+                  "type": "background",
+                  "url": "/library/metadata/50/art/1798501302"
+                },
+                {
+                  "alt": "Interstellar",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/50/clearLogo/1798501302"
+                },
+                {
+                  "alt": "Interstellar",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/50/squareArt/1798501302"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "12323f",
+                "topRight": "03030f",
+                "bottomRight": "295e78",
+                "bottomLeft": "2d6484"
+              },
+              "Genre": [
+                {
+                  "id": 6,
+                  "filter": "genre=6",
+                  "tag": "Science Fiction"
+                },
+                {
+                  "id": 197,
+                  "filter": "genre=197",
+                  "tag": "Adventure"
+                },
+                {
+                  "id": 7,
+                  "filter": "genre=7",
+                  "tag": "Drama"
+                }
+              ],
+              "Country": [
+                {
+                  "id": 174,
+                  "filter": "country=174",
+                  "tag": "United Kingdom"
+                },
+                {
+                  "id": 91,
+                  "filter": "country=91",
+                  "tag": "United States of America"
+                }
+              ],
+              "Guid": [
+                {
+                  "id": "imdb://tt0816692"
+                },
+                {
+                  "id": "tmdb://157336"
+                },
+                {
+                  "id": "tvdb://131079"
+                }
+              ],
+              "Rating": [
+                {
+                  "image": "imdb://image.rating",
+                  "value": 8.7,
+                  "type": "audience"
+                },
+                {
+                  "image": "rottentomatoes://image.rating.ripe",
+                  "value": 7.3,
+                  "type": "critic"
+                },
+                {
+                  "image": "rottentomatoes://image.rating.upright",
+                  "value": 8.7,
+                  "type": "audience"
+                },
+                {
+                  "image": "themoviedb://image.rating",
+                  "value": 8.5,
+                  "type": "audience"
+                }
+              ],
+              "Director": [
+                {
+                  "id": 199,
+                  "filter": "director=199",
+                  "tag": "Christopher Nolan",
+                  "tagKey": "5d776825880197001ec9038e",
+                  "thumb": "https://metadata-static.plex.tv/8/people/8342cce177f97a63c515614487c12933.jpg"
+                }
+              ],
+              "Writer": [
+                {
+                  "id": 398,
+                  "filter": "writer=398",
+                  "tag": "Jonathan Nolan",
+                  "tagKey": "5d7768267e9a3c0020c6aa9c",
+                  "thumb": "https://metadata-static.plex.tv/8/people/80fc5749db289387a488994ce99fe6bb.jpg"
+                },
+                {
+                  "id": 200,
+                  "filter": "writer=200",
+                  "tag": "Christopher Nolan",
+                  "tagKey": "5d776825880197001ec9038e",
+                  "thumb": "https://metadata-static.plex.tv/8/people/8342cce177f97a63c515614487c12933.jpg"
+                }
+              ],
+              "Role": [
+                {
+                  "id": 399,
+                  "filter": "actor=399",
+                  "tag": "Matthew McConaughey",
+                  "tagKey": "5d7768287e9a3c0020c6adeb",
+                  "role": "Cooper",
+                  "thumb": "https://metadata-static.plex.tv/b/people/b604d520903d1d1f445458008ab9d1f3.jpg"
+                },
+                {
+                  "id": 400,
+                  "filter": "actor=400",
+                  "tag": "Anne Hathaway",
+                  "tagKey": "5d776825eb5d26001f1dd128",
+                  "role": "Brand",
+                  "thumb": "https://metadata-static.plex.tv/0/people/0bf60167ad034e98cb131192a3990c28.jpg"
+                }
+              ],
+              "Producer": [
+                {
+                  "id": 434,
+                  "filter": "producer=434",
+                  "tag": "Lynda Obst",
+                  "tagKey": "5d77682654c0f0001f301ba2",
+                  "thumb": "https://metadata-static.plex.tv/e/people/ef4e780661994e7725a4aefca8e94008.jpg"
+                },
+                {
+                  "id": 253,
+                  "filter": "producer=253",
+                  "tag": "Christopher Nolan",
+                  "tagKey": "5d776825880197001ec9038e",
+                  "thumb": "https://metadata-static.plex.tv/8/people/8342cce177f97a63c515614487c12933.jpg"
+                }
+              ],
+              "CommonSenseMedia": [
+                {
+                  "id": 124,
+                  "oneLiner": "Ambitious intergalactic drama focuses on a father's promise.",
+                  "AgeRating": [
+                    {
+                      "type": "official",
+                      "rating": 3,
+                      "age": 11
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/library/metadata/140",
+      "query": {},
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "MediaContainer": {
+          "size": 1,
+          "allowSync": true,
+          "identifier": "com.plexapp.plugins.library",
+          "librarySectionID": 2,
+          "librarySectionTitle": "Movies 4K",
+          "librarySectionUUID": "2b5d3b33-a374-484e-be8b-e6186b3fcb81",
+          "Metadata": [
+            {
+              "ratingKey": "140",
+              "key": "/library/metadata/140",
+              "guid": "plex://movie/5d7769cefb0d55001f530acd",
+              "slug": "interstellar-2014",
+              "studio": "Legendary Pictures",
+              "type": "movie",
+              "title": "Interstellar",
+              "librarySectionTitle": "Movies 4K",
+              "librarySectionID": 2,
+              "librarySectionKey": "/library/sections/2",
+              "contentRating": "PG-13",
+              "contentRatingAge": 11,
+              "summary": "In a dystopian future where Earth has become near-uninhabitable, a team of astronauts embark on a mission to find a new home for humanity.",
+              "rating": 7.3,
+              "audienceRating": 8.7,
+              "viewCount": 2,
+              "lastViewedAt": 1798072223,
+              "year": 2014,
+              "tagline": "Mankind was born on Earth. It was never meant to die here.",
+              "thumb": "/library/metadata/140/thumb/1798501302",
+              "art": "/library/metadata/140/art/1798501302",
+              "duration": 6000128,
+              "originallyAvailableAt": "2014-11-05",
+              "addedAt": 1798499374,
+              "updatedAt": 1798501302,
+              "audienceRatingImage": "rottentomatoes://image.rating.upright",
+              "hasPremiumExtras": "1",
+              "hasPremiumPrimaryExtra": "1",
+              "ratingImage": "rottentomatoes://image.rating.ripe",
+              "Media": [
+                {
+                  "id": 380,
+                  "duration": 6000128,
+                  "bitrate": 35647,
+                  "width": 128,
+                  "height": 72,
+                  "aspectRatio": 1.78,
+                  "audioChannels": 1,
+                  "audioCodec": "aac",
+                  "videoCodec": "h264",
+                  "videoResolution": "sd",
+                  "container": "mkv",
+                  "audioProfile": "lc",
+                  "videoProfile": "constrained baseline",
+                  "Part": [
+                    {
+                      "id": 380,
+                      "key": "/library/parts/380/1798499374/file.mkv",
+                      "duration": 6000128,
+                      "file": "/data/media/movies-4k/Interstellar (2014) {tmdb-157336}/Interstellar (2014) {tmdb-157336}.mkv",
+                      "size": 26736171418,
+                      "audioProfile": "lc",
+                      "container": "mkv",
+                      "videoProfile": "constrained baseline",
+                      "Stream": [
+                        {
+                          "id": 759,
+                          "streamType": 1,
+                          "codec": "h264",
+                          "index": 0,
+                          "bitrate": 35647,
+                          "language": "English",
+                          "languageTag": "en",
+                          "languageCode": "eng",
+                          "bitDepth": 8,
+                          "chromaLocation": "left",
+                          "chromaSubsampling": "4:2:0",
+                          "codedHeight": 80,
+                          "codedWidth": 128,
+                          "colorRange": "tv",
+                          "frameRate": 1,
+                          "hasScalingMatrix": false,
+                          "height": 72,
+                          "level": 10,
+                          "profile": "constrained baseline",
+                          "refFrames": 1,
+                          "scanType": "progressive",
+                          "width": 128,
+                          "displayTitle": "SD",
+                          "extendedDisplayTitle": "SD (H.264 Constrained Baseline)"
+                        },
+                        {
+                          "id": 760,
+                          "streamType": 2,
+                          "selected": true,
+                          "codec": "aac",
+                          "index": 1,
+                          "channels": 1,
+                          "language": "English",
+                          "languageTag": "en",
+                          "languageCode": "eng",
+                          "audioChannelLayout": "mono",
+                          "profile": "lc",
+                          "samplingRate": 8000,
+                          "displayTitle": "English (AAC Mono)",
+                          "extendedDisplayTitle": "English (AAC Mono)"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "Image": [
+                {
+                  "alt": "Interstellar",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/140/thumb/1798501302"
+                },
+                {
+                  "alt": "Interstellar",
+                  "type": "background",
+                  "url": "/library/metadata/140/art/1798501302"
+                },
+                {
+                  "alt": "Interstellar",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/140/clearLogo/1798501302"
+                },
+                {
+                  "alt": "Interstellar",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/140/squareArt/1798501302"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "12323f",
+                "topRight": "03030f",
+                "bottomRight": "295e78",
+                "bottomLeft": "2d6484"
+              },
+              "Genre": [
+                {
+                  "id": 6,
+                  "filter": "genre=6",
+                  "tag": "Science Fiction"
+                },
+                {
+                  "id": 197,
+                  "filter": "genre=197",
+                  "tag": "Adventure"
+                },
+                {
+                  "id": 7,
+                  "filter": "genre=7",
+                  "tag": "Drama"
+                }
+              ],
+              "Country": [
+                {
+                  "id": 174,
+                  "filter": "country=174",
+                  "tag": "United Kingdom"
+                },
+                {
+                  "id": 91,
+                  "filter": "country=91",
+                  "tag": "United States of America"
+                }
+              ],
+              "Guid": [
+                {
+                  "id": "imdb://tt0816692"
+                },
+                {
+                  "id": "tmdb://157336"
+                },
+                {
+                  "id": "tvdb://131079"
+                }
+              ],
+              "Rating": [
+                {
+                  "image": "imdb://image.rating",
+                  "value": 8.7,
+                  "type": "audience"
+                },
+                {
+                  "image": "rottentomatoes://image.rating.ripe",
+                  "value": 7.3,
+                  "type": "critic"
+                },
+                {
+                  "image": "rottentomatoes://image.rating.upright",
+                  "value": 8.7,
+                  "type": "audience"
+                },
+                {
+                  "image": "themoviedb://image.rating",
+                  "value": 8.5,
+                  "type": "audience"
+                }
+              ],
+              "Director": [
+                {
+                  "id": 199,
+                  "filter": "director=199",
+                  "tag": "Christopher Nolan",
+                  "tagKey": "5d776825880197001ec9038e",
+                  "thumb": "https://metadata-static.plex.tv/8/people/8342cce177f97a63c515614487c12933.jpg"
+                }
+              ],
+              "Writer": [
+                {
+                  "id": 398,
+                  "filter": "writer=398",
+                  "tag": "Jonathan Nolan",
+                  "tagKey": "5d7768267e9a3c0020c6aa9c",
+                  "thumb": "https://metadata-static.plex.tv/8/people/80fc5749db289387a488994ce99fe6bb.jpg"
+                },
+                {
+                  "id": 200,
+                  "filter": "writer=200",
+                  "tag": "Christopher Nolan",
+                  "tagKey": "5d776825880197001ec9038e",
+                  "thumb": "https://metadata-static.plex.tv/8/people/8342cce177f97a63c515614487c12933.jpg"
+                }
+              ],
+              "Role": [
+                {
+                  "id": 399,
+                  "filter": "actor=399",
+                  "tag": "Matthew McConaughey",
+                  "tagKey": "5d7768287e9a3c0020c6adeb",
+                  "role": "Cooper",
+                  "thumb": "https://metadata-static.plex.tv/b/people/b604d520903d1d1f445458008ab9d1f3.jpg"
+                },
+                {
+                  "id": 400,
+                  "filter": "actor=400",
+                  "tag": "Anne Hathaway",
+                  "tagKey": "5d776825eb5d26001f1dd128",
+                  "role": "Brand",
+                  "thumb": "https://metadata-static.plex.tv/0/people/0bf60167ad034e98cb131192a3990c28.jpg"
+                }
+              ],
+              "Producer": [
+                {
+                  "id": 434,
+                  "filter": "producer=434",
+                  "tag": "Lynda Obst",
+                  "tagKey": "5d77682654c0f0001f301ba2",
+                  "thumb": "https://metadata-static.plex.tv/e/people/ef4e780661994e7725a4aefca8e94008.jpg"
+                },
+                {
+                  "id": 253,
+                  "filter": "producer=253",
+                  "tag": "Christopher Nolan",
+                  "tagKey": "5d776825880197001ec9038e",
+                  "thumb": "https://metadata-static.plex.tv/8/people/8342cce177f97a63c515614487c12933.jpg"
+                }
+              ],
+              "CommonSenseMedia": [
+                {
+                  "id": 124,
+                  "oneLiner": "Ambitious intergalactic drama focuses on a father's promise.",
+                  "AgeRating": [
+                    {
+                      "type": "official",
+                      "rating": 3,
+                      "age": 11
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/library/metadata/278",
+      "query": {},
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "MediaContainer": {
+          "size": 1,
+          "allowSync": true,
+          "identifier": "com.plexapp.plugins.library",
+          "librarySectionID": 3,
+          "librarySectionTitle": "TV Shows",
+          "librarySectionUUID": "f10f69db-d909-4dcd-8e71-e0e1a37a113d",
+          "Metadata": [
+            {
+              "ratingKey": "278",
+              "key": "/library/metadata/278/children",
+              "guid": "plex://show/5d9c083402391c001f583d09",
+              "slug": "breaking-bad",
+              "studio": "Sony Pictures Television",
+              "type": "show",
+              "title": "Breaking Bad",
+              "librarySectionTitle": "TV Shows",
+              "librarySectionID": 3,
+              "librarySectionKey": "/library/sections/3",
+              "contentRating": "TV-MA",
+              "contentRatingAge": 17,
+              "summary": "Walter White, a New Mexico chemistry teacher, is diagnosed with Stage III cancer and given a prognosis of only two years left to live. He becomes filled with a sense of fearlessness and an unrelenting desire to secure his family's financial future at any cost as he enters the dangerous world of drugs and crime.",
+              "index": 1,
+              "audienceRating": 9,
+              "viewCount": 2,
+              "lastViewedAt": 1755390623,
+              "year": 2008,
+              "tagline": "In the no-holds-barred world of Walt White, the end justifies the extreme. (season 2)",
+              "thumb": "/library/metadata/278/thumb/1798504183",
+              "art": "/library/metadata/278/art/1798504183",
+              "theme": "/library/metadata/278/theme/1798504183",
+              "duration": 2880000,
+              "originallyAvailableAt": "2008-01-20",
+              "leafCount": 5,
+              "viewedLeafCount": 2,
+              "childCount": 2,
+              "addedAt": 1798504182,
+              "updatedAt": 1798504183,
+              "audienceRatingImage": "themoviedb://image.rating",
+              "hasPremiumPrimaryExtra": "1",
+              "primaryExtraKey": "/library/metadata/286",
+              "Image": [
+                {
+                  "alt": "Breaking Bad",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/278/thumb/1798504183"
+                },
+                {
+                  "alt": "Breaking Bad",
+                  "type": "background",
+                  "url": "/library/metadata/278/art/1798504183"
+                },
+                {
+                  "alt": "Breaking Bad",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/278/clearLogo/1798504183"
+                },
+                {
+                  "alt": "Breaking Bad",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/278/squareArt/1798504183"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "113436",
+                "topRight": "2b686e",
+                "bottomRight": "553513",
+                "bottomLeft": "9f332a"
+              },
+              "Genre": [
+                {
+                  "id": 7,
+                  "filter": "genre=7",
+                  "tag": "Drama"
+                },
+                {
+                  "id": 198,
+                  "filter": "genre=198",
+                  "tag": "Crime"
+                },
+                {
+                  "id": 126,
+                  "filter": "genre=126",
+                  "tag": "Thriller"
+                },
+                {
+                  "id": 826,
+                  "filter": "genre=826",
+                  "tag": "Western"
+                }
+              ],
+              "Country": [
+                {
+                  "id": 91,
+                  "filter": "country=91",
+                  "tag": "United States of America"
+                }
+              ],
+              "Guid": [
+                {
+                  "id": "imdb://tt0903747"
+                },
+                {
+                  "id": "tmdb://1396"
+                },
+                {
+                  "id": "tvdb://81189"
+                }
+              ],
+              "Rating": [
+                {
+                  "image": "imdb://image.rating",
+                  "value": 9.5,
+                  "type": "audience"
+                },
+                {
+                  "image": "rottentomatoes://image.rating.ripe",
+                  "value": 9.6,
+                  "type": "critic"
+                },
+                {
+                  "image": "rottentomatoes://image.rating.upright",
+                  "value": 9.7,
+                  "type": "audience"
+                },
+                {
+                  "image": "themoviedb://image.rating",
+                  "value": 9,
+                  "type": "audience"
+                }
+              ],
+              "Role": [
+                {
+                  "id": 827,
+                  "filter": "actor=827",
+                  "tag": "Bryan Cranston",
+                  "tagKey": "5d776828961905001eb916ef",
+                  "role": "Walter White",
+                  "thumb": "https://metadata-static.plex.tv/1/people/1c47293e0ee94082ea91afcb1253ebb7.jpg"
+                },
+                {
+                  "id": 828,
+                  "filter": "actor=828",
+                  "tag": "Aaron Paul",
+                  "tagKey": "5d7768277228e5001f1dd058",
+                  "role": "Jesse Pinkman",
+                  "thumb": "https://metadata-static.plex.tv/b/people/b840eaf475cc59bd53a33aac7795b9c5.jpg"
+                }
+              ],
+              "CommonSenseMedia": [
+                {
+                  "id": 124,
+                  "oneLiner": "Morally ambiguous show has crime, drugs, Latino stereotypes.",
+                  "AgeRating": [
+                    {
+                      "type": "official",
+                      "rating": 4,
+                      "age": 17
+                    }
+                  ]
+                }
+              ],
+              "Location": [
+                {
+                  "path": "/data/media/tv/Breaking Bad (2008) {tvdb-81189}"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/library/metadata/262",
+      "query": {},
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "MediaContainer": {
+          "size": 1,
+          "allowSync": true,
+          "identifier": "com.plexapp.plugins.library",
+          "librarySectionID": 3,
+          "librarySectionTitle": "TV Shows",
+          "librarySectionUUID": "f10f69db-d909-4dcd-8e71-e0e1a37a113d",
+          "Metadata": [
+            {
+              "ratingKey": "262",
+              "key": "/library/metadata/262/children",
+              "guid": "plex://show/5e1622d34f2292003e91314a",
+              "slug": "severance",
+              "studio": "Endeavor Content",
+              "type": "show",
+              "title": "Severance",
+              "librarySectionTitle": "TV Shows",
+              "librarySectionID": 3,
+              "librarySectionKey": "/library/sections/3",
+              "contentRating": "TV-MA",
+              "contentRatingAge": 15,
+              "summary": "Mark leads a team of office workers whose memories have been surgically divided between their work and personal lives. When a mysterious colleague appears outside of work, it begins a journey to discover the truth about their jobs.",
+              "index": 1,
+              "audienceRating": 8.4,
+              "year": 2022,
+              "thumb": "/library/metadata/262/thumb/1798503477",
+              "art": "/library/metadata/262/art/1798503477",
+              "theme": "/library/metadata/262/theme/1798503477",
+              "duration": 3000000,
+              "originallyAvailableAt": "2022-02-18",
+              "leafCount": 2,
+              "viewedLeafCount": 0,
+              "childCount": 1,
+              "addedAt": 1798503477,
+              "updatedAt": 1798503477,
+              "audienceRatingImage": "themoviedb://image.rating",
+              "hasPremiumPrimaryExtra": "1",
+              "primaryExtraKey": "/library/metadata/277",
+              "Image": [
+                {
+                  "alt": "Severance",
+                  "type": "coverPoster",
+                  "url": "/library/metadata/262/thumb/1798503477"
+                },
+                {
+                  "alt": "Severance",
+                  "type": "background",
+                  "url": "/library/metadata/262/art/1798503477"
+                },
+                {
+                  "alt": "Severance",
+                  "type": "clearLogo",
+                  "url": "/library/metadata/262/clearLogo/1798503477"
+                },
+                {
+                  "alt": "Severance",
+                  "type": "backgroundSquare",
+                  "url": "/library/metadata/262/squareArt/1798503477"
+                }
+              ],
+              "UltraBlurColors": {
+                "topLeft": "123142",
+                "topRight": "13658c",
+                "bottomRight": "0a2e4f",
+                "bottomLeft": "071b25"
+              },
+              "Genre": [
+                {
+                  "id": 7,
+                  "filter": "genre=7",
+                  "tag": "Drama"
+                },
+                {
+                  "id": 6,
+                  "filter": "genre=6",
+                  "tag": "Science Fiction"
+                },
+                {
+                  "id": 8,
+                  "filter": "genre=8",
+                  "tag": "Mystery"
+                },
+                {
+                  "id": 126,
+                  "filter": "genre=126",
+                  "tag": "Thriller"
+                },
+                {
+                  "id": 1200,
+                  "filter": "genre=1200",
+                  "tag": "Sci-Fi & Fantasy"
+                }
+              ],
+              "Country": [
+                {
+                  "id": 91,
+                  "filter": "country=91",
+                  "tag": "United States of America"
+                }
+              ],
+              "Guid": [
+                {
+                  "id": "imdb://tt11280740"
+                },
+                {
+                  "id": "tmdb://95396"
+                },
+                {
+                  "id": "tvdb://371980"
+                }
+              ],
+              "Rating": [
+                {
+                  "image": "imdb://image.rating",
+                  "value": 8.6,
+                  "type": "audience"
+                },
+                {
+                  "image": "rottentomatoes://image.rating.ripe",
+                  "value": 9.5,
+                  "type": "critic"
+                },
+                {
+                  "image": "rottentomatoes://image.rating.upright",
+                  "value": 8,
+                  "type": "audience"
+                },
+                {
+                  "image": "themoviedb://image.rating",
+                  "value": 8.4,
+                  "type": "audience"
+                }
+              ],
+              "Role": [
+                {
+                  "id": 1201,
+                  "filter": "actor=1201",
+                  "tag": "Adam Scott",
+                  "tagKey": "5d77682beb5d26001f1de8cb",
+                  "role": "Mark Scout",
+                  "thumb": "https://metadata-static.plex.tv/5/people/5beaf6c5b7b7917c878909df8c2bb85d.jpg"
+                },
+                {
+                  "id": 1202,
+                  "filter": "actor=1202",
+                  "tag": "Britt Lower",
+                  "tagKey": "5d77697d47dd6e001f6c61db",
+                  "role": "Helly Riggs",
+                  "thumb": "https://metadata-static.plex.tv/7/people/742daea3117d3d53da7026eee18bab13.jpg"
+                }
+              ],
+              "CommonSenseMedia": [
+                {
+                  "id": 124,
+                  "oneLiner": "Dystopian tale of extreme work-life balance is scary smart.",
+                  "AgeRating": [
+                    {
+                      "type": "official",
+                      "rating": 4,
+                      "age": 15
+                    }
+                  ]
+                }
+              ],
+              "Location": [
+                {
+                  "path": "/data/media/tv/Severance (2022) {tvdb-371980}"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/library/metadata/999999",
+      "query": {},
+      "auth": "valid",
+      "status": 404,
+      "contentType": "text/html",
+      "body": "<html><head><title>Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "query": {},
+      "auth": "invalid",
+      "status": 401,
+      "contentType": "text/html",
+      "body": "<html><head><script>window.location = window.location.href.match(/(^.+\\/)[^\\/]*$/)[1] + 'web/index.html';</script><title>Unauthorized</title></head><body><h1>401 Unauthorized</h1></body></html>"
+    }
+  ]
+}

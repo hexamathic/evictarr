@@ -1,0 +1,1603 @@
+{
+  "service": "tautulli",
+  "version": "v2.19.2",
+  "recordedAt": "2026-12-29T00:30:56.455Z",
+  "entries": [
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_tautulli_info"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "tautulli_install_type": "docker",
+            "tautulli_version": "v2.19.2",
+            "tautulli_branch": "master",
+            "tautulli_commit": "v2.19.2",
+            "tautulli_platform": "Linux",
+            "tautulli_platform_release": "6.8.0-generic",
+            "tautulli_platform_version": "#1 SMP",
+            "tautulli_platform_linux_distro": "Alpine Linux 3.24.4",
+            "tautulli_platform_device_name": "tautulli",
+            "tautulli_python_version": "3.14.11"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_libraries"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": [
+            {
+              "section_id": "1",
+              "section_name": "Movies",
+              "section_type": "movie",
+              "agent": "tv.plex.agents.movie",
+              "thumb": "",
+              "art": "",
+              "count": "10",
+              "is_active": 1
+            },
+            {
+              "section_id": "2",
+              "section_name": "Movies 4K",
+              "section_type": "movie",
+              "agent": "tv.plex.agents.movie",
+              "thumb": "",
+              "art": "",
+              "count": "3",
+              "is_active": 1
+            },
+            {
+              "section_id": "3",
+              "section_name": "TV Shows",
+              "section_type": "show",
+              "agent": "tv.plex.agents.series",
+              "thumb": "",
+              "art": "",
+              "count": "4",
+              "is_active": 1,
+              "parent_count": "5",
+              "child_count": "15"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_library_media_info",
+        "length": "1000",
+        "order_column": "sort_title",
+        "order_dir": "asc",
+        "section_id": "1",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 10,
+            "recordsTotal": 10,
+            "data": [
+              {
+                "section_id": 1,
+                "section_type": "movie",
+                "added_at": "1798503476",
+                "media_type": "movie",
+                "rating_key": "210",
+                "parent_rating_key": "",
+                "grandparent_rating_key": "",
+                "title": "Arrival",
+                "sort_title": "Arrival",
+                "year": "2016",
+                "media_index": "",
+                "parent_media_index": "",
+                "thumb": "/library/metadata/210/thumb/1798503477",
+                "container": "mkv",
+                "bitrate": "3436",
+                "video_codec": "h264",
+                "video_resolution": "sd",
+                "video_framerate": "",
+                "audio_codec": "aac",
+                "audio_channels": "1",
+                "file_size": "2576980378",
+                "last_played": null,
+                "play_count": null
+              },
+              {
+                "section_id": 1,
+                "section_type": "movie",
+                "added_at": "1798499374",
+                "media_type": "movie",
+                "rating_key": "2",
+                "parent_rating_key": "",
+                "grandparent_rating_key": "",
+                "title": "Blade Runner 2049",
+                "sort_title": "Blade Runner 2049",
+                "year": "2017",
+                "media_index": "",
+                "parent_media_index": "",
+                "thumb": "/library/metadata/2/thumb/1798501301",
+                "container": "mkv",
+                "bitrate": "6872",
+                "video_codec": "h264",
+                "video_resolution": "sd",
+                "video_framerate": "",
+                "audio_codec": "aac",
+                "audio_channels": "1",
+                "file_size": "5153960755",
+                "last_played": 1781224223,
+                "play_count": 1
+              },
+              {
+                "section_id": 1,
+                "section_type": "movie",
+                "added_at": "1798499374",
+                "media_type": "movie",
+                "rating_key": "3",
+                "parent_rating_key": "",
+                "grandparent_rating_key": "",
+                "title": "Evictarr Home Video",
+                "sort_title": "Evictarr Home Video",
+                "year": "2019",
+                "media_index": "",
+                "parent_media_index": "",
+                "thumb": "/library/metadata/3/thumb/1798501301",
+                "container": "mkv",
+                "bitrate": "1145",
+                "video_codec": "h264",
+                "video_resolution": "sd",
+                "video_framerate": "",
+                "audio_codec": "aac",
+                "audio_channels": "1",
+                "file_size": "858993459",
+                "last_played": null,
+                "play_count": null
+              },
+              {
+                "section_id": 1,
+                "section_type": "movie",
+                "added_at": "1798503476",
+                "media_type": "movie",
+                "rating_key": "209",
+                "parent_rating_key": "",
+                "grandparent_rating_key": "",
+                "title": "Heat",
+                "sort_title": "Heat",
+                "year": "1995",
+                "media_index": "",
+                "parent_media_index": "",
+                "thumb": "/library/metadata/209/thumb/1798503477",
+                "container": "mkv",
+                "bitrate": "5011",
+                "video_codec": "h264",
+                "video_resolution": "sd",
+                "video_framerate": "",
+                "audio_codec": "aac",
+                "audio_channels": "1",
+                "file_size": "3758096384",
+                "last_played": null,
+                "play_count": null
+              },
+              {
+                "section_id": 1,
+                "section_type": "movie",
+                "added_at": "1798499374",
+                "media_type": "movie",
+                "rating_key": "5",
+                "parent_rating_key": "",
+                "grandparent_rating_key": "",
+                "title": "Inception",
+                "sort_title": "Inception",
+                "year": "2010",
+                "media_index": "",
+                "parent_media_index": "",
+                "thumb": "/library/metadata/5/thumb/1798501302",
+                "container": "mkv",
+                "bitrate": "3006",
+                "video_codec": "h264",
+                "video_resolution": "sd",
+                "video_framerate": "",
+                "audio_codec": "aac",
+                "audio_channels": "1",
+                "file_size": "2254857830",
+                "last_played": 1795912223,
+                "play_count": 2
+              },
+              {
+                "section_id": 1,
+                "section_type": "movie",
+                "added_at": "1798499374",
+                "media_type": "movie",
+                "rating_key": "50",
+                "parent_rating_key": "",
+                "grandparent_rating_key": "",
+                "title": "Interstellar",
+                "sort_title": "Interstellar",
+                "year": "2014",
+                "media_index": "",
+                "parent_media_index": "",
+                "thumb": "/library/metadata/50/thumb/1798501302",
+                "container": "mkv",
+                "bitrate": "4581",
+                "video_codec": "h264",
+                "video_resolution": "sd",
+                "video_framerate": "",
+                "audio_codec": "aac",
+                "audio_channels": "1",
+                "file_size": "3435973837",
+                "last_played": 1798245023,
+                "play_count": 2
+              },
+              {
+                "section_id": 1,
+                "section_type": "movie",
+                "added_at": "1798499374",
+                "media_type": "movie",
+                "rating_key": "62",
+                "parent_rating_key": "",
+                "grandparent_rating_key": "",
+                "title": "Mad Max: Fury Road",
+                "sort_title": "Mad Max: Fury Road",
+                "year": "2015",
+                "media_index": "",
+                "parent_media_index": "",
+                "thumb": "/library/metadata/62/thumb/1798501302",
+                "container": "mkv",
+                "bitrate": "4152",
+                "video_codec": "h264",
+                "video_resolution": "sd",
+                "video_framerate": "",
+                "audio_codec": "aac",
+                "audio_channels": "1",
+                "file_size": "3113851290",
+                "last_played": 1794616223,
+                "play_count": 3
+              },
+              {
+                "section_id": 1,
+                "section_type": "movie",
+                "added_at": "1798499374",
+                "media_type": "movie",
+                "rating_key": "64",
+                "parent_rating_key": "",
+                "grandparent_rating_key": "",
+                "title": "The Matrix",
+                "sort_title": "Matrix",
+                "year": "1999",
+                "media_index": "",
+                "parent_media_index": "",
+                "thumb": "/library/metadata/64/thumb/1798501302",
+                "container": "mkv",
+                "bitrate": "2291",
+                "video_codec": "h264",
+                "video_resolution": "sd",
+                "video_framerate": "",
+                "audio_codec": "aac",
+                "audio_channels": "1",
+                "file_size": "1717986918",
+                "last_played": 1736296223,
+                "play_count": 1
+              },
+              {
+                "section_id": 1,
+                "section_type": "movie",
+                "added_at": "1798499374",
+                "media_type": "movie",
+                "rating_key": "63",
+                "parent_rating_key": "",
+                "grandparent_rating_key": "",
+                "title": "Parasite",
+                "sort_title": "Parasite",
+                "year": "2019",
+                "media_index": "",
+                "parent_media_index": "",
+                "thumb": "/library/metadata/63/thumb/1798501302",
+                "container": "mkv",
+                "bitrate": "3150",
+                "video_codec": "h264",
+                "video_resolution": "sd",
+                "video_framerate": "",
+                "audio_codec": "aac",
+                "audio_channels": "1",
+                "file_size": "2362232013",
+                "last_played": null,
+                "play_count": null
+              },
+              {
+                "section_id": 1,
+                "section_type": "movie",
+                "added_at": "1798499374",
+                "media_type": "movie",
+                "rating_key": "80",
+                "parent_rating_key": "",
+                "grandparent_rating_key": "",
+                "title": "The Prestige",
+                "sort_title": "Prestige",
+                "year": "2006",
+                "media_index": "",
+                "parent_media_index": "",
+                "thumb": "/library/metadata/80/thumb/1798501302",
+                "container": "mkv",
+                "bitrate": "2720",
+                "video_codec": "h264",
+                "video_resolution": "sd",
+                "video_framerate": "",
+                "audio_codec": "aac",
+                "audio_channels": "1",
+                "file_size": "2040109466",
+                "last_played": 1798417823,
+                "play_count": 1
+              }
+            ],
+            "draw": 1,
+            "filtered_file_size": 27273042330,
+            "total_file_size": 27273042330,
+            "last_refreshed": 1798504235
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_library_media_info",
+        "length": "1000",
+        "order_column": "sort_title",
+        "order_dir": "asc",
+        "section_id": "2",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 3,
+            "recordsTotal": 3,
+            "data": [
+              {
+                "section_id": 2,
+                "section_type": "movie",
+                "added_at": "1798503477",
+                "media_type": "movie",
+                "rating_key": "217",
+                "parent_rating_key": "",
+                "grandparent_rating_key": "",
+                "title": "Dune",
+                "sort_title": "Dune",
+                "year": "2021",
+                "media_index": "",
+                "parent_media_index": "",
+                "thumb": "/library/metadata/217/thumb/1798503477",
+                "container": "mkv",
+                "bitrate": "45383",
+                "video_codec": "h264",
+                "video_resolution": "sd",
+                "video_framerate": "",
+                "audio_codec": "aac",
+                "audio_channels": "1",
+                "file_size": "34037615821",
+                "last_played": null,
+                "play_count": null
+              },
+              {
+                "section_id": 2,
+                "section_type": "movie",
+                "added_at": "1798499374",
+                "media_type": "movie",
+                "rating_key": "137",
+                "parent_rating_key": "",
+                "grandparent_rating_key": "",
+                "title": "Inception",
+                "sort_title": "Inception",
+                "year": "2010",
+                "media_index": "",
+                "parent_media_index": "",
+                "thumb": "/library/metadata/137/thumb/1798501302",
+                "container": "mkv",
+                "bitrate": "26342",
+                "video_codec": "h264",
+                "video_resolution": "sd",
+                "video_framerate": "",
+                "audio_codec": "aac",
+                "audio_channels": "1",
+                "file_size": "19756849562",
+                "last_played": null,
+                "play_count": null
+              },
+              {
+                "section_id": 2,
+                "section_type": "movie",
+                "added_at": "1798499374",
+                "media_type": "movie",
+                "rating_key": "140",
+                "parent_rating_key": "",
+                "grandparent_rating_key": "",
+                "title": "Interstellar",
+                "sort_title": "Interstellar",
+                "year": "2014",
+                "media_index": "",
+                "parent_media_index": "",
+                "thumb": "/library/metadata/140/thumb/1798501302",
+                "container": "mkv",
+                "bitrate": "35647",
+                "video_codec": "h264",
+                "video_resolution": "sd",
+                "video_framerate": "",
+                "audio_codec": "aac",
+                "audio_channels": "1",
+                "file_size": "26736171418",
+                "last_played": 1776904223,
+                "play_count": 1
+              }
+            ],
+            "draw": 1,
+            "filtered_file_size": 80530636801,
+            "total_file_size": 80530636801,
+            "last_refreshed": 1798504235
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_library_media_info",
+        "length": "1000",
+        "order_column": "sort_title",
+        "order_dir": "asc",
+        "section_id": "3",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 4,
+            "recordsTotal": 4,
+            "data": [
+              {
+                "section_id": 3,
+                "section_type": "show",
+                "added_at": "1798504182",
+                "media_type": "show",
+                "rating_key": "278",
+                "parent_rating_key": "",
+                "grandparent_rating_key": "",
+                "title": "Breaking Bad",
+                "sort_title": "Breaking Bad",
+                "year": "2008",
+                "media_index": "1",
+                "parent_media_index": "",
+                "thumb": "/library/metadata/278/thumb/1798504183",
+                "container": "",
+                "bitrate": "",
+                "video_codec": "",
+                "video_resolution": "",
+                "video_framerate": "",
+                "audio_codec": "",
+                "audio_channels": "",
+                "file_size": "",
+                "last_played": 1796776223,
+                "play_count": 3
+              },
+              {
+                "section_id": 3,
+                "section_type": "show",
+                "added_at": "1798501303",
+                "media_type": "show",
+                "rating_key": "186",
+                "parent_rating_key": "",
+                "grandparent_rating_key": "",
+                "title": "Chernobyl",
+                "sort_title": "Chernobyl",
+                "year": "2019",
+                "media_index": "1",
+                "parent_media_index": "",
+                "thumb": "/library/metadata/186/thumb/1798501304",
+                "container": "",
+                "bitrate": "",
+                "video_codec": "",
+                "video_resolution": "",
+                "video_framerate": "",
+                "audio_codec": "",
+                "audio_channels": "",
+                "file_size": "",
+                "last_played": 1772757023,
+                "play_count": 3
+              },
+              {
+                "section_id": 3,
+                "section_type": "show",
+                "added_at": "1798501303",
+                "media_type": "show",
+                "rating_key": "199",
+                "parent_rating_key": "",
+                "grandparent_rating_key": "",
+                "title": "The Office (US)",
+                "sort_title": "Office (US)",
+                "year": "2005",
+                "media_index": "1",
+                "parent_media_index": "",
+                "thumb": "/library/metadata/199/thumb/1798501304",
+                "container": "",
+                "bitrate": "",
+                "video_codec": "",
+                "video_resolution": "",
+                "video_framerate": "",
+                "audio_codec": "",
+                "audio_channels": "",
+                "file_size": "",
+                "last_played": 1797640223,
+                "play_count": 1
+              },
+              {
+                "section_id": 3,
+                "section_type": "show",
+                "added_at": "1798503477",
+                "media_type": "show",
+                "rating_key": "262",
+                "parent_rating_key": "",
+                "grandparent_rating_key": "",
+                "title": "Severance",
+                "sort_title": "Severance",
+                "year": "2022",
+                "media_index": "1",
+                "parent_media_index": "",
+                "thumb": "/library/metadata/262/thumb/1798503477",
+                "container": "",
+                "bitrate": "",
+                "video_codec": "",
+                "video_resolution": "",
+                "video_framerate": "",
+                "audio_codec": "",
+                "audio_channels": "",
+                "file_size": "",
+                "last_played": null,
+                "play_count": null
+              }
+            ],
+            "draw": 1,
+            "filtered_file_size": 0,
+            "total_file_size": 0,
+            "last_refreshed": 1798504235
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_history",
+        "length": "1",
+        "order_column": "date",
+        "order_dir": "desc",
+        "rating_key": "210",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 0,
+            "recordsTotal": 18,
+            "data": [],
+            "draw": 1,
+            "filter_duration": "0",
+            "total_duration": "0"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_history",
+        "length": "1",
+        "order_column": "date",
+        "order_dir": "desc",
+        "rating_key": "2",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 1,
+            "recordsTotal": 18,
+            "data": [
+              {
+                "reference_id": 169,
+                "row_id": 169,
+                "id": 169,
+                "date": 1781224223,
+                "started": 1781224223,
+                "stopped": 1781230223,
+                "duration": 6000,
+                "play_duration": 6000,
+                "paused_counter": 0,
+                "user_id": 90001,
+                "user": "alice",
+                "friendly_name": "alice",
+                "user_thumb": "interfaces/default/images/gravatar-default-80x80.png",
+                "user_is_archived": 0,
+                "library_is_archived": 0,
+                "platform": "Chrome",
+                "product": "Plex Web",
+                "player": "Evictarr seed",
+                "ip_address": "127.0.0.1",
+                "live": 0,
+                "machine_id": null,
+                "location": null,
+                "secure": null,
+                "relayed": null,
+                "media_type": "movie",
+                "rating_key": 2,
+                "parent_rating_key": null,
+                "grandparent_rating_key": null,
+                "full_title": "Blade Runner 2049",
+                "title": "Blade Runner 2049",
+                "parent_title": null,
+                "grandparent_title": "",
+                "original_title": null,
+                "year": 2017,
+                "media_index": null,
+                "parent_media_index": null,
+                "thumb": null,
+                "originally_available_at": null,
+                "guid": "plex://movie/5d776b95594b2b001e6de3f3",
+                "transcode_decision": "direct play",
+                "percent_complete": 100,
+                "watched_status": 1,
+                "group_count": 1,
+                "group_ids": "169",
+                "state": null,
+                "session_key": null
+              }
+            ],
+            "draw": 1,
+            "filter_duration": "1 hr 40 mins",
+            "total_duration": "1 hr 40 mins"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_history",
+        "length": "1",
+        "order_column": "date",
+        "order_dir": "desc",
+        "rating_key": "3",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 0,
+            "recordsTotal": 18,
+            "data": [],
+            "draw": 1,
+            "filter_duration": "0",
+            "total_duration": "0"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_history",
+        "length": "1",
+        "order_column": "date",
+        "order_dir": "desc",
+        "rating_key": "209",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 0,
+            "recordsTotal": 18,
+            "data": [],
+            "draw": 1,
+            "filter_duration": "0",
+            "total_duration": "0"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_history",
+        "length": "1",
+        "order_column": "date",
+        "order_dir": "desc",
+        "rating_key": "5",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 2,
+            "recordsTotal": 18,
+            "data": [
+              {
+                "reference_id": 164,
+                "row_id": 164,
+                "id": 164,
+                "date": 1795912223,
+                "started": 1795912223,
+                "stopped": 1795918223,
+                "duration": 6000,
+                "play_duration": 6000,
+                "paused_counter": 0,
+                "user_id": 90001,
+                "user": "alice",
+                "friendly_name": "alice",
+                "user_thumb": "interfaces/default/images/gravatar-default-80x80.png",
+                "user_is_archived": 0,
+                "library_is_archived": 0,
+                "platform": "Chrome",
+                "product": "Plex Web",
+                "player": "Evictarr seed",
+                "ip_address": "127.0.0.1",
+                "live": 0,
+                "machine_id": null,
+                "location": null,
+                "secure": null,
+                "relayed": null,
+                "media_type": "movie",
+                "rating_key": 5,
+                "parent_rating_key": null,
+                "grandparent_rating_key": null,
+                "full_title": "Inception",
+                "title": "Inception",
+                "parent_title": null,
+                "grandparent_title": "",
+                "original_title": null,
+                "year": 2010,
+                "media_index": null,
+                "parent_media_index": null,
+                "thumb": null,
+                "originally_available_at": null,
+                "guid": "plex://movie/5d77685333f255001e852e11",
+                "transcode_decision": "direct play",
+                "percent_complete": 100,
+                "watched_status": 1,
+                "group_count": 1,
+                "group_ids": "164",
+                "state": null,
+                "session_key": null
+              }
+            ],
+            "draw": 1,
+            "filter_duration": "1 hr 40 mins",
+            "total_duration": "3 hrs 20 mins"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_history",
+        "length": "1",
+        "order_column": "date",
+        "order_dir": "desc",
+        "rating_key": "50",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 2,
+            "recordsTotal": 18,
+            "data": [
+              {
+                "reference_id": 166,
+                "row_id": 166,
+                "id": 166,
+                "date": 1798245023,
+                "started": 1798245023,
+                "stopped": 1798251023,
+                "duration": 6000,
+                "play_duration": 6000,
+                "paused_counter": 0,
+                "user_id": 90002,
+                "user": "bob",
+                "friendly_name": "bob",
+                "user_thumb": "interfaces/default/images/gravatar-default-80x80.png",
+                "user_is_archived": 0,
+                "library_is_archived": 0,
+                "platform": "Chrome",
+                "product": "Plex Web",
+                "player": "Evictarr seed",
+                "ip_address": "127.0.0.1",
+                "live": 0,
+                "machine_id": null,
+                "location": null,
+                "secure": null,
+                "relayed": null,
+                "media_type": "movie",
+                "rating_key": 50,
+                "parent_rating_key": null,
+                "grandparent_rating_key": null,
+                "full_title": "Interstellar",
+                "title": "Interstellar",
+                "parent_title": null,
+                "grandparent_title": "",
+                "original_title": null,
+                "year": 2014,
+                "media_index": null,
+                "parent_media_index": null,
+                "thumb": null,
+                "originally_available_at": null,
+                "guid": "plex://movie/5d7769cefb0d55001f530acd",
+                "transcode_decision": "direct play",
+                "percent_complete": 100,
+                "watched_status": 1,
+                "group_count": 1,
+                "group_ids": "166",
+                "state": null,
+                "session_key": null
+              }
+            ],
+            "draw": 1,
+            "filter_duration": "1 hr 40 mins",
+            "total_duration": "3 hrs 20 mins"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_history",
+        "length": "1",
+        "order_column": "date",
+        "order_dir": "desc",
+        "rating_key": "62",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 3,
+            "recordsTotal": 18,
+            "data": [
+              {
+                "reference_id": 172,
+                "row_id": 172,
+                "id": 172,
+                "date": 1794616223,
+                "started": 1794616223,
+                "stopped": 1794622223,
+                "duration": 6000,
+                "play_duration": 6000,
+                "paused_counter": 0,
+                "user_id": 90002,
+                "user": "bob",
+                "friendly_name": "bob",
+                "user_thumb": "interfaces/default/images/gravatar-default-80x80.png",
+                "user_is_archived": 0,
+                "library_is_archived": 0,
+                "platform": "Chrome",
+                "product": "Plex Web",
+                "player": "Evictarr seed",
+                "ip_address": "127.0.0.1",
+                "live": 0,
+                "machine_id": null,
+                "location": null,
+                "secure": null,
+                "relayed": null,
+                "media_type": "movie",
+                "rating_key": 62,
+                "parent_rating_key": null,
+                "grandparent_rating_key": null,
+                "full_title": "Mad Max: Fury Road",
+                "title": "Mad Max: Fury Road",
+                "parent_title": null,
+                "grandparent_title": "",
+                "original_title": null,
+                "year": 2015,
+                "media_index": null,
+                "parent_media_index": null,
+                "thumb": null,
+                "originally_available_at": null,
+                "guid": "plex://movie/5d7768baad5437001f74e5ef",
+                "transcode_decision": "direct play",
+                "percent_complete": 100,
+                "watched_status": 1,
+                "group_count": 1,
+                "group_ids": "172",
+                "state": null,
+                "session_key": null
+              }
+            ],
+            "draw": 1,
+            "filter_duration": "1 hr 40 mins",
+            "total_duration": "5 hrs"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_history",
+        "length": "1",
+        "order_column": "date",
+        "order_dir": "desc",
+        "rating_key": "64",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 1,
+            "recordsTotal": 18,
+            "data": [
+              {
+                "reference_id": 168,
+                "row_id": 168,
+                "id": 168,
+                "date": 1736296223,
+                "started": 1736296223,
+                "stopped": 1736302223,
+                "duration": 6000,
+                "play_duration": 6000,
+                "paused_counter": 0,
+                "user_id": 1,
+                "user": "devadmin",
+                "friendly_name": "devadmin",
+                "user_thumb": "https://example.com/avatar.png",
+                "user_is_archived": 0,
+                "library_is_archived": 0,
+                "platform": "Chrome",
+                "product": "Plex Web",
+                "player": "Evictarr seed",
+                "ip_address": "127.0.0.1",
+                "live": 0,
+                "machine_id": null,
+                "location": null,
+                "secure": null,
+                "relayed": null,
+                "media_type": "movie",
+                "rating_key": 64,
+                "parent_rating_key": null,
+                "grandparent_rating_key": null,
+                "full_title": "The Matrix",
+                "title": "The Matrix",
+                "parent_title": null,
+                "grandparent_title": "",
+                "original_title": null,
+                "year": 1999,
+                "media_index": null,
+                "parent_media_index": null,
+                "thumb": null,
+                "originally_available_at": null,
+                "guid": "plex://movie/5d776827880197001ec90904",
+                "transcode_decision": "direct play",
+                "percent_complete": 100,
+                "watched_status": 1,
+                "group_count": 1,
+                "group_ids": "168",
+                "state": null,
+                "session_key": null
+              }
+            ],
+            "draw": 1,
+            "filter_duration": "1 hr 40 mins",
+            "total_duration": "1 hr 40 mins"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_history",
+        "length": "1",
+        "order_column": "date",
+        "order_dir": "desc",
+        "rating_key": "63",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 0,
+            "recordsTotal": 18,
+            "data": [],
+            "draw": 1,
+            "filter_duration": "0",
+            "total_duration": "0"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_history",
+        "length": "1",
+        "order_column": "date",
+        "order_dir": "desc",
+        "rating_key": "80",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 1,
+            "recordsTotal": 18,
+            "data": [
+              {
+                "reference_id": 173,
+                "row_id": 173,
+                "id": 173,
+                "date": 1798417823,
+                "started": 1798417823,
+                "stopped": 1798423823,
+                "duration": 6000,
+                "play_duration": 6000,
+                "paused_counter": 0,
+                "user_id": 1,
+                "user": "devadmin",
+                "friendly_name": "devadmin",
+                "user_thumb": "https://example.com/avatar.png",
+                "user_is_archived": 0,
+                "library_is_archived": 0,
+                "platform": "Chrome",
+                "product": "Plex Web",
+                "player": "Evictarr seed",
+                "ip_address": "127.0.0.1",
+                "live": 0,
+                "machine_id": null,
+                "location": null,
+                "secure": null,
+                "relayed": null,
+                "media_type": "movie",
+                "rating_key": 80,
+                "parent_rating_key": null,
+                "grandparent_rating_key": null,
+                "full_title": "The Prestige",
+                "title": "The Prestige",
+                "parent_title": null,
+                "grandparent_title": "",
+                "original_title": null,
+                "year": 2006,
+                "media_index": null,
+                "parent_media_index": null,
+                "thumb": null,
+                "originally_available_at": null,
+                "guid": "plex://movie/5d776828999c64001ec2ce66",
+                "transcode_decision": "direct play",
+                "percent_complete": 100,
+                "watched_status": 1,
+                "group_count": 1,
+                "group_ids": "173",
+                "state": null,
+                "session_key": null
+              }
+            ],
+            "draw": 1,
+            "filter_duration": "1 hr 40 mins",
+            "total_duration": "1 hr 40 mins"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_history",
+        "length": "1",
+        "order_column": "date",
+        "order_dir": "desc",
+        "rating_key": "217",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 0,
+            "recordsTotal": 18,
+            "data": [],
+            "draw": 1,
+            "filter_duration": "0",
+            "total_duration": "0"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_history",
+        "length": "1",
+        "order_column": "date",
+        "order_dir": "desc",
+        "rating_key": "137",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 0,
+            "recordsTotal": 18,
+            "data": [],
+            "draw": 1,
+            "filter_duration": "0",
+            "total_duration": "0"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_history",
+        "length": "1",
+        "order_column": "date",
+        "order_dir": "desc",
+        "rating_key": "140",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 1,
+            "recordsTotal": 18,
+            "data": [
+              {
+                "reference_id": 167,
+                "row_id": 167,
+                "id": 167,
+                "date": 1776904223,
+                "started": 1776904223,
+                "stopped": 1776910223,
+                "duration": 6000,
+                "play_duration": 6000,
+                "paused_counter": 0,
+                "user_id": 1,
+                "user": "devadmin",
+                "friendly_name": "devadmin",
+                "user_thumb": "https://example.com/avatar.png",
+                "user_is_archived": 0,
+                "library_is_archived": 0,
+                "platform": "Chrome",
+                "product": "Plex Web",
+                "player": "Evictarr seed",
+                "ip_address": "127.0.0.1",
+                "live": 0,
+                "machine_id": null,
+                "location": null,
+                "secure": null,
+                "relayed": null,
+                "media_type": "movie",
+                "rating_key": 140,
+                "parent_rating_key": null,
+                "grandparent_rating_key": null,
+                "full_title": "Interstellar",
+                "title": "Interstellar",
+                "parent_title": null,
+                "grandparent_title": "",
+                "original_title": null,
+                "year": 2014,
+                "media_index": null,
+                "parent_media_index": null,
+                "thumb": null,
+                "originally_available_at": null,
+                "guid": "plex://movie/5d7769cefb0d55001f530acd",
+                "transcode_decision": "direct play",
+                "percent_complete": 100,
+                "watched_status": 1,
+                "group_count": 1,
+                "group_ids": "167",
+                "state": null,
+                "session_key": null
+              }
+            ],
+            "draw": 1,
+            "filter_duration": "1 hr 40 mins",
+            "total_duration": "1 hr 40 mins"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_history",
+        "grandparent_rating_key": "278",
+        "length": "1",
+        "order_column": "date",
+        "order_dir": "desc",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 3,
+            "recordsTotal": 18,
+            "data": [
+              {
+                "reference_id": 175,
+                "row_id": 175,
+                "id": 175,
+                "date": 1796776223,
+                "started": 1796776223,
+                "stopped": 1796778923,
+                "duration": 2700,
+                "play_duration": 2700,
+                "paused_counter": 0,
+                "user_id": 90002,
+                "user": "bob",
+                "friendly_name": "bob",
+                "user_thumb": "interfaces/default/images/gravatar-default-80x80.png",
+                "user_is_archived": 0,
+                "library_is_archived": 0,
+                "platform": "Chrome",
+                "product": "Plex Web",
+                "player": "Evictarr seed",
+                "ip_address": "127.0.0.1",
+                "live": 0,
+                "machine_id": null,
+                "location": null,
+                "secure": null,
+                "relayed": null,
+                "media_type": "episode",
+                "rating_key": 283,
+                "parent_rating_key": 282,
+                "grandparent_rating_key": 278,
+                "full_title": "Breaking Bad - Pilot",
+                "title": "Pilot",
+                "parent_title": null,
+                "grandparent_title": "Breaking Bad",
+                "original_title": null,
+                "year": 2008,
+                "media_index": 1,
+                "parent_media_index": 1,
+                "thumb": null,
+                "originally_available_at": null,
+                "guid": "plex://episode/5d9c0fc37b5c2e001e6a7045",
+                "transcode_decision": "direct play",
+                "percent_complete": 100,
+                "watched_status": 1,
+                "group_count": 1,
+                "group_ids": "175",
+                "state": null,
+                "session_key": null
+              }
+            ],
+            "draw": 1,
+            "filter_duration": "45 mins",
+            "total_duration": "2 hrs 15 mins"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_history",
+        "grandparent_rating_key": "186",
+        "length": "1",
+        "order_column": "date",
+        "order_dir": "desc",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 3,
+            "recordsTotal": 18,
+            "data": [
+              {
+                "reference_id": 179,
+                "row_id": 179,
+                "id": 179,
+                "date": 1772757023,
+                "started": 1772757023,
+                "stopped": 1772759723,
+                "duration": 2700,
+                "play_duration": 2700,
+                "paused_counter": 0,
+                "user_id": 1,
+                "user": "devadmin",
+                "friendly_name": "devadmin",
+                "user_thumb": "https://example.com/avatar.png",
+                "user_is_archived": 0,
+                "library_is_archived": 0,
+                "platform": "Chrome",
+                "product": "Plex Web",
+                "player": "Evictarr seed",
+                "ip_address": "127.0.0.1",
+                "live": 0,
+                "machine_id": null,
+                "location": null,
+                "secure": null,
+                "relayed": null,
+                "media_type": "episode",
+                "rating_key": 190,
+                "parent_rating_key": 187,
+                "grandparent_rating_key": 186,
+                "full_title": "Chernobyl - Open Wide, O Earth",
+                "title": "Open Wide, O Earth",
+                "parent_title": null,
+                "grandparent_title": "Chernobyl",
+                "original_title": null,
+                "year": 2019,
+                "media_index": 3,
+                "parent_media_index": 1,
+                "thumb": null,
+                "originally_available_at": null,
+                "guid": "plex://episode/5de8f96ffb250a001d6fe722",
+                "transcode_decision": "direct play",
+                "percent_complete": 100,
+                "watched_status": 1,
+                "group_count": 1,
+                "group_ids": "179",
+                "state": null,
+                "session_key": null
+              }
+            ],
+            "draw": 1,
+            "filter_duration": "45 mins",
+            "total_duration": "2 hrs 15 mins"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_history",
+        "grandparent_rating_key": "199",
+        "length": "1",
+        "order_column": "date",
+        "order_dir": "desc",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 1,
+            "recordsTotal": 18,
+            "data": [
+              {
+                "reference_id": 180,
+                "row_id": 180,
+                "id": 180,
+                "date": 1797640223,
+                "started": 1797640223,
+                "stopped": 1797642923,
+                "duration": 2700,
+                "play_duration": 2700,
+                "paused_counter": 0,
+                "user_id": 90001,
+                "user": "alice",
+                "friendly_name": "alice",
+                "user_thumb": "interfaces/default/images/gravatar-default-80x80.png",
+                "user_is_archived": 0,
+                "library_is_archived": 0,
+                "platform": "Chrome",
+                "product": "Plex Web",
+                "player": "Evictarr seed",
+                "ip_address": "127.0.0.1",
+                "live": 0,
+                "machine_id": null,
+                "location": null,
+                "secure": null,
+                "relayed": null,
+                "media_type": "episode",
+                "rating_key": 203,
+                "parent_rating_key": 200,
+                "grandparent_rating_key": 199,
+                "full_title": "The Office (US) - Health Care",
+                "title": "Health Care",
+                "parent_title": null,
+                "grandparent_title": "The Office (US)",
+                "original_title": null,
+                "year": 2005,
+                "media_index": 3,
+                "parent_media_index": 1,
+                "thumb": null,
+                "originally_available_at": null,
+                "guid": "plex://episode/5d9c13b608fddd001f323dbd",
+                "transcode_decision": "direct play",
+                "percent_complete": 100,
+                "watched_status": 1,
+                "group_count": 1,
+                "group_ids": "180",
+                "state": null,
+                "session_key": null
+              }
+            ],
+            "draw": 1,
+            "filter_duration": "45 mins",
+            "total_duration": "45 mins"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_history",
+        "grandparent_rating_key": "262",
+        "length": "1",
+        "order_column": "date",
+        "order_dir": "desc",
+        "start": "0"
+      },
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "success",
+          "message": null,
+          "data": {
+            "recordsFiltered": 0,
+            "recordsTotal": 18,
+            "data": [],
+            "draw": 1,
+            "filter_duration": "0",
+            "total_duration": "0"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2",
+      "query": {
+        "cmd": "get_tautulli_info"
+      },
+      "auth": "invalid",
+      "status": 401,
+      "contentType": "application/json;charset=UTF-8",
+      "body": {
+        "response": {
+          "result": "error",
+          "message": "Invalid apikey",
+          "data": {}
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,6032 @@
+{
+  "service": "radarr",
+  "version": "7.1.2.11103",
+  "recordedAt": "2026-12-29T00:30:56.455Z",
+  "entries": [
+    {
+      "method": "GET",
+      "path": "/api/v3/system/status",
+      "query": {},
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "appName": "Radarr",
+        "instanceName": "Radarr",
+        "version": "7.1.2.11103",
+        "buildTime": "2026-12-20T15:07:02Z",
+        "isDebug": false,
+        "isProduction": true,
+        "isAdmin": false,
+        "isUserInteractive": true,
+        "startupPath": "/app/radarr/bin",
+        "appData": "/config",
+        "osName": "alpine",
+        "osVersion": "3.24.4",
+        "isNetCore": true,
+        "isLinux": true,
+        "isOsx": false,
+        "isWindows": false,
+        "isDocker": true,
+        "isContainerized": true,
+        "mode": "console",
+        "branch": "master",
+        "databaseType": "sqLite",
+        "databaseVersion": "3.55.0",
+        "authentication": "external",
+        "migrationVersion": 243,
+        "urlBase": "",
+        "runtimeVersion": "10.0.16",
+        "runtimeName": "netcore",
+        "startTime": "2026-12-28T23:06:00Z",
+        "packageVersion": "7.1.2.11103-ls333",
+        "packageAuthor": "[linuxserver.io](https://linuxserver.io)",
+        "packageUpdateMechanism": "docker"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/tag",
+      "query": {},
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "body": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/qualityprofile",
+      "query": {},
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "name": "Any",
+          "upgradeAllowed": false,
+          "cutoff": 20,
+          "items": [
+            {
+              "quality": {
+                "id": 0,
+                "name": "Unknown",
+                "source": "unknown",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 24,
+                "name": "WORKPRINT",
+                "source": "workprint",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 25,
+                "name": "CAM",
+                "source": "cam",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 26,
+                "name": "TELESYNC",
+                "source": "telesync",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 27,
+                "name": "TELECINE",
+                "source": "telecine",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 29,
+                "name": "REGIONAL",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "regional"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 28,
+                "name": "DVDSCR",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "screener"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 1,
+                "name": "SDTV",
+                "source": "tv",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 2,
+                "name": "DVD",
+                "source": "dvd",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 23,
+                "name": "DVD-R",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "name": "WEB 480p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 8,
+                    "name": "WEBDL-480p",
+                    "source": "webdl",
+                    "resolution": 480,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                },
+                {
+                  "quality": {
+                    "id": 12,
+                    "name": "WEBRip-480p",
+                    "source": "webrip",
+                    "resolution": 480,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                }
+              ],
+              "allowed": true,
+              "id": 1000
+            },
+            {
+              "quality": {
+                "id": 20,
+                "name": "Bluray-480p",
+                "source": "bluray",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 21,
+                "name": "Bluray-576p",
+                "source": "bluray",
+                "resolution": 576,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 4,
+                "name": "HDTV-720p",
+                "source": "tv",
+                "resolution": 720,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "name": "WEB 720p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 5,
+                    "name": "WEBDL-720p",
+                    "source": "webdl",
+                    "resolution": 720,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                },
+                {
+                  "quality": {
+                    "id": 14,
+                    "name": "WEBRip-720p",
+                    "source": "webrip",
+                    "resolution": 720,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                }
+              ],
+              "allowed": true,
+              "id": 1001
+            },
+            {
+              "quality": {
+                "id": 6,
+                "name": "Bluray-720p",
+                "source": "bluray",
+                "resolution": 720,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 9,
+                "name": "HDTV-1080p",
+                "source": "tv",
+                "resolution": 1080,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "name": "WEB 1080p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 3,
+                    "name": "WEBDL-1080p",
+                    "source": "webdl",
+                    "resolution": 1080,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                },
+                {
+                  "quality": {
+                    "id": 15,
+                    "name": "WEBRip-1080p",
+                    "source": "webrip",
+                    "resolution": 1080,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                }
+              ],
+              "allowed": true,
+              "id": 1002
+            },
+            {
+              "quality": {
+                "id": 7,
+                "name": "Bluray-1080p",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 30,
+                "name": "Remux-1080p",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 16,
+                "name": "HDTV-2160p",
+                "source": "tv",
+                "resolution": 2160,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "name": "WEB 2160p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 18,
+                    "name": "WEBDL-2160p",
+                    "source": "webdl",
+                    "resolution": 2160,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                },
+                {
+                  "quality": {
+                    "id": 17,
+                    "name": "WEBRip-2160p",
+                    "source": "webrip",
+                    "resolution": 2160,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                }
+              ],
+              "allowed": true,
+              "id": 1003
+            },
+            {
+              "quality": {
+                "id": 19,
+                "name": "Bluray-2160p",
+                "source": "bluray",
+                "resolution": 2160,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 31,
+                "name": "Remux-2160p",
+                "source": "bluray",
+                "resolution": 2160,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 22,
+                "name": "BR-DISK",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "brdisk"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 10,
+                "name": "Raw-HD",
+                "source": "tv",
+                "resolution": 1080,
+                "modifier": "rawhd"
+              },
+              "items": [],
+              "allowed": false
+            }
+          ],
+          "minFormatScore": 0,
+          "cutoffFormatScore": 0,
+          "minUpgradeFormatScore": 1,
+          "formatItems": [],
+          "language": {
+            "id": -2,
+            "name": "Original"
+          },
+          "id": 1
+        },
+        {
+          "name": "SD",
+          "upgradeAllowed": false,
+          "cutoff": 20,
+          "items": [
+            {
+              "quality": {
+                "id": 0,
+                "name": "Unknown",
+                "source": "unknown",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 24,
+                "name": "WORKPRINT",
+                "source": "workprint",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 25,
+                "name": "CAM",
+                "source": "cam",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 26,
+                "name": "TELESYNC",
+                "source": "telesync",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 27,
+                "name": "TELECINE",
+                "source": "telecine",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 29,
+                "name": "REGIONAL",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "regional"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 28,
+                "name": "DVDSCR",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "screener"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 1,
+                "name": "SDTV",
+                "source": "tv",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 2,
+                "name": "DVD",
+                "source": "dvd",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 23,
+                "name": "DVD-R",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "name": "WEB 480p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 8,
+                    "name": "WEBDL-480p",
+                    "source": "webdl",
+                    "resolution": 480,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                },
+                {
+                  "quality": {
+                    "id": 12,
+                    "name": "WEBRip-480p",
+                    "source": "webrip",
+                    "resolution": 480,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                }
+              ],
+              "allowed": true,
+              "id": 1000
+            },
+            {
+              "quality": {
+                "id": 20,
+                "name": "Bluray-480p",
+                "source": "bluray",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 21,
+                "name": "Bluray-576p",
+                "source": "bluray",
+                "resolution": 576,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 4,
+                "name": "HDTV-720p",
+                "source": "tv",
+                "resolution": 720,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "name": "WEB 720p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 5,
+                    "name": "WEBDL-720p",
+                    "source": "webdl",
+                    "resolution": 720,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                },
+                {
+                  "quality": {
+                    "id": 14,
+                    "name": "WEBRip-720p",
+                    "source": "webrip",
+                    "resolution": 720,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                }
+              ],
+              "allowed": false,
+              "id": 1001
+            },
+            {
+              "quality": {
+                "id": 6,
+                "name": "Bluray-720p",
+                "source": "bluray",
+                "resolution": 720,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 9,
+                "name": "HDTV-1080p",
+                "source": "tv",
+                "resolution": 1080,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "name": "WEB 1080p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 3,
+                    "name": "WEBDL-1080p",
+                    "source": "webdl",
+                    "resolution": 1080,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                },
+                {
+                  "quality": {
+                    "id": 15,
+                    "name": "WEBRip-1080p",
+                    "source": "webrip",
+                    "resolution": 1080,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                }
+              ],
+              "allowed": false,
+              "id": 1002
+            },
+            {
+              "quality": {
+                "id": 7,
+                "name": "Bluray-1080p",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 30,
+                "name": "Remux-1080p",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 16,
+                "name": "HDTV-2160p",
+                "source": "tv",
+                "resolution": 2160,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "name": "WEB 2160p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 18,
+                    "name": "WEBDL-2160p",
+                    "source": "webdl",
+                    "resolution": 2160,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                },
+                {
+                  "quality": {
+                    "id": 17,
+                    "name": "WEBRip-2160p",
+                    "source": "webrip",
+                    "resolution": 2160,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                }
+              ],
+              "allowed": false,
+              "id": 1003
+            },
+            {
+              "quality": {
+                "id": 19,
+                "name": "Bluray-2160p",
+                "source": "bluray",
+                "resolution": 2160,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 31,
+                "name": "Remux-2160p",
+                "source": "bluray",
+                "resolution": 2160,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 22,
+                "name": "BR-DISK",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "brdisk"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 10,
+                "name": "Raw-HD",
+                "source": "tv",
+                "resolution": 1080,
+                "modifier": "rawhd"
+              },
+              "items": [],
+              "allowed": false
+            }
+          ],
+          "minFormatScore": 0,
+          "cutoffFormatScore": 0,
+          "minUpgradeFormatScore": 1,
+          "formatItems": [],
+          "language": {
+            "id": -2,
+            "name": "Original"
+          },
+          "id": 2
+        },
+        {
+          "name": "HD-720p",
+          "upgradeAllowed": false,
+          "cutoff": 6,
+          "items": [
+            {
+              "quality": {
+                "id": 0,
+                "name": "Unknown",
+                "source": "unknown",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 24,
+                "name": "WORKPRINT",
+                "source": "workprint",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 25,
+                "name": "CAM",
+                "source": "cam",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 26,
+                "name": "TELESYNC",
+                "source": "telesync",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 27,
+                "name": "TELECINE",
+                "source": "telecine",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 29,
+                "name": "REGIONAL",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "regional"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 28,
+                "name": "DVDSCR",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "screener"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 1,
+                "name": "SDTV",
+                "source": "tv",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 2,
+                "name": "DVD",
+                "source": "dvd",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 23,
+                "name": "DVD-R",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "name": "WEB 480p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 8,
+                    "name": "WEBDL-480p",
+                    "source": "webdl",
+                    "resolution": 480,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                },
+                {
+                  "quality": {
+                    "id": 12,
+                    "name": "WEBRip-480p",
+                    "source": "webrip",
+                    "resolution": 480,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                }
+              ],
+              "allowed": false,
+              "id": 1000
+            },
+            {
+              "quality": {
+                "id": 20,
+                "name": "Bluray-480p",
+                "source": "bluray",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 21,
+                "name": "Bluray-576p",
+                "source": "bluray",
+                "resolution": 576,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 4,
+                "name": "HDTV-720p",
+                "source": "tv",
+                "resolution": 720,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "name": "WEB 720p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 5,
+                    "name": "WEBDL-720p",
+                    "source": "webdl",
+                    "resolution": 720,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                },
+                {
+                  "quality": {
+                    "id": 14,
+                    "name": "WEBRip-720p",
+                    "source": "webrip",
+                    "resolution": 720,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                }
+              ],
+              "allowed": true,
+              "id": 1001
+            },
+            {
+              "quality": {
+                "id": 6,
+                "name": "Bluray-720p",
+                "source": "bluray",
+                "resolution": 720,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 9,
+                "name": "HDTV-1080p",
+                "source": "tv",
+                "resolution": 1080,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "name": "WEB 1080p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 3,
+                    "name": "WEBDL-1080p",
+                    "source": "webdl",
+                    "resolution": 1080,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                },
+                {
+                  "quality": {
+                    "id": 15,
+                    "name": "WEBRip-1080p",
+                    "source": "webrip",
+                    "resolution": 1080,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                }
+              ],
+              "allowed": false,
+              "id": 1002
+            },
+            {
+              "quality": {
+                "id": 7,
+                "name": "Bluray-1080p",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 30,
+                "name": "Remux-1080p",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 16,
+                "name": "HDTV-2160p",
+                "source": "tv",
+                "resolution": 2160,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "name": "WEB 2160p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 18,
+                    "name": "WEBDL-2160p",
+                    "source": "webdl",
+                    "resolution": 2160,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                },
+                {
+                  "quality": {
+                    "id": 17,
+                    "name": "WEBRip-2160p",
+                    "source": "webrip",
+                    "resolution": 2160,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                }
+              ],
+              "allowed": false,
+              "id": 1003
+            },
+            {
+              "quality": {
+                "id": 19,
+                "name": "Bluray-2160p",
+                "source": "bluray",
+                "resolution": 2160,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 31,
+                "name": "Remux-2160p",
+                "source": "bluray",
+                "resolution": 2160,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 22,
+                "name": "BR-DISK",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "brdisk"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 10,
+                "name": "Raw-HD",
+                "source": "tv",
+                "resolution": 1080,
+                "modifier": "rawhd"
+              },
+              "items": [],
+              "allowed": false
+            }
+          ],
+          "minFormatScore": 0,
+          "cutoffFormatScore": 0,
+          "minUpgradeFormatScore": 1,
+          "formatItems": [],
+          "language": {
+            "id": -2,
+            "name": "Original"
+          },
+          "id": 3
+        },
+        {
+          "name": "HD-1080p",
+          "upgradeAllowed": false,
+          "cutoff": 7,
+          "items": [
+            {
+              "quality": {
+                "id": 0,
+                "name": "Unknown",
+                "source": "unknown",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 24,
+                "name": "WORKPRINT",
+                "source": "workprint",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 25,
+                "name": "CAM",
+                "source": "cam",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 26,
+                "name": "TELESYNC",
+                "source": "telesync",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 27,
+                "name": "TELECINE",
+                "source": "telecine",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 29,
+                "name": "REGIONAL",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "regional"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 28,
+                "name": "DVDSCR",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "screener"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 1,
+                "name": "SDTV",
+                "source": "tv",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 2,
+                "name": "DVD",
+                "source": "dvd",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 23,
+                "name": "DVD-R",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "name": "WEB 480p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 8,
+                    "name": "WEBDL-480p",
+                    "source": "webdl",
+                    "resolution": 480,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                },
+                {
+                  "quality": {
+                    "id": 12,
+                    "name": "WEBRip-480p",
+                    "source": "webrip",
+                    "resolution": 480,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                }
+              ],
+              "allowed": false,
+              "id": 1000
+            },
+            {
+              "quality": {
+                "id": 20,
+                "name": "Bluray-480p",
+                "source": "bluray",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 21,
+                "name": "Bluray-576p",
+                "source": "bluray",
+                "resolution": 576,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 4,
+                "name": "HDTV-720p",
+                "source": "tv",
+                "resolution": 720,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "name": "WEB 720p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 5,
+                    "name": "WEBDL-720p",
+                    "source": "webdl",
+                    "resolution": 720,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                },
+                {
+                  "quality": {
+                    "id": 14,
+                    "name": "WEBRip-720p",
+                    "source": "webrip",
+                    "resolution": 720,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                }
+              ],
+              "allowed": false,
+              "id": 1001
+            },
+            {
+              "quality": {
+                "id": 6,
+                "name": "Bluray-720p",
+                "source": "bluray",
+                "resolution": 720,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 9,
+                "name": "HDTV-1080p",
+                "source": "tv",
+                "resolution": 1080,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "name": "WEB 1080p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 3,
+                    "name": "WEBDL-1080p",
+                    "source": "webdl",
+                    "resolution": 1080,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                },
+                {
+                  "quality": {
+                    "id": 15,
+                    "name": "WEBRip-1080p",
+                    "source": "webrip",
+                    "resolution": 1080,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                }
+              ],
+              "allowed": true,
+              "id": 1002
+            },
+            {
+              "quality": {
+                "id": 7,
+                "name": "Bluray-1080p",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 30,
+                "name": "Remux-1080p",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 16,
+                "name": "HDTV-2160p",
+                "source": "tv",
+                "resolution": 2160,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "name": "WEB 2160p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 18,
+                    "name": "WEBDL-2160p",
+                    "source": "webdl",
+                    "resolution": 2160,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                },
+                {
+                  "quality": {
+                    "id": 17,
+                    "name": "WEBRip-2160p",
+                    "source": "webrip",
+                    "resolution": 2160,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                }
+              ],
+              "allowed": false,
+              "id": 1003
+            },
+            {
+              "quality": {
+                "id": 19,
+                "name": "Bluray-2160p",
+                "source": "bluray",
+                "resolution": 2160,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 31,
+                "name": "Remux-2160p",
+                "source": "bluray",
+                "resolution": 2160,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 22,
+                "name": "BR-DISK",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "brdisk"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 10,
+                "name": "Raw-HD",
+                "source": "tv",
+                "resolution": 1080,
+                "modifier": "rawhd"
+              },
+              "items": [],
+              "allowed": false
+            }
+          ],
+          "minFormatScore": 0,
+          "cutoffFormatScore": 0,
+          "minUpgradeFormatScore": 1,
+          "formatItems": [],
+          "language": {
+            "id": -2,
+            "name": "Original"
+          },
+          "id": 4
+        },
+        {
+          "name": "Ultra-HD",
+          "upgradeAllowed": false,
+          "cutoff": 31,
+          "items": [
+            {
+              "quality": {
+                "id": 0,
+                "name": "Unknown",
+                "source": "unknown",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 24,
+                "name": "WORKPRINT",
+                "source": "workprint",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 25,
+                "name": "CAM",
+                "source": "cam",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 26,
+                "name": "TELESYNC",
+                "source": "telesync",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 27,
+                "name": "TELECINE",
+                "source": "telecine",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 29,
+                "name": "REGIONAL",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "regional"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 28,
+                "name": "DVDSCR",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "screener"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 1,
+                "name": "SDTV",
+                "source": "tv",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 2,
+                "name": "DVD",
+                "source": "dvd",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 23,
+                "name": "DVD-R",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "name": "WEB 480p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 8,
+                    "name": "WEBDL-480p",
+                    "source": "webdl",
+                    "resolution": 480,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                },
+                {
+                  "quality": {
+                    "id": 12,
+                    "name": "WEBRip-480p",
+                    "source": "webrip",
+                    "resolution": 480,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                }
+              ],
+              "allowed": false,
+              "id": 1000
+            },
+            {
+              "quality": {
+                "id": 20,
+                "name": "Bluray-480p",
+                "source": "bluray",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 21,
+                "name": "Bluray-576p",
+                "source": "bluray",
+                "resolution": 576,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 4,
+                "name": "HDTV-720p",
+                "source": "tv",
+                "resolution": 720,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "name": "WEB 720p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 5,
+                    "name": "WEBDL-720p",
+                    "source": "webdl",
+                    "resolution": 720,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                },
+                {
+                  "quality": {
+                    "id": 14,
+                    "name": "WEBRip-720p",
+                    "source": "webrip",
+                    "resolution": 720,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                }
+              ],
+              "allowed": false,
+              "id": 1001
+            },
+            {
+              "quality": {
+                "id": 6,
+                "name": "Bluray-720p",
+                "source": "bluray",
+                "resolution": 720,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 9,
+                "name": "HDTV-1080p",
+                "source": "tv",
+                "resolution": 1080,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "name": "WEB 1080p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 3,
+                    "name": "WEBDL-1080p",
+                    "source": "webdl",
+                    "resolution": 1080,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                },
+                {
+                  "quality": {
+                    "id": 15,
+                    "name": "WEBRip-1080p",
+                    "source": "webrip",
+                    "resolution": 1080,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                }
+              ],
+              "allowed": false,
+              "id": 1002
+            },
+            {
+              "quality": {
+                "id": 7,
+                "name": "Bluray-1080p",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 30,
+                "name": "Remux-1080p",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 16,
+                "name": "HDTV-2160p",
+                "source": "tv",
+                "resolution": 2160,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "name": "WEB 2160p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 18,
+                    "name": "WEBDL-2160p",
+                    "source": "webdl",
+                    "resolution": 2160,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                },
+                {
+                  "quality": {
+                    "id": 17,
+                    "name": "WEBRip-2160p",
+                    "source": "webrip",
+                    "resolution": 2160,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                }
+              ],
+              "allowed": true,
+              "id": 1003
+            },
+            {
+              "quality": {
+                "id": 19,
+                "name": "Bluray-2160p",
+                "source": "bluray",
+                "resolution": 2160,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 31,
+                "name": "Remux-2160p",
+                "source": "bluray",
+                "resolution": 2160,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 22,
+                "name": "BR-DISK",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "brdisk"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 10,
+                "name": "Raw-HD",
+                "source": "tv",
+                "resolution": 1080,
+                "modifier": "rawhd"
+              },
+              "items": [],
+              "allowed": false
+            }
+          ],
+          "minFormatScore": 0,
+          "cutoffFormatScore": 0,
+          "minUpgradeFormatScore": 1,
+          "formatItems": [],
+          "language": {
+            "id": -2,
+            "name": "Original"
+          },
+          "id": 5
+        },
+        {
+          "name": "HD - 720p/1080p",
+          "upgradeAllowed": false,
+          "cutoff": 6,
+          "items": [
+            {
+              "quality": {
+                "id": 0,
+                "name": "Unknown",
+                "source": "unknown",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 24,
+                "name": "WORKPRINT",
+                "source": "workprint",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 25,
+                "name": "CAM",
+                "source": "cam",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 26,
+                "name": "TELESYNC",
+                "source": "telesync",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 27,
+                "name": "TELECINE",
+                "source": "telecine",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 29,
+                "name": "REGIONAL",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "regional"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 28,
+                "name": "DVDSCR",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "screener"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 1,
+                "name": "SDTV",
+                "source": "tv",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 2,
+                "name": "DVD",
+                "source": "dvd",
+                "resolution": 0,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 23,
+                "name": "DVD-R",
+                "source": "dvd",
+                "resolution": 480,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "name": "WEB 480p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 8,
+                    "name": "WEBDL-480p",
+                    "source": "webdl",
+                    "resolution": 480,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                },
+                {
+                  "quality": {
+                    "id": 12,
+                    "name": "WEBRip-480p",
+                    "source": "webrip",
+                    "resolution": 480,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                }
+              ],
+              "allowed": false,
+              "id": 1000
+            },
+            {
+              "quality": {
+                "id": 20,
+                "name": "Bluray-480p",
+                "source": "bluray",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 21,
+                "name": "Bluray-576p",
+                "source": "bluray",
+                "resolution": 576,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 4,
+                "name": "HDTV-720p",
+                "source": "tv",
+                "resolution": 720,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "name": "WEB 720p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 5,
+                    "name": "WEBDL-720p",
+                    "source": "webdl",
+                    "resolution": 720,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                },
+                {
+                  "quality": {
+                    "id": 14,
+                    "name": "WEBRip-720p",
+                    "source": "webrip",
+                    "resolution": 720,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                }
+              ],
+              "allowed": true,
+              "id": 1001
+            },
+            {
+              "quality": {
+                "id": 6,
+                "name": "Bluray-720p",
+                "source": "bluray",
+                "resolution": 720,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 9,
+                "name": "HDTV-1080p",
+                "source": "tv",
+                "resolution": 1080,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "name": "WEB 1080p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 3,
+                    "name": "WEBDL-1080p",
+                    "source": "webdl",
+                    "resolution": 1080,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                },
+                {
+                  "quality": {
+                    "id": 15,
+                    "name": "WEBRip-1080p",
+                    "source": "webrip",
+                    "resolution": 1080,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": true
+                }
+              ],
+              "allowed": true,
+              "id": 1002
+            },
+            {
+              "quality": {
+                "id": 7,
+                "name": "Bluray-1080p",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 30,
+                "name": "Remux-1080p",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": true
+            },
+            {
+              "quality": {
+                "id": 16,
+                "name": "HDTV-2160p",
+                "source": "tv",
+                "resolution": 2160,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "name": "WEB 2160p",
+              "items": [
+                {
+                  "quality": {
+                    "id": 18,
+                    "name": "WEBDL-2160p",
+                    "source": "webdl",
+                    "resolution": 2160,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                },
+                {
+                  "quality": {
+                    "id": 17,
+                    "name": "WEBRip-2160p",
+                    "source": "webrip",
+                    "resolution": 2160,
+                    "modifier": "none"
+                  },
+                  "items": [],
+                  "allowed": false
+                }
+              ],
+              "allowed": false,
+              "id": 1003
+            },
+            {
+              "quality": {
+                "id": 19,
+                "name": "Bluray-2160p",
+                "source": "bluray",
+                "resolution": 2160,
+                "modifier": "none"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 31,
+                "name": "Remux-2160p",
+                "source": "bluray",
+                "resolution": 2160,
+                "modifier": "remux"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 22,
+                "name": "BR-DISK",
+                "source": "bluray",
+                "resolution": 1080,
+                "modifier": "brdisk"
+              },
+              "items": [],
+              "allowed": false
+            },
+            {
+              "quality": {
+                "id": 10,
+                "name": "Raw-HD",
+                "source": "tv",
+                "resolution": 1080,
+                "modifier": "rawhd"
+              },
+              "items": [],
+              "allowed": false
+            }
+          ],
+          "minFormatScore": 0,
+          "cutoffFormatScore": 0,
+          "minUpgradeFormatScore": 1,
+          "formatItems": [],
+          "language": {
+            "id": -2,
+            "name": "Original"
+          },
+          "id": 6
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/movie",
+      "query": {},
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "title": "Inception",
+          "originalTitle": "Inception",
+          "originalLanguage": {
+            "id": 1,
+            "name": "English"
+          },
+          "alternateTitles": [
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "인셉션",
+              "id": 1
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "El Origen",
+              "id": 2
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "A Origem",
+              "id": 3
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Başlangıç",
+              "id": 4
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "潛行凶間",
+              "id": 5
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "盗梦空间",
+              "id": 6
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Eredet",
+              "id": 7
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "จิตพิฆาตโลก",
+              "id": 8
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "全面啟動",
+              "id": 9
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "奠基",
+              "id": 10
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "心灵犯案",
+              "id": 11
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "记忆迷阵",
+              "id": 12
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "记忆魔方",
+              "id": 13
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "インセプション",
+              "id": 14
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Kẻ Trộm Giấc Mơ",
+              "id": 15
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "تلقین",
+              "id": 16
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Orixe",
+              "id": 17
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Dechreuad y Creu",
+              "id": 18
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Algus",
+              "id": 19
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Početak",
+              "id": 20
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Pradžia",
+              "id": 21
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Muqaddima",
+              "id": 22
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Incepcja",
+              "id": 23
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Începutul",
+              "id": 24
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Počiatok",
+              "id": 25
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Izvor",
+              "id": 26
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Hugljómun",
+              "id": 27
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Počátek",
+              "id": 28
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Пачатак",
+              "id": 29
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Генезис",
+              "id": 30
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Башталыш",
+              "id": 31
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Почеток",
+              "id": 32
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Ушедома",
+              "id": 33
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Оршил",
+              "id": 34
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Начало",
+              "id": 35
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Початок",
+              "id": 36
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Սկիզբ",
+              "id": 37
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "התחלה",
+              "id": 38
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "انسپشن",
+              "id": 39
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "استهلال",
+              "id": 40
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "باشلانغیج",
+              "id": 41
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "اینسپشن",
+              "id": 42
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "ازدراع",
+              "id": 43
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "دەستپێک",
+              "id": 44
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "इन्सेप्सन",
+              "id": 45
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "चक्रव्युह",
+              "id": 46
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "ইনসেপশন",
+              "id": 47
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "ਇਨਸੈਪਸ਼ਨ",
+              "id": 48
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "இன்செப்சன்",
+              "id": 49
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "ಇನ್ಸೆಪ್ಷನ್",
+              "id": 50
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "ഇൻസെപ്ഷൻ",
+              "id": 51
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "დაჭყაფური",
+              "id": 52
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "დასაწყისი",
+              "id": 53
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 1,
+              "title": "Зараджэнне",
+              "id": 54
+            }
+          ],
+          "secondaryYearSourceId": 0,
+          "sortTitle": "inception",
+          "sizeOnDisk": 2254857830,
+          "status": "released",
+          "overview": "Cobb, a skilled thief who commits corporate espionage by infiltrating the subconscious of his targets is offered a chance to regain his old life as payment for a task considered to be impossible: \"inception\", the implantation of another person's idea into a target's subconscious.",
+          "inCinemas": "2010-07-15T00:00:00Z",
+          "physicalRelease": "2010-12-03T00:00:00Z",
+          "digitalRelease": "2013-03-04T00:00:00Z",
+          "releaseDate": "2010-12-03T00:00:00Z",
+          "images": [
+            {
+              "coverType": "poster",
+              "url": "/MediaCover/1/poster.jpg?h=8f1a31ba3a8f4c90f7a6",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg"
+            },
+            {
+              "coverType": "fanart",
+              "url": "/MediaCover/1/fanart.jpg?h=2719d16c7da713753192",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg"
+            },
+            {
+              "coverType": "clearlogo",
+              "url": "/MediaCover/1/clearlogo.png?h=d0a1334520c77b2e74e6",
+              "remoteUrl": "https://image.tmdb.org/t/p/w500/eS5TjZsO30LTfZISyBbPiXshAKd.png"
+            }
+          ],
+          "website": "https://www.warnerbros.com/movies/inception",
+          "year": 2010,
+          "youTubeTrailerId": "cdx31ak4KbQ",
+          "studio": "Warner Bros. Pictures",
+          "path": "/data/media/movies/Inception (2010) {tmdb-27205}",
+          "qualityProfileId": 4,
+          "hasFile": true,
+          "movieFileId": 3,
+          "monitored": true,
+          "minimumAvailability": "released",
+          "isAvailable": true,
+          "folderName": "/data/media/movies/Inception (2010) {tmdb-27205}",
+          "runtime": 148,
+          "cleanTitle": "inception",
+          "imdbId": "tt1375666",
+          "tmdbId": 27205,
+          "titleSlug": "27205",
+          "rootFolderPath": "/data/media/movies",
+          "certification": "PG-13",
+          "genres": [
+            "Action",
+            "Science Fiction",
+            "Crime"
+          ],
+          "keywords": [
+            "allegory",
+            "dream",
+            "dream world",
+            "dreams",
+            "heist",
+            "high concept",
+            "intellectual",
+            "kidnapping",
+            "manipulation",
+            "memory",
+            "mission",
+            "spy",
+            "subconscious"
+          ],
+          "tags": [],
+          "added": "2026-12-28T23:09:35Z",
+          "ratings": {
+            "imdb": {
+              "votes": 2901770,
+              "value": 8.8,
+              "type": "user"
+            },
+            "tmdb": {
+              "votes": 41168,
+              "value": 8.373,
+              "type": "user"
+            },
+            "metacritic": {
+              "votes": 0,
+              "value": 74,
+              "type": "user"
+            },
+            "rottenTomatoes": {
+              "votes": 0,
+              "value": 86,
+              "type": "user"
+            },
+            "trakt": {
+              "votes": 62213,
+              "value": 8.73541,
+              "type": "user"
+            }
+          },
+          "movieFile": {
+            "movieId": 1,
+            "relativePath": "Inception (2010) {tmdb-27205}.mkv",
+            "path": "/data/media/movies/Inception (2010) {tmdb-27205}/Inception (2010) {tmdb-27205}.mkv",
+            "size": 2254857830,
+            "dateAdded": "2026-12-28T23:09:36Z",
+            "edition": "",
+            "languages": [
+              {
+                "id": 1,
+                "name": "English"
+              }
+            ],
+            "quality": {
+              "quality": {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+              }
+            },
+            "indexerFlags": 0,
+            "mediaInfo": {
+              "audioBitrate": 0,
+              "audioChannels": 1,
+              "audioCodec": "AAC",
+              "audioLanguages": "und",
+              "audioStreamCount": 1,
+              "videoBitDepth": 8,
+              "videoBitrate": 0,
+              "videoCodec": "x264",
+              "videoFps": 2,
+              "videoDynamicRange": "",
+              "videoDynamicRangeType": "",
+              "resolution": "128x72",
+              "runTime": "1:40:00",
+              "scanType": "Progressive",
+              "subtitles": "",
+              "audioStreams": [
+                {
+                  "codec": "AAC",
+                  "profile": "LC",
+                  "bitrate": 0,
+                  "channels": 1,
+                  "channelPositions": "mono",
+                  "language": "und"
+                }
+              ],
+              "subtitleStreams": []
+            },
+            "originalFilePath": "Inception (2010) {tmdb-27205}/Inception (2010) {tmdb-27205}.mkv",
+            "qualityCutoffNotMet": true,
+            "id": 3
+          },
+          "popularity": 80.994,
+          "statistics": {
+            "movieFileCount": 1,
+            "sizeOnDisk": 2254857830,
+            "releaseGroups": [],
+            "movieFileQualities": [
+              {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              }
+            ]
+          },
+          "id": 1
+        },
+        {
+          "title": "Interstellar",
+          "originalTitle": "Interstellar",
+          "originalLanguage": {
+            "id": 1,
+            "name": "English"
+          },
+          "alternateTitles": [
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "星际穿越",
+              "id": 55
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "星際啟示錄",
+              "id": 56
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Interestelar",
+              "id": 57
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Csillagok Között",
+              "id": 58
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "インターステラー",
+              "id": 59
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "ინტერსტელარი",
+              "id": 60
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Hố Đen Tử Thần",
+              "id": 61
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Ulduzlararası",
+              "id": 62
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Interstellaire",
+              "id": 63
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Интерстеллар",
+              "id": 64
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Интерстелар",
+              "id": 65
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "بين النجوم",
+              "id": 66
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Інтэрстэлар",
+              "id": 67
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "میان‌ ستاره‌ ای",
+              "id": 68
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "इंटरस्टेलर",
+              "id": 69
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "ਇੰਟਰਸਟੈਲਰ",
+              "id": 70
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Tähtedevaheline",
+              "id": 71
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "בין כוכבים",
+              "id": 72
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "ვარსკვლავთშორისი",
+              "id": 73
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Tarp žvaigždžių",
+              "id": 74
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "ഇന്റർസ്റ്റെല്ലാർ",
+              "id": 75
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "قائم بين النجوم",
+              "id": 76
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "اینتر استلار",
+              "id": 77
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Одод хооронд",
+              "id": 78
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "इन्टरस्टेलर",
+              "id": 79
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Interstellar: Călătorind Prin Univers",
+              "id": 80
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Medzvezdje",
+              "id": 81
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "இன்டர்‌ஸ்டெலர்",
+              "id": 82
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Інтерстеллар",
+              "id": 83
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "انٹرسٹیلر",
+              "id": 84
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Međuzvjezdani",
+              "id": 85
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Yıldızlararası",
+              "id": 86
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Међузвездани",
+              "id": 87
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "ఇంటర్ స్టెల్లర్",
+              "id": 88
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "อินเตอร์สเตลลาร์ ทะยานดาวกู้โลก",
+              "id": 89
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "인터스텔라",
+              "id": 90
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "星際效應",
+              "id": 91
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Ինտերստելեր",
+              "id": 92
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "در میان ستارگان",
+              "id": 93
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "أنترستيلر",
+              "id": 94
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "Интерстеллэр",
+              "id": 95
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 2,
+              "title": "星際啓示錄",
+              "id": 96
+            }
+          ],
+          "secondaryYearSourceId": 0,
+          "sortTitle": "interstellar",
+          "sizeOnDisk": 3435973837,
+          "status": "released",
+          "overview": "The adventures of a group of explorers who make use of a newly discovered wormhole to surpass the limitations on human space travel and conquer the vast distances involved in an interstellar voyage.",
+          "inCinemas": "2014-11-05T00:00:00Z",
+          "physicalRelease": "2015-03-31T00:00:00Z",
+          "digitalRelease": "2014-11-07T00:00:00Z",
+          "releaseDate": "2014-11-07T00:00:00Z",
+          "images": [
+            {
+              "coverType": "poster",
+              "url": "/MediaCover/2/poster.jpg?h=6ea857fa1664e710ba38",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg"
+            },
+            {
+              "coverType": "fanart",
+              "url": "/MediaCover/2/fanart.jpg?h=09050d90b1d43db56511",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/8sNiAPPYU14PUepFNeSNGUTiHW.jpg"
+            },
+            {
+              "coverType": "clearlogo",
+              "url": "/MediaCover/2/clearlogo.png?h=820c3a8dda95347fa3d1",
+              "remoteUrl": "https://image.tmdb.org/t/p/w500/4Hu4w5p0mwL2Wvyk3gqu2JRDGHl.png"
+            }
+          ],
+          "website": "http://www.interstellarmovie.net/",
+          "year": 2014,
+          "youTubeTrailerId": "LY19rHKAaAg",
+          "studio": "Legendary Pictures",
+          "path": "/data/media/movies/Interstellar (2014) {tmdb-157336}",
+          "qualityProfileId": 4,
+          "hasFile": true,
+          "movieFileId": 1,
+          "monitored": true,
+          "minimumAvailability": "released",
+          "isAvailable": true,
+          "folderName": "/data/media/movies/Interstellar (2014) {tmdb-157336}",
+          "runtime": 169,
+          "cleanTitle": "interstellar",
+          "imdbId": "tt0816692",
+          "tmdbId": 157336,
+          "titleSlug": "157336",
+          "rootFolderPath": "/data/media/movies",
+          "certification": "PG-13",
+          "genres": [
+            "Adventure",
+            "Drama",
+            "Science Fiction"
+          ],
+          "keywords": [
+            "2060s",
+            "artificial intelligence (a.i.)",
+            "astronaut",
+            "audacious",
+            "black hole",
+            "cryonics",
+            "dystopia",
+            "enthusiastic",
+            "expedition",
+            "family relationships",
+            "famine",
+            "father daughter relationship",
+            "gravity",
+            "hibernation",
+            "nasa",
+            "planet",
+            "quantum mechanics",
+            "race against time",
+            "scientist",
+            "single father",
+            "space",
+            "space adventure",
+            "space station",
+            "space travel",
+            "spacecraft",
+            "time travel",
+            "time warp",
+            "time-manipulation",
+            "wormhole"
+          ],
+          "tags": [],
+          "added": "2026-12-28T23:09:35Z",
+          "ratings": {
+            "imdb": {
+              "votes": 2651022,
+              "value": 8.7,
+              "type": "user"
+            },
+            "tmdb": {
+              "votes": 42451,
+              "value": 8.495,
+              "type": "user"
+            },
+            "metacritic": {
+              "votes": 0,
+              "value": 74,
+              "type": "user"
+            },
+            "rottenTomatoes": {
+              "votes": 0,
+              "value": 73,
+              "type": "user"
+            },
+            "trakt": {
+              "votes": 74602,
+              "value": 8.83471,
+              "type": "user"
+            }
+          },
+          "movieFile": {
+            "movieId": 2,
+            "relativePath": "Interstellar (2014) {tmdb-157336}.mkv",
+            "path": "/data/media/movies/Interstellar (2014) {tmdb-157336}/Interstellar (2014) {tmdb-157336}.mkv",
+            "size": 3435973837,
+            "dateAdded": "2026-12-28T23:09:36Z",
+            "edition": "",
+            "languages": [
+              {
+                "id": 1,
+                "name": "English"
+              }
+            ],
+            "quality": {
+              "quality": {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+              }
+            },
+            "indexerFlags": 0,
+            "mediaInfo": {
+              "audioBitrate": 0,
+              "audioChannels": 1,
+              "audioCodec": "AAC",
+              "audioLanguages": "und",
+              "audioStreamCount": 1,
+              "videoBitDepth": 8,
+              "videoBitrate": 0,
+              "videoCodec": "x264",
+              "videoFps": 2,
+              "videoDynamicRange": "",
+              "videoDynamicRangeType": "",
+              "resolution": "128x72",
+              "runTime": "1:40:00",
+              "scanType": "Progressive",
+              "subtitles": "",
+              "audioStreams": [
+                {
+                  "codec": "AAC",
+                  "profile": "LC",
+                  "bitrate": 0,
+                  "channels": 1,
+                  "channelPositions": "mono",
+                  "language": "und"
+                }
+              ],
+              "subtitleStreams": []
+            },
+            "originalFilePath": "Interstellar (2014) {tmdb-157336}/Interstellar (2014) {tmdb-157336}.mkv",
+            "qualityCutoffNotMet": true,
+            "id": 1
+          },
+          "popularity": 88.4597,
+          "statistics": {
+            "movieFileCount": 1,
+            "sizeOnDisk": 3435973837,
+            "releaseGroups": [],
+            "movieFileQualities": [
+              {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              }
+            ]
+          },
+          "id": 2
+        },
+        {
+          "title": "The Matrix",
+          "originalTitle": "The Matrix",
+          "originalLanguage": {
+            "id": 1,
+            "name": "English"
+          },
+          "alternateTitles": [
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 3,
+              "title": "เพาะพันธุ์มนุษย์เหนือโลก",
+              "id": 97
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 3,
+              "title": "Μάτριξ",
+              "id": 98
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 3,
+              "title": "매트릭스",
+              "id": 99
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 3,
+              "title": "廿二世紀殺人網絡",
+              "id": 100
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 3,
+              "title": "駭客任務",
+              "id": 101
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 3,
+              "title": "Մատրիցա",
+              "id": 102
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 3,
+              "title": "Матрыца",
+              "id": 103
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 3,
+              "title": "The Matrix 1",
+              "id": 104
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 3,
+              "title": "Matrix 1",
+              "id": 105
+            }
+          ],
+          "secondaryYearSourceId": 0,
+          "sortTitle": "matrix",
+          "sizeOnDisk": 1717986918,
+          "status": "released",
+          "overview": "The Matrix tells the story of a computer hacker who joins a group of underground insurgents fighting the vast and powerful computers who now rule the earth.",
+          "inCinemas": "1999-03-31T00:00:00Z",
+          "physicalRelease": "1999-11-25T00:00:00Z",
+          "digitalRelease": "2001-03-19T00:00:00Z",
+          "releaseDate": "1999-11-25T00:00:00Z",
+          "images": [
+            {
+              "coverType": "poster",
+              "url": "/MediaCover/3/poster.jpg?h=340a5ffa546ac99b1ece",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/dXNAPwY7VrqMAo51EKhhCJfaGb5.jpg"
+            },
+            {
+              "coverType": "fanart",
+              "url": "/MediaCover/3/fanart.jpg?h=b5e2693ff477100dabb9",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+            },
+            {
+              "coverType": "clearlogo",
+              "url": "/MediaCover/3/clearlogo.png",
+              "remoteUrl": "https://image.tmdb.org/t/p/w500/xslT5YyQOaqcVKAZxcoq2YbcbEf.svg"
+            }
+          ],
+          "website": "http://www.warnerbros.com/matrix",
+          "year": 1999,
+          "youTubeTrailerId": "FVI84Dfx2-I",
+          "studio": "Village Roadshow Pictures",
+          "path": "/data/media/movies/The Matrix (1999) {tmdb-603}",
+          "qualityProfileId": 4,
+          "hasFile": true,
+          "movieFileId": 2,
+          "monitored": true,
+          "minimumAvailability": "released",
+          "isAvailable": true,
+          "folderName": "/data/media/movies/The Matrix (1999) {tmdb-603}",
+          "runtime": 136,
+          "cleanTitle": "thematrix",
+          "imdbId": "tt0133093",
+          "tmdbId": 603,
+          "titleSlug": "603",
+          "rootFolderPath": "/data/media/movies",
+          "certification": "R",
+          "genres": [
+            "Action",
+            "Science Fiction"
+          ],
+          "keywords": [
+            "allegory",
+            "artificial intelligence (a.i.)",
+            "chosen one",
+            "christ allegory",
+            "christ figure",
+            "christian allegory",
+            "cyberpunk",
+            "dystopia",
+            "fortune teller",
+            "gnosticism",
+            "insurgence",
+            "man vs machine",
+            "martial arts",
+            "messiah",
+            "philosophy",
+            "prophecy",
+            "saving the world",
+            "simulated reality ",
+            "wonder"
+          ],
+          "tags": [],
+          "added": "2026-12-28T23:09:35Z",
+          "ratings": {
+            "imdb": {
+              "votes": 2300263,
+              "value": 8.7,
+              "type": "user"
+            },
+            "tmdb": {
+              "votes": 29538,
+              "value": 8.267,
+              "type": "user"
+            },
+            "metacritic": {
+              "votes": 0,
+              "value": 73,
+              "type": "user"
+            },
+            "rottenTomatoes": {
+              "votes": 0,
+              "value": 83,
+              "type": "user"
+            },
+            "trakt": {
+              "votes": 54916,
+              "value": 8.78249,
+              "type": "user"
+            }
+          },
+          "movieFile": {
+            "movieId": 3,
+            "relativePath": "The Matrix (1999) {tmdb-603}.mkv",
+            "path": "/data/media/movies/The Matrix (1999) {tmdb-603}/The Matrix (1999) {tmdb-603}.mkv",
+            "size": 1717986918,
+            "dateAdded": "2026-12-28T23:09:36Z",
+            "edition": "",
+            "languages": [
+              {
+                "id": 1,
+                "name": "English"
+              }
+            ],
+            "quality": {
+              "quality": {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+              }
+            },
+            "indexerFlags": 0,
+            "mediaInfo": {
+              "audioBitrate": 0,
+              "audioChannels": 1,
+              "audioCodec": "AAC",
+              "audioLanguages": "und",
+              "audioStreamCount": 1,
+              "videoBitDepth": 8,
+              "videoBitrate": 0,
+              "videoCodec": "x264",
+              "videoFps": 2,
+              "videoDynamicRange": "",
+              "videoDynamicRangeType": "",
+              "resolution": "128x72",
+              "runTime": "1:40:00",
+              "scanType": "Progressive",
+              "subtitles": "",
+              "audioStreams": [
+                {
+                  "codec": "AAC",
+                  "profile": "LC",
+                  "bitrate": 0,
+                  "channels": 1,
+                  "channelPositions": "mono",
+                  "language": "und"
+                }
+              ],
+              "subtitleStreams": []
+            },
+            "originalFilePath": "The Matrix (1999) {tmdb-603}/The Matrix (1999) {tmdb-603}.mkv",
+            "qualityCutoffNotMet": true,
+            "id": 2
+          },
+          "collection": {
+            "title": "The Matrix Collection",
+            "tmdbId": 2344
+          },
+          "popularity": 49.7522,
+          "statistics": {
+            "movieFileCount": 1,
+            "sizeOnDisk": 1717986918,
+            "releaseGroups": [],
+            "movieFileQualities": [
+              {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              }
+            ]
+          },
+          "id": 3
+        },
+        {
+          "title": "Blade Runner 2049",
+          "originalTitle": "Blade Runner 2049",
+          "originalLanguage": {
+            "id": 1,
+            "name": "English"
+          },
+          "alternateTitles": [
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 5,
+              "title": "Blade Runner 2",
+              "id": 119
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 5,
+              "title": "Blejd Raner 2049",
+              "id": 120
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 5,
+              "title": "Бегущий по лезвию 2",
+              "id": 121
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 5,
+              "title": "Blade Runner 2049 3D",
+              "id": 122
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 5,
+              "title": "ブレードランナー 2049",
+              "id": 123
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 5,
+              "title": "블레이드 러너 2049",
+              "id": 124
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 5,
+              "title": "Blade Runner 2049: Bıçak Sırtı",
+              "id": 125
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 5,
+              "title": "银翼杀手2049",
+              "id": 126
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 5,
+              "title": "Շեղբի վրայով վազողը 2049",
+              "id": 127
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 5,
+              "title": "Bıçak Sırtı 2049",
+              "id": 128
+            }
+          ],
+          "secondaryYearSourceId": 0,
+          "sortTitle": "blade runner 2049",
+          "sizeOnDisk": 5153960755,
+          "status": "released",
+          "overview": "Thirty years after the events of the first film, a new blade runner, LAPD Officer K, unearths a long-buried secret that has the potential to plunge what's left of society into chaos. K's discovery leads him on a quest to find Rick Deckard, a former LAPD blade runner who has been missing for 30 years.",
+          "inCinemas": "2017-10-04T00:00:00Z",
+          "physicalRelease": "2018-01-16T00:00:00Z",
+          "digitalRelease": "2017-12-26T00:00:00Z",
+          "releaseDate": "2017-12-26T00:00:00Z",
+          "images": [
+            {
+              "coverType": "poster",
+              "url": "/MediaCover/5/poster.jpg?h=ad244719f1b6472728d2",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/gajva2L0rPYkEWjzgFlBXCAVBE5.jpg"
+            },
+            {
+              "coverType": "fanart",
+              "url": "/MediaCover/5/fanart.jpg?h=d6597a53a04564e4d049",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/gNdLJU9TxrpGx4dkZidjys3fyy0.jpg"
+            }
+          ],
+          "website": "http://bladerunnermovie.com/",
+          "year": 2017,
+          "youTubeTrailerId": "geFtxCSz8xI",
+          "studio": "Alcon Entertainment",
+          "path": "/data/media/movies/Blade Runner 2049 (2017) {tmdb-335984}",
+          "qualityProfileId": 4,
+          "hasFile": true,
+          "movieFileId": 5,
+          "monitored": true,
+          "minimumAvailability": "released",
+          "isAvailable": true,
+          "folderName": "/data/media/movies/Blade Runner 2049 (2017) {tmdb-335984}",
+          "runtime": 164,
+          "cleanTitle": "bladerunner2049",
+          "imdbId": "tt1856101",
+          "tmdbId": 335984,
+          "titleSlug": "335984",
+          "rootFolderPath": "/data/media/movies",
+          "certification": "R",
+          "genres": [
+            "Science Fiction",
+            "Drama"
+          ],
+          "keywords": [
+            "2040s",
+            "android",
+            "artificial intelligence (a.i.)",
+            "blade runner",
+            "bounty hunter",
+            "cyber thriller",
+            "cyberpunk",
+            "dystopia",
+            "future",
+            "humanoid robot",
+            "las vegas",
+            "los angeles, california",
+            "sequel",
+            "slow burn",
+            "tech noir",
+            "transhumanism"
+          ],
+          "tags": [],
+          "added": "2026-12-28T23:09:35Z",
+          "ratings": {
+            "imdb": {
+              "votes": 778191,
+              "value": 8,
+              "type": "user"
+            },
+            "tmdb": {
+              "votes": 16135,
+              "value": 7.616,
+              "type": "user"
+            },
+            "metacritic": {
+              "votes": 0,
+              "value": 81,
+              "type": "user"
+            },
+            "trakt": {
+              "votes": 33371,
+              "value": 7.89062,
+              "type": "user"
+            }
+          },
+          "movieFile": {
+            "movieId": 5,
+            "relativePath": "Blade Runner 2049 (2017) {tmdb-335984}.mkv",
+            "path": "/data/media/movies/Blade Runner 2049 (2017) {tmdb-335984}/Blade Runner 2049 (2017) {tmdb-335984}.mkv",
+            "size": 5153960755,
+            "dateAdded": "2026-12-28T23:09:36Z",
+            "edition": "",
+            "languages": [
+              {
+                "id": 1,
+                "name": "English"
+              }
+            ],
+            "quality": {
+              "quality": {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+              }
+            },
+            "indexerFlags": 0,
+            "mediaInfo": {
+              "audioBitrate": 0,
+              "audioChannels": 1,
+              "audioCodec": "AAC",
+              "audioLanguages": "und",
+              "audioStreamCount": 1,
+              "videoBitDepth": 8,
+              "videoBitrate": 0,
+              "videoCodec": "x264",
+              "videoFps": 2,
+              "videoDynamicRange": "",
+              "videoDynamicRangeType": "",
+              "resolution": "128x72",
+              "runTime": "1:40:00",
+              "scanType": "Progressive",
+              "subtitles": "",
+              "audioStreams": [
+                {
+                  "codec": "AAC",
+                  "profile": "LC",
+                  "bitrate": 0,
+                  "channels": 1,
+                  "channelPositions": "mono",
+                  "language": "und"
+                }
+              ],
+              "subtitleStreams": []
+            },
+            "originalFilePath": "Blade Runner 2049 (2017) {tmdb-335984}/Blade Runner 2049 (2017) {tmdb-335984}.mkv",
+            "qualityCutoffNotMet": true,
+            "id": 5
+          },
+          "collection": {
+            "title": "Blade Runner Collection",
+            "tmdbId": 422837
+          },
+          "popularity": 37.7359,
+          "statistics": {
+            "movieFileCount": 1,
+            "sizeOnDisk": 5153960755,
+            "releaseGroups": [],
+            "movieFileQualities": [
+              {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              }
+            ]
+          },
+          "id": 5
+        },
+        {
+          "title": "Mad Max: Fury Road",
+          "originalTitle": "Mad Max: Fury Road",
+          "originalLanguage": {
+            "id": 1,
+            "name": "English"
+          },
+          "alternateTitles": [
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 6,
+              "title": "Max ha'zoem: kvish ha'za'am",
+              "id": 129
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 6,
+              "title": "Mad Max: La route du chaos",
+              "id": 130
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 6,
+              "title": "Mad Max: A Estrada da Morte",
+              "id": 131
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 6,
+              "title": "Mad Max: Furia na estrada",
+              "id": 132
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 6,
+              "title": "Telba Maks: G'azab yo'li",
+              "id": 133
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 6,
+              "title": "Mad Max 4 Fury Road",
+              "id": 134
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 6,
+              "title": "Mad Max 4",
+              "id": 135
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 6,
+              "title": "შეშლილი მაქსი 4",
+              "id": 136
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 6,
+              "title": "瘋狂麥斯：憤怒道",
+              "id": 137
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 6,
+              "title": "Վայրի Մաքսը",
+              "id": 138
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 6,
+              "title": "मैड मैक्स",
+              "id": 139
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 6,
+              "title": "Шалёны Макс: Дарога лютасці",
+              "id": 140
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 6,
+              "title": "Mad Max: Fury Road: Black & Chrome",
+              "id": 141
+            }
+          ],
+          "secondaryYearSourceId": 0,
+          "sortTitle": "mad max fury road",
+          "sizeOnDisk": 3113851290,
+          "status": "released",
+          "overview": "An apocalyptic story set in the furthest reaches of our planet, in a stark desert landscape where humanity is broken, and most everyone is crazed fighting for the necessities of life. Within this world exist two rebels on the run who just might be able to restore order.",
+          "inCinemas": "2015-05-13T00:00:00Z",
+          "physicalRelease": "2015-09-01T00:00:00Z",
+          "digitalRelease": "2015-07-30T00:00:00Z",
+          "releaseDate": "2015-07-30T00:00:00Z",
+          "images": [
+            {
+              "coverType": "poster",
+              "url": "/MediaCover/6/poster.jpg?h=fd04158fba76cf4c912d",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/ulcAi4dKpAjHwYGS08vNyx9H6I9.jpg"
+            },
+            {
+              "coverType": "fanart",
+              "url": "/MediaCover/6/fanart.jpg?h=283c792e0d5a8b3e657d",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/uT895WNwm0aIJRtGizcQhrejWUo.jpg"
+            }
+          ],
+          "website": "https://www.warnerbros.com/movies/mad-max-fury-road",
+          "year": 2015,
+          "youTubeTrailerId": "MonFNCgK4WE",
+          "studio": "Warner Bros. Pictures",
+          "path": "/data/media/movies/Mad Max Fury Road (2015) {tmdb-76341}",
+          "qualityProfileId": 4,
+          "hasFile": true,
+          "movieFileId": 6,
+          "monitored": true,
+          "minimumAvailability": "released",
+          "isAvailable": true,
+          "folderName": "/data/media/movies/Mad Max Fury Road (2015) {tmdb-76341}",
+          "runtime": 121,
+          "cleanTitle": "madmaxfuryroad",
+          "imdbId": "tt1392190",
+          "tmdbId": 76341,
+          "titleSlug": "76341",
+          "rootFolderPath": "/data/media/movies",
+          "certification": "R",
+          "genres": [
+            "Action",
+            "Adventure",
+            "Science Fiction"
+          ],
+          "keywords": [
+            "australia",
+            "convoy attack",
+            "dark future",
+            "desert wasteland",
+            "dystopia",
+            "freedom quest",
+            "high-speed chase",
+            "modified vehicles",
+            "on the run",
+            "peak oil",
+            "post-apocalyptic future",
+            "rescue",
+            "road warfare",
+            "sandstorm",
+            "sequel",
+            "survival",
+            "tyrannical ruler",
+            "war boys"
+          ],
+          "tags": [],
+          "added": "2026-12-28T23:09:35Z",
+          "ratings": {
+            "imdb": {
+              "votes": 1229210,
+              "value": 8.1,
+              "type": "user"
+            },
+            "tmdb": {
+              "votes": 25046,
+              "value": 7.643,
+              "type": "user"
+            },
+            "metacritic": {
+              "votes": 0,
+              "value": 90,
+              "type": "user"
+            },
+            "trakt": {
+              "votes": 40519,
+              "value": 8.05402,
+              "type": "user"
+            }
+          },
+          "movieFile": {
+            "movieId": 6,
+            "relativePath": "Mad Max Fury Road (2015) {tmdb-76341}.mkv",
+            "path": "/data/media/movies/Mad Max Fury Road (2015) {tmdb-76341}/Mad Max Fury Road (2015) {tmdb-76341}.mkv",
+            "size": 3113851290,
+            "dateAdded": "2026-12-28T23:09:36Z",
+            "edition": "",
+            "languages": [
+              {
+                "id": 1,
+                "name": "English"
+              }
+            ],
+            "quality": {
+              "quality": {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+              }
+            },
+            "indexerFlags": 0,
+            "mediaInfo": {
+              "audioBitrate": 0,
+              "audioChannels": 1,
+              "audioCodec": "AAC",
+              "audioLanguages": "und",
+              "audioStreamCount": 1,
+              "videoBitDepth": 8,
+              "videoBitrate": 0,
+              "videoCodec": "x264",
+              "videoFps": 2,
+              "videoDynamicRange": "",
+              "videoDynamicRangeType": "",
+              "resolution": "128x72",
+              "runTime": "1:40:00",
+              "scanType": "Progressive",
+              "subtitles": "",
+              "audioStreams": [
+                {
+                  "codec": "AAC",
+                  "profile": "LC",
+                  "bitrate": 0,
+                  "channels": 1,
+                  "channelPositions": "mono",
+                  "language": "und"
+                }
+              ],
+              "subtitleStreams": []
+            },
+            "originalFilePath": "Mad Max Fury Road (2015) {tmdb-76341}/Mad Max Fury Road (2015) {tmdb-76341}.mkv",
+            "qualityCutoffNotMet": true,
+            "id": 6
+          },
+          "collection": {
+            "title": "Mad Max Collection",
+            "tmdbId": 8945
+          },
+          "popularity": 25.6787,
+          "statistics": {
+            "movieFileCount": 1,
+            "sizeOnDisk": 3113851290,
+            "releaseGroups": [],
+            "movieFileQualities": [
+              {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              }
+            ]
+          },
+          "id": 6
+        },
+        {
+          "title": "Parasite",
+          "originalTitle": "기생충",
+          "originalLanguage": {
+            "id": 21,
+            "name": "Korean"
+          },
+          "alternateTitles": [
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 7,
+              "title": "パラサイト 半地下の家族：2019",
+              "id": 142
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 7,
+              "title": "Parazit",
+              "id": 143
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 7,
+              "title": "Gisaengchung",
+              "id": 144
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 7,
+              "title": "Մակաբույծ",
+              "id": 145
+            }
+          ],
+          "secondaryYearSourceId": 0,
+          "sortTitle": "parasite",
+          "sizeOnDisk": 2362232013,
+          "status": "released",
+          "overview": "All unemployed, Ki-taek's family takes peculiar interest in the wealthy and glamorous Parks for their livelihood until they get entangled in an unexpected incident.",
+          "inCinemas": "2019-05-30T00:00:00Z",
+          "physicalRelease": "2019-12-04T00:00:00Z",
+          "digitalRelease": "2019-08-06T00:00:00Z",
+          "releaseDate": "2019-08-06T00:00:00Z",
+          "images": [
+            {
+              "coverType": "poster",
+              "url": "/MediaCover/7/poster.jpg?h=8380469008e4b67e203b",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg"
+            },
+            {
+              "coverType": "fanart",
+              "url": "/MediaCover/7/fanart.jpg?h=344c70b597b50b6d9216",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/hiKmpZMGZsrkA3cdce8a7Dpos1j.jpg"
+            },
+            {
+              "coverType": "clearlogo",
+              "url": "/MediaCover/7/clearlogo.png?h=ad279168800f32b35d11",
+              "remoteUrl": "https://image.tmdb.org/t/p/w500/eEGZWCv0OYbMLCaNsDl1cgrvnWR.png"
+            }
+          ],
+          "website": "https://www.parasite-movie.com/",
+          "year": 2019,
+          "youTubeTrailerId": "bM9QabAojCg",
+          "studio": "Barunson E&A",
+          "path": "/data/media/movies/Parasite (2019) {tmdb-496243}",
+          "qualityProfileId": 4,
+          "hasFile": true,
+          "movieFileId": 8,
+          "monitored": true,
+          "minimumAvailability": "released",
+          "isAvailable": true,
+          "folderName": "/data/media/movies/Parasite (2019) {tmdb-496243}",
+          "runtime": 133,
+          "cleanTitle": "parasite",
+          "imdbId": "tt6751668",
+          "tmdbId": 496243,
+          "titleSlug": "496243",
+          "rootFolderPath": "/data/media/movies",
+          "certification": "R",
+          "genres": [
+            "Comedy",
+            "Thriller",
+            "Drama"
+          ],
+          "keywords": [
+            "anti-capitalist",
+            "caste violence",
+            "class differences",
+            "complex",
+            "con artist",
+            "critical",
+            "dark comedy",
+            "disturbed",
+            "domestic worker",
+            "family",
+            "infiltration",
+            "psychological thriller",
+            "seoul, south korea",
+            "social commentary",
+            "south korea",
+            "unemployed",
+            "wealthy family",
+            "working class"
+          ],
+          "tags": [],
+          "added": "2026-12-28T23:09:35Z",
+          "ratings": {
+            "imdb": {
+              "votes": 1216057,
+              "value": 8.5,
+              "type": "user"
+            },
+            "tmdb": {
+              "votes": 22062,
+              "value": 8.5,
+              "type": "user"
+            },
+            "metacritic": {
+              "votes": 0,
+              "value": 97,
+              "type": "user"
+            },
+            "rottenTomatoes": {
+              "votes": 0,
+              "value": 99,
+              "type": "user"
+            },
+            "trakt": {
+              "votes": 44994,
+              "value": 8.65071,
+              "type": "user"
+            }
+          },
+          "movieFile": {
+            "movieId": 7,
+            "relativePath": "Parasite (2019) {tmdb-496243}.mkv",
+            "path": "/data/media/movies/Parasite (2019) {tmdb-496243}/Parasite (2019) {tmdb-496243}.mkv",
+            "size": 2362232013,
+            "dateAdded": "2026-12-28T23:09:36Z",
+            "edition": "",
+            "languages": [
+              {
+                "id": 21,
+                "name": "Korean"
+              }
+            ],
+            "quality": {
+              "quality": {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+              }
+            },
+            "indexerFlags": 0,
+            "mediaInfo": {
+              "audioBitrate": 0,
+              "audioChannels": 1,
+              "audioCodec": "AAC",
+              "audioLanguages": "und",
+              "audioStreamCount": 1,
+              "videoBitDepth": 8,
+              "videoBitrate": 0,
+              "videoCodec": "x264",
+              "videoFps": 2,
+              "videoDynamicRange": "",
+              "videoDynamicRangeType": "",
+              "resolution": "128x72",
+              "runTime": "1:40:00",
+              "scanType": "Progressive",
+              "subtitles": "",
+              "audioStreams": [
+                {
+                  "codec": "AAC",
+                  "profile": "LC",
+                  "bitrate": 0,
+                  "channels": 1,
+                  "channelPositions": "mono",
+                  "language": "und"
+                }
+              ],
+              "subtitleStreams": []
+            },
+            "originalFilePath": "Parasite (2019) {tmdb-496243}/Parasite (2019) {tmdb-496243}.mkv",
+            "qualityCutoffNotMet": true,
+            "id": 8
+          },
+          "popularity": 48.9862,
+          "statistics": {
+            "movieFileCount": 1,
+            "sizeOnDisk": 2362232013,
+            "releaseGroups": [],
+            "movieFileQualities": [
+              {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              }
+            ]
+          },
+          "id": 7
+        },
+        {
+          "title": "The Prestige",
+          "originalTitle": "The Prestige",
+          "originalLanguage": {
+            "id": 1,
+            "name": "English"
+          },
+          "alternateTitles": [
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 8,
+              "title": "致命魔术",
+              "id": 146
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 8,
+              "title": "Престиж",
+              "id": 147
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 8,
+              "title": "El Truco Final (El Prestigio)",
+              "id": 148
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 8,
+              "title": "Prestiż",
+              "id": 149
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 8,
+              "title": "El Truco Final",
+              "id": 150
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 8,
+              "title": "프레스티지",
+              "id": 151
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 8,
+              "title": "プレステージ",
+              "id": 152
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 8,
+              "title": "حیثیت",
+              "id": 153
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 8,
+              "title": "O Grande Truque",
+              "id": 154
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 8,
+              "title": "O Terceiro Passo",
+              "id": 155
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 8,
+              "title": "Prestij",
+              "id": 156
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 8,
+              "title": "A tökéletes trükk",
+              "id": 157
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 8,
+              "title": "Ảo Thuật Gia Đấu Trí",
+              "id": 158
+            }
+          ],
+          "secondaryYearSourceId": 0,
+          "sortTitle": "prestige",
+          "sizeOnDisk": 2040109466,
+          "status": "released",
+          "overview": "A mysterious story of two magicians whose intense rivalry leads them on a life-long battle for supremacy -- full of obsession, deceit and jealousy with dangerous and deadly consequences.",
+          "inCinemas": "2006-10-19T00:00:00Z",
+          "physicalRelease": "2007-06-06T00:00:00Z",
+          "digitalRelease": "2009-09-01T00:00:00Z",
+          "releaseDate": "2007-06-06T00:00:00Z",
+          "images": [
+            {
+              "coverType": "poster",
+              "url": "/MediaCover/8/poster.jpg?h=cb6c8ba0aeaf56c924d7",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/Ag2B2KHKQPukjH7WutmgnnSNurZ.jpg"
+            },
+            {
+              "coverType": "fanart",
+              "url": "/MediaCover/8/fanart.jpg?h=2e281bd6b10ddd9cac4e",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/qc9zR02j2apoEwMdptMYBoAFYUC.jpg"
+            },
+            {
+              "coverType": "clearlogo",
+              "url": "/MediaCover/8/clearlogo.png?h=636e189e5caa02c9a84f",
+              "remoteUrl": "https://image.tmdb.org/t/p/w500/spOKEWc2HsfVJWCicr5CXCCVRil.png"
+            }
+          ],
+          "website": "https://www.warnerbros.co.uk/movies/prestige",
+          "year": 2006,
+          "youTubeTrailerId": "evIumJkQ8c4",
+          "studio": "Warner Bros. Pictures",
+          "path": "/data/media/movies/The Prestige (2006) {tmdb-1124}",
+          "qualityProfileId": 4,
+          "hasFile": true,
+          "movieFileId": 7,
+          "monitored": true,
+          "minimumAvailability": "released",
+          "isAvailable": true,
+          "folderName": "/data/media/movies/The Prestige (2006) {tmdb-1124}",
+          "runtime": 131,
+          "cleanTitle": "theprestige",
+          "imdbId": "tt0482571",
+          "tmdbId": 1124,
+          "titleSlug": "1124",
+          "rootFolderPath": "/data/media/movies",
+          "certification": "PG-13",
+          "genres": [
+            "Drama",
+            "Mystery",
+            "Science Fiction"
+          ],
+          "keywords": [
+            "19th century",
+            "based on novel or book",
+            "bittersweet",
+            "class",
+            "class society",
+            "competition",
+            "cruelty",
+            "diary",
+            "dying and death",
+            "hanging",
+            "hostility",
+            "illusion",
+            "jail cell",
+            "london, england",
+            "magic",
+            "magician",
+            "mind-blowing",
+            "nikola tesla",
+            "obsession",
+            "partner",
+            "rivalry",
+            "secret",
+            "steampunk",
+            "suicide",
+            "tesla coil",
+            "tricks",
+            "twist"
+          ],
+          "tags": [],
+          "added": "2026-12-28T23:09:35Z",
+          "ratings": {
+            "imdb": {
+              "votes": 1649842,
+              "value": 8.5,
+              "type": "user"
+            },
+            "tmdb": {
+              "votes": 18756,
+              "value": 8.2,
+              "type": "user"
+            },
+            "metacritic": {
+              "votes": 0,
+              "value": 66,
+              "type": "user"
+            },
+            "rottenTomatoes": {
+              "votes": 0,
+              "value": 77,
+              "type": "user"
+            },
+            "trakt": {
+              "votes": 30755,
+              "value": 8.46334,
+              "type": "user"
+            }
+          },
+          "movieFile": {
+            "movieId": 8,
+            "relativePath": "The Prestige (2006) {tmdb-1124}.mkv",
+            "path": "/data/media/movies/The Prestige (2006) {tmdb-1124}/The Prestige (2006) {tmdb-1124}.mkv",
+            "size": 2040109466,
+            "dateAdded": "2026-12-28T23:09:36Z",
+            "edition": "",
+            "languages": [
+              {
+                "id": 1,
+                "name": "English"
+              }
+            ],
+            "quality": {
+              "quality": {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+              }
+            },
+            "indexerFlags": 0,
+            "mediaInfo": {
+              "audioBitrate": 0,
+              "audioChannels": 1,
+              "audioCodec": "AAC",
+              "audioLanguages": "und",
+              "audioStreamCount": 1,
+              "videoBitDepth": 8,
+              "videoBitrate": 0,
+              "videoCodec": "x264",
+              "videoFps": 2,
+              "videoDynamicRange": "",
+              "videoDynamicRangeType": "",
+              "resolution": "128x72",
+              "runTime": "1:40:00",
+              "scanType": "Progressive",
+              "subtitles": "",
+              "audioStreams": [
+                {
+                  "codec": "AAC",
+                  "profile": "LC",
+                  "bitrate": 0,
+                  "channels": 1,
+                  "channelPositions": "mono",
+                  "language": "und"
+                }
+              ],
+              "subtitleStreams": []
+            },
+            "originalFilePath": "The Prestige (2006) {tmdb-1124}/The Prestige (2006) {tmdb-1124}.mkv",
+            "qualityCutoffNotMet": true,
+            "id": 7
+          },
+          "popularity": 27.6142,
+          "statistics": {
+            "movieFileCount": 1,
+            "sizeOnDisk": 2040109466,
+            "releaseGroups": [],
+            "movieFileQualities": [
+              {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              }
+            ]
+          },
+          "id": 8
+        },
+        {
+          "title": "Tenet",
+          "originalTitle": "Tenet",
+          "originalLanguage": {
+            "id": 1,
+            "name": "English"
+          },
+          "alternateTitles": [
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 10,
+              "title": "İnanç",
+              "id": 159
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 10,
+              "title": "Verovanje",
+              "id": 160
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 10,
+              "title": "TENET天能",
+              "id": 161
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 10,
+              "title": "Dalil",
+              "id": 162
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 10,
+              "title": "信条",
+              "id": 163
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 10,
+              "title": "เทเน็ท",
+              "id": 164
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 10,
+              "title": "انگاشته",
+              "id": 165
+            }
+          ],
+          "secondaryYearSourceId": 0,
+          "sortTitle": "tenet",
+          "sizeOnDisk": 2899102925,
+          "status": "released",
+          "overview": "Armed with only one word - Tenet - and fighting for the survival of the entire world, the Protagonist journeys through a twilight world of international espionage on a mission that will unfold in something beyond real time.",
+          "inCinemas": "2020-08-26T00:00:00Z",
+          "physicalRelease": "2020-12-14T00:00:00Z",
+          "digitalRelease": "2020-12-08T00:00:00Z",
+          "releaseDate": "2020-12-08T00:00:00Z",
+          "images": [
+            {
+              "coverType": "poster",
+              "url": "/MediaCover/10/poster.jpg?h=cab66973136ff9bf62f5",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/k68nPLbIST6NP96JmTxmZijEvCA.jpg"
+            },
+            {
+              "coverType": "fanart",
+              "url": "/MediaCover/10/fanart.jpg?h=4cca7b9bfc64f640868c",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/7BYtnXUfweV6EryNYDpZFeS31Ia.jpg"
+            },
+            {
+              "coverType": "clearlogo",
+              "url": "/MediaCover/10/clearlogo.png?h=ffd31aa0d8b9c3711303",
+              "remoteUrl": "https://image.tmdb.org/t/p/w500/kzG6oo1JhVapC8kMQHdNVGI9ROp.png"
+            }
+          ],
+          "website": "https://www.tenetfilm.com/",
+          "year": 2020,
+          "youTubeTrailerId": "KJP5RunZUKk",
+          "studio": "Warner Bros. Pictures",
+          "path": "/data/media/movies-not-in-plex/Tenet (2020) {tmdb-577922}",
+          "qualityProfileId": 4,
+          "hasFile": true,
+          "movieFileId": 9,
+          "monitored": true,
+          "minimumAvailability": "released",
+          "isAvailable": true,
+          "folderName": "/data/media/movies-not-in-plex/Tenet (2020) {tmdb-577922}",
+          "runtime": 150,
+          "cleanTitle": "tenet",
+          "imdbId": "tt6723592",
+          "tmdbId": 577922,
+          "titleSlug": "577922",
+          "rootFolderPath": "/data/media/movies-not-in-plex",
+          "certification": "PG-13",
+          "genres": [
+            "Action",
+            "Thriller",
+            "Science Fiction"
+          ],
+          "keywords": [
+            "alternate timeline",
+            "arms dealer",
+            "assassin",
+            "backwards",
+            "espionage",
+            "kyiv (kiev), ukraine",
+            "mumbai (bombay), india",
+            "nuclear weapons",
+            "oslo, norway",
+            "spy",
+            "terrorism",
+            "terrorist attack",
+            "terrorist plot",
+            "time paradox",
+            "time travel"
+          ],
+          "tags": [],
+          "added": "2026-12-28T23:09:36Z",
+          "ratings": {
+            "imdb": {
+              "votes": 721083,
+              "value": 7.3,
+              "type": "user"
+            },
+            "tmdb": {
+              "votes": 12017,
+              "value": 7.171,
+              "type": "user"
+            },
+            "metacritic": {
+              "votes": 0,
+              "value": 69,
+              "type": "user"
+            },
+            "rottenTomatoes": {
+              "votes": 0,
+              "value": 70,
+              "type": "user"
+            },
+            "trakt": {
+              "votes": 34204,
+              "value": 7.46568,
+              "type": "user"
+            }
+          },
+          "movieFile": {
+            "movieId": 10,
+            "relativePath": "Tenet (2020) {tmdb-577922}.mkv",
+            "path": "/data/media/movies-not-in-plex/Tenet (2020) {tmdb-577922}/Tenet (2020) {tmdb-577922}.mkv",
+            "size": 2899102925,
+            "dateAdded": "2026-12-28T23:09:36Z",
+            "edition": "",
+            "languages": [
+              {
+                "id": 1,
+                "name": "English"
+              }
+            ],
+            "quality": {
+              "quality": {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+              }
+            },
+            "indexerFlags": 0,
+            "mediaInfo": {
+              "audioBitrate": 0,
+              "audioChannels": 1,
+              "audioCodec": "AAC",
+              "audioLanguages": "und",
+              "audioStreamCount": 1,
+              "videoBitDepth": 8,
+              "videoBitrate": 0,
+              "videoCodec": "x264",
+              "videoFps": 2,
+              "videoDynamicRange": "",
+              "videoDynamicRangeType": "",
+              "resolution": "128x72",
+              "runTime": "1:40:00",
+              "scanType": "Progressive",
+              "subtitles": "",
+              "audioStreams": [
+                {
+                  "codec": "AAC",
+                  "profile": "LC",
+                  "bitrate": 0,
+                  "channels": 1,
+                  "channelPositions": "mono",
+                  "language": "und"
+                }
+              ],
+              "subtitleStreams": []
+            },
+            "originalFilePath": "Tenet (2020) {tmdb-577922}/Tenet (2020) {tmdb-577922}.mkv",
+            "qualityCutoffNotMet": true,
+            "id": 9
+          },
+          "popularity": 19.0271,
+          "statistics": {
+            "movieFileCount": 1,
+            "sizeOnDisk": 2899102925,
+            "releaseGroups": [],
+            "movieFileQualities": [
+              {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              }
+            ]
+          },
+          "id": 10
+        },
+        {
+          "title": "Oppenheimer",
+          "originalTitle": "Oppenheimer",
+          "originalLanguage": {
+            "id": 1,
+            "name": "English"
+          },
+          "alternateTitles": [
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 21,
+              "title": "Օպենհայմեր",
+              "id": 182
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 21,
+              "title": "オッペンハイマー",
+              "id": 183
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 21,
+              "title": "اوپنهایمر",
+              "id": 184
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 21,
+              "title": "ΟΠΕΝΧΑΪΜΕΡ",
+              "id": 185
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 21,
+              "title": "Openheimers",
+              "id": 186
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 21,
+              "title": "奥本海默",
+              "id": 187
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 21,
+              "title": "Openhaymer",
+              "id": 188
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 21,
+              "title": "Опенхаймер",
+              "id": 189
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 21,
+              "title": "ओप्पेन्हेइमेर",
+              "id": 190
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 21,
+              "title": "Оппенгеймер",
+              "id": 191
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 21,
+              "title": "Openheimeris",
+              "id": 192
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 21,
+              "title": "Опенхајмер",
+              "id": 193
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 21,
+              "title": "奧本海默",
+              "id": 194
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 21,
+              "title": "Oppengeymer",
+              "id": 195
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 21,
+              "title": "오펜하이머",
+              "id": 196
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 21,
+              "title": "أوبنهايمر",
+              "id": 197
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 21,
+              "title": "ఓపెన్‌హైమర్",
+              "id": 198
+            }
+          ],
+          "secondaryYearSourceId": 0,
+          "sortTitle": "oppenheimer",
+          "sizeOnDisk": 0,
+          "status": "released",
+          "overview": "The story of J. Robert Oppenheimer's role in the development of the atomic bomb during World War II.",
+          "inCinemas": "2023-07-19T00:00:00Z",
+          "physicalRelease": "2023-11-21T00:00:00Z",
+          "digitalRelease": "2023-11-21T00:00:00Z",
+          "releaseDate": "2023-11-21T00:00:00Z",
+          "images": [
+            {
+              "coverType": "poster",
+              "url": "/MediaCover/11/poster.jpg?h=054e9f0ee958435c5372",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg"
+            },
+            {
+              "coverType": "fanart",
+              "url": "/MediaCover/11/fanart.jpg?h=c9383bc3f768b92c3b61",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/neeNHeXjMF5fXoCJRsOmkNGC7q.jpg"
+            },
+            {
+              "coverType": "clearlogo",
+              "url": "/MediaCover/11/clearlogo.png?h=88ebdc1d3907e1df3f0d",
+              "remoteUrl": "https://image.tmdb.org/t/p/w500/b07VisHvZb0WzUpA8VB77wfMXwg.png"
+            }
+          ],
+          "website": "https://www.universalpictures.com/movies/oppenheimer",
+          "year": 2023,
+          "youTubeTrailerId": "qiuSBWVdgLI",
+          "studio": "Syncopy",
+          "path": "/data/media/movies/Oppenheimer (2023) {tmdb-872585}",
+          "qualityProfileId": 4,
+          "hasFile": false,
+          "movieFileId": 0,
+          "monitored": true,
+          "minimumAvailability": "released",
+          "isAvailable": true,
+          "folderName": "/data/media/movies/Oppenheimer (2023) {tmdb-872585}",
+          "runtime": 181,
+          "cleanTitle": "oppenheimer",
+          "imdbId": "tt15398776",
+          "tmdbId": 872585,
+          "titleSlug": "872585",
+          "rootFolderPath": "/data/media/movies",
+          "certification": "R",
+          "genres": [
+            "Drama",
+            "History",
+            "War"
+          ],
+          "keywords": [
+            "1940s",
+            "20th century",
+            "antisemitism",
+            "atomic bomb",
+            "atomic bomb test",
+            "based on novel or book",
+            "based on true story",
+            "biography",
+            "communism",
+            "guilt",
+            "historical event",
+            "husband wife relationship",
+            "interrogation",
+            "los alamos",
+            "manhattan project",
+            "mccarthyism",
+            "moral dilemma",
+            "new mexico",
+            "nuclear weapons",
+            "patriotism",
+            "physics",
+            "red scare",
+            "top secret project",
+            "usa politics",
+            "world war ii"
+          ],
+          "tags": [],
+          "added": "2026-12-28T23:10:54Z",
+          "ratings": {
+            "imdb": {
+              "votes": 1121286,
+              "value": 8.2,
+              "type": "user"
+            },
+            "tmdb": {
+              "votes": 13270,
+              "value": 8.023,
+              "type": "user"
+            },
+            "metacritic": {
+              "votes": 0,
+              "value": 90,
+              "type": "user"
+            },
+            "rottenTomatoes": {
+              "votes": 0,
+              "value": 93,
+              "type": "user"
+            },
+            "trakt": {
+              "votes": 46283,
+              "value": 8.3479,
+              "type": "user"
+            }
+          },
+          "popularity": 78.4833,
+          "statistics": {
+            "movieFileCount": 0,
+            "sizeOnDisk": 0,
+            "releaseGroups": [],
+            "movieFileQualities": []
+          },
+          "id": 11
+        },
+        {
+          "title": "Arrival",
+          "originalTitle": "Arrival",
+          "originalLanguage": {
+            "id": 1,
+            "name": "English"
+          },
+          "alternateTitles": [
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 4,
+              "title": "I Afixi",
+              "id": 199
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 4,
+              "title": "Ha'mifgash",
+              "id": 200
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 4,
+              "title": "Premier Contact",
+              "id": 201
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 4,
+              "title": "A Chegada",
+              "id": 202
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 4,
+              "title": "Arrival - Warum sind sie hier?",
+              "id": 203
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 4,
+              "title": "La llegada",
+              "id": 204
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 4,
+              "title": "L'arrivée",
+              "id": 205
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 4,
+              "title": "メッセージ：2016",
+              "id": 206
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 4,
+              "title": "Gəliş",
+              "id": 207
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 4,
+              "title": "컨택트",
+              "id": 208
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 4,
+              "title": "Прибуття",
+              "id": 209
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 4,
+              "title": "Ժամանում",
+              "id": 210
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 4,
+              "title": "Geliş",
+              "id": 211
+            }
+          ],
+          "secondaryYearSourceId": 0,
+          "sortTitle": "arrival",
+          "sizeOnDisk": 2576980378,
+          "status": "released",
+          "overview": "Taking place after alien crafts land around the world, an expert linguist is recruited by the military to determine whether they come in peace or are a threat.",
+          "inCinemas": "2016-11-10T00:00:00Z",
+          "physicalRelease": "2017-02-14T00:00:00Z",
+          "digitalRelease": "2017-04-07T00:00:00Z",
+          "releaseDate": "2017-02-14T00:00:00Z",
+          "images": [
+            {
+              "coverType": "poster",
+              "url": "/MediaCover/12/poster.jpg?h=8664108df23b9cc166a5",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/pEzNVQfdzYDzVK0XqxERIw2x2se.jpg"
+            },
+            {
+              "coverType": "fanart",
+              "url": "/MediaCover/12/fanart.jpg?h=900934e1f1309ea2390a",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/8MUZz7oPXQftFTslZpRP3CVMOoq.jpg"
+            },
+            {
+              "coverType": "clearlogo",
+              "url": "/MediaCover/12/clearlogo.png?h=bf4bbe5e2129d09e0d04",
+              "remoteUrl": "https://image.tmdb.org/t/p/w500/rcPtxYkZ2mXmKdD0NKLzjsHxL3V.png"
+            }
+          ],
+          "website": "http://www.arrivalmovie.com/",
+          "year": 2016,
+          "youTubeTrailerId": "7W1m5ER3I1Y",
+          "studio": "FilmNation Entertainment",
+          "path": "/data/media/movies/Arrival (2016) {tmdb-329865}",
+          "qualityProfileId": 4,
+          "hasFile": true,
+          "movieFileId": 11,
+          "monitored": true,
+          "minimumAvailability": "released",
+          "isAvailable": true,
+          "folderName": "/data/media/movies/Arrival (2016) {tmdb-329865}",
+          "runtime": 116,
+          "cleanTitle": "arrival",
+          "imdbId": "tt2543164",
+          "tmdbId": 329865,
+          "titleSlug": "329865",
+          "rootFolderPath": "/data/media/movies",
+          "certification": "PG-13",
+          "genres": [
+            "Drama",
+            "Science Fiction",
+            "Mystery"
+          ],
+          "keywords": [
+            "alien",
+            "alien contact",
+            "alien language",
+            "based on short story",
+            "communication",
+            "complex",
+            "determinism",
+            "extraterrestrial technology",
+            "female protagonist",
+            "first contact",
+            "heartbreak",
+            "hopeful",
+            "incredulous",
+            "language",
+            "linguist",
+            "linguistics",
+            "loss",
+            "military",
+            "science fiction",
+            "scientist",
+            "spacecraft",
+            "time",
+            "time-manipulation",
+            "wistful"
+          ],
+          "tags": [],
+          "added": "2026-12-29T00:17:54Z",
+          "ratings": {
+            "imdb": {
+              "votes": 891900,
+              "value": 7.9,
+              "type": "user"
+            },
+            "tmdb": {
+              "votes": 20480,
+              "value": 7.639,
+              "type": "user"
+            },
+            "metacritic": {
+              "votes": 0,
+              "value": 81,
+              "type": "user"
+            },
+            "rottenTomatoes": {
+              "votes": 0,
+              "value": 94,
+              "type": "user"
+            },
+            "trakt": {
+              "votes": 45615,
+              "value": 7.98097,
+              "type": "user"
+            }
+          },
+          "movieFile": {
+            "movieId": 12,
+            "relativePath": "Arrival (2016) {tmdb-329865}.mkv",
+            "path": "/data/media/movies/Arrival (2016) {tmdb-329865}/Arrival (2016) {tmdb-329865}.mkv",
+            "size": 2576980378,
+            "dateAdded": "2026-12-29T00:17:54Z",
+            "edition": "",
+            "languages": [
+              {
+                "id": 1,
+                "name": "English"
+              }
+            ],
+            "quality": {
+              "quality": {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+              }
+            },
+            "indexerFlags": 0,
+            "mediaInfo": {
+              "audioBitrate": 0,
+              "audioChannels": 1,
+              "audioCodec": "AAC",
+              "audioLanguages": "und",
+              "audioStreamCount": 1,
+              "videoBitDepth": 8,
+              "videoBitrate": 0,
+              "videoCodec": "x264",
+              "videoFps": 2,
+              "videoDynamicRange": "",
+              "videoDynamicRangeType": "",
+              "resolution": "128x72",
+              "runTime": "1:40:00",
+              "scanType": "Progressive",
+              "subtitles": "",
+              "audioStreams": [
+                {
+                  "codec": "AAC",
+                  "profile": "LC",
+                  "bitrate": 0,
+                  "channels": 1,
+                  "channelPositions": "mono",
+                  "language": "und"
+                }
+              ],
+              "subtitleStreams": []
+            },
+            "originalFilePath": "Arrival (2016) {tmdb-329865}/Arrival (2016) {tmdb-329865}.mkv",
+            "qualityCutoffNotMet": true,
+            "id": 11
+          },
+          "popularity": 31.8434,
+          "statistics": {
+            "movieFileCount": 1,
+            "sizeOnDisk": 2576980378,
+            "releaseGroups": [],
+            "movieFileQualities": [
+              {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              }
+            ]
+          },
+          "id": 12
+        },
+        {
+          "title": "Heat",
+          "originalTitle": "Heat",
+          "originalLanguage": {
+            "id": 1,
+            "name": "English"
+          },
+          "alternateTitles": [
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 9,
+              "title": "Сутичка",
+              "id": 212
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 9,
+              "title": "Схватка",
+              "id": 213
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 9,
+              "title": "히트",
+              "id": 214
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 9,
+              "title": "Heat - Cidade Sob Pressão",
+              "id": 215
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 9,
+              "title": "ヒート",
+              "id": 216
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 9,
+              "title": "Fuego contra fuego",
+              "id": 217
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 9,
+              "title": "Gorączka",
+              "id": 218
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 9,
+              "title": "Heat - La sfida",
+              "id": 219
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 9,
+              "title": "Fogo Contra Fogo",
+              "id": 220
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 9,
+              "title": "Ένταση",
+              "id": 221
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 9,
+              "title": "Büyük Hesaplaşma",
+              "id": 222
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 9,
+              "title": "Nelítostný souboj",
+              "id": 223
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 9,
+              "title": "盜火線",
+              "id": 224
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 9,
+              "title": "ヒート：1995",
+              "id": 225
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 9,
+              "title": "盗火线",
+              "id": 226
+            },
+            {
+              "sourceType": "tmdb",
+              "movieMetadataId": 9,
+              "title": "Տապ",
+              "id": 227
+            }
+          ],
+          "secondaryYearSourceId": 0,
+          "sortTitle": "heat",
+          "sizeOnDisk": 3758096384,
+          "status": "released",
+          "overview": "Obsessive master thief Neil McCauley leads a top-notch crew on various daring heists throughout Los Angeles while determined detective Vincent Hanna pursues him without rest. Each man recognizes and respects the ability and the dedication of the other even though they are aware their cat-and-mouse game may end in violence.",
+          "inCinemas": "1995-12-15T00:00:00Z",
+          "physicalRelease": "1996-06-20T00:00:00Z",
+          "digitalRelease": "2002-05-16T00:00:00Z",
+          "releaseDate": "1996-06-20T00:00:00Z",
+          "images": [
+            {
+              "coverType": "poster",
+              "url": "/MediaCover/13/poster.jpg?h=bcbb4b94789cb77aa71c",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/umSVjVdbVwtx5ryCA2QXL44Durm.jpg"
+            },
+            {
+              "coverType": "fanart",
+              "url": "/MediaCover/13/fanart.jpg?h=dab7ccc88f7df5041060",
+              "remoteUrl": "https://image.tmdb.org/t/p/original/uI22JkEMediWyiRqhllNqeeGtW0.jpg"
+            },
+            {
+              "coverType": "clearlogo",
+              "url": "/MediaCover/13/clearlogo.png",
+              "remoteUrl": "https://image.tmdb.org/t/p/w500/EVVVHh1xHxGQN5dNrMeBxAamRa.svg"
+            }
+          ],
+          "website": "https://www.20thcenturystudios.com/movies/heat",
+          "year": 1995,
+          "youTubeTrailerId": "14oNcFxiVaQ",
+          "studio": "Warner Bros. Pictures",
+          "path": "/data/media/movies/Heat (1995) {tmdb-949}",
+          "qualityProfileId": 4,
+          "hasFile": true,
+          "movieFileId": 12,
+          "monitored": true,
+          "minimumAvailability": "released",
+          "isAvailable": true,
+          "folderName": "/data/media/movies/Heat (1995) {tmdb-949}",
+          "runtime": 170,
+          "cleanTitle": "heat",
+          "imdbId": "tt0113277",
+          "tmdbId": 949,
+          "titleSlug": "949",
+          "rootFolderPath": "/data/media/movies",
+          "certification": "R",
+          "genres": [
+            "Crime",
+            "Drama",
+            "Action"
+          ],
+          "keywords": [
+            "assertive",
+            "authoritarian",
+            "bank job",
+            "bank robbery",
+            "betrayal",
+            "bold",
+            "cat and mouse",
+            "chase",
+            "crime epic",
+            "criminal mastermind",
+            "detective",
+            "ex-con",
+            "gang",
+            "gangster",
+            "heist",
+            "honor",
+            "loner",
+            "los angeles, california",
+            "murder",
+            "neo-noir",
+            "obsession",
+            "one last job",
+            "remake",
+            "robbery",
+            "suicide attempt",
+            "thief"
+          ],
+          "tags": [],
+          "added": "2026-12-29T00:17:54Z",
+          "ratings": {
+            "imdb": {
+              "votes": 828123,
+              "value": 8.3,
+              "type": "user"
+            },
+            "tmdb": {
+              "votes": 9061,
+              "value": 7.951,
+              "type": "user"
+            },
+            "metacritic": {
+              "votes": 0,
+              "value": 76,
+              "type": "user"
+            },
+            "rottenTomatoes": {
+              "votes": 0,
+              "value": 84,
+              "type": "user"
+            },
+            "trakt": {
+              "votes": 16687,
+              "value": 8.24222,
+              "type": "user"
+            }
+          },
+          "movieFile": {
+            "movieId": 13,
+            "relativePath": "Heat (1995) {tmdb-949}.mkv",
+            "path": "/data/media/movies/Heat (1995) {tmdb-949}/Heat (1995) {tmdb-949}.mkv",
+            "size": 3758096384,
+            "dateAdded": "2026-12-29T00:17:54Z",
+            "edition": "",
+            "languages": [
+              {
+                "id": 1,
+                "name": "English"
+              }
+            ],
+            "quality": {
+              "quality": {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              },
+              "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+              }
+            },
+            "indexerFlags": 0,
+            "mediaInfo": {
+              "audioBitrate": 0,
+              "audioChannels": 1,
+              "audioCodec": "AAC",
+              "audioLanguages": "und",
+              "audioStreamCount": 1,
+              "videoBitDepth": 8,
+              "videoBitrate": 0,
+              "videoCodec": "x264",
+              "videoFps": 2,
+              "videoDynamicRange": "",
+              "videoDynamicRangeType": "",
+              "resolution": "128x72",
+              "runTime": "1:40:00",
+              "scanType": "Progressive",
+              "subtitles": "",
+              "audioStreams": [
+                {
+                  "codec": "AAC",
+                  "profile": "LC",
+                  "bitrate": 0,
+                  "channels": 1,
+                  "channelPositions": "mono",
+                  "language": "und"
+                }
+              ],
+              "subtitleStreams": []
+            },
+            "originalFilePath": "Heat (1995) {tmdb-949}/Heat (1995) {tmdb-949}.mkv",
+            "qualityCutoffNotMet": true,
+            "id": 12
+          },
+          "collection": {
+            "title": "Heat Collection",
+            "tmdbId": 1048282
+          },
+          "popularity": 20.2493,
+          "statistics": {
+            "movieFileCount": 1,
+            "sizeOnDisk": 3758096384,
+            "releaseGroups": [],
+            "movieFileQualities": [
+              {
+                "id": 8,
+                "name": "WEBDL-480p",
+                "source": "webdl",
+                "resolution": 480,
+                "modifier": "none"
+              }
+            ]
+          },
+          "id": 13
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/movie/1",
+      "query": {},
+      "auth": "valid",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "title": "Inception",
+        "originalTitle": "Inception",
+        "originalLanguage": {
+          "id": 1,
+          "name": "English"
+        },
+        "alternateTitles": [
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "인셉션",
+            "id": 1
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "El Origen",
+            "id": 2
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "A Origem",
+            "id": 3
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Başlangıç",
+            "id": 4
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "潛行凶間",
+            "id": 5
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "盗梦空间",
+            "id": 6
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Eredet",
+            "id": 7
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "จิตพิฆาตโลก",
+            "id": 8
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "全面啟動",
+            "id": 9
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "奠基",
+            "id": 10
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "心灵犯案",
+            "id": 11
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "记忆迷阵",
+            "id": 12
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "记忆魔方",
+            "id": 13
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "インセプション",
+            "id": 14
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Kẻ Trộm Giấc Mơ",
+            "id": 15
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "تلقین",
+            "id": 16
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Orixe",
+            "id": 17
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Dechreuad y Creu",
+            "id": 18
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Algus",
+            "id": 19
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Početak",
+            "id": 20
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Pradžia",
+            "id": 21
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Muqaddima",
+            "id": 22
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Incepcja",
+            "id": 23
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Începutul",
+            "id": 24
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Počiatok",
+            "id": 25
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Izvor",
+            "id": 26
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Hugljómun",
+            "id": 27
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Počátek",
+            "id": 28
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Пачатак",
+            "id": 29
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Генезис",
+            "id": 30
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Башталыш",
+            "id": 31
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Почеток",
+            "id": 32
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Ушедома",
+            "id": 33
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Оршил",
+            "id": 34
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Начало",
+            "id": 35
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Початок",
+            "id": 36
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Սկիզբ",
+            "id": 37
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "התחלה",
+            "id": 38
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "انسپشن",
+            "id": 39
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "استهلال",
+            "id": 40
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "باشلانغیج",
+            "id": 41
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "اینسپشن",
+            "id": 42
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "ازدراع",
+            "id": 43
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "دەستپێک",
+            "id": 44
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "इन्सेप्सन",
+            "id": 45
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "चक्रव्युह",
+            "id": 46
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "ইনসেপশন",
+            "id": 47
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "ਇਨਸੈਪਸ਼ਨ",
+            "id": 48
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "இன்செப்சன்",
+            "id": 49
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "ಇನ್ಸೆಪ್ಷನ್",
+            "id": 50
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "ഇൻസെപ്ഷൻ",
+            "id": 51
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "დაჭყაფური",
+            "id": 52
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "დასაწყისი",
+            "id": 53
+          },
+          {
+            "sourceType": "tmdb",
+            "movieMetadataId": 1,
+            "title": "Зараджэнне",
+            "id": 54
+          }
+        ],
+        "secondaryYearSourceId": 0,
+        "sortTitle": "inception",
+        "sizeOnDisk": 2254857830,
+        "status": "released",
+        "overview": "Cobb, a skilled thief who commits corporate espionage by infiltrating the subconscious of his targets is offered a chance to regain his old life as payment for a task considered to be impossible: \"inception\", the implantation of another person's idea into a target's subconscious.",
+        "inCinemas": "2010-07-15T00:00:00Z",
+        "physicalRelease": "2010-12-03T00:00:00Z",
+        "digitalRelease": "2013-03-04T00:00:00Z",
+        "releaseDate": "2010-12-03T00:00:00Z",
+        "images": [
+          {
+            "coverType": "poster",
+            "url": "/MediaCover/1/poster.jpg?h=8f1a31ba3a8f4c90f7a6",
+            "remoteUrl": "https://image.tmdb.org/t/p/original/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg"
+          },
+          {
+            "coverType": "fanart",
+            "url": "/MediaCover/1/fanart.jpg?h=2719d16c7da713753192",
+            "remoteUrl": "https://image.tmdb.org/t/p/original/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg"
+          },
+          {
+            "coverType": "clearlogo",
+            "url": "/MediaCover/1/clearlogo.png?h=d0a1334520c77b2e74e6",
+            "remoteUrl": "https://image.tmdb.org/t/p/w500/eS5TjZsO30LTfZISyBbPiXshAKd.png"
+          }
+        ],
+        "website": "https://www.warnerbros.com/movies/inception",
+        "year": 2010,
+        "youTubeTrailerId": "cdx31ak4KbQ",
+        "studio": "Warner Bros. Pictures",
+        "path": "/data/media/movies/Inception (2010) {tmdb-27205}",
+        "qualityProfileId": 4,
+        "hasFile": true,
+        "movieFileId": 3,
+        "monitored": true,
+        "minimumAvailability": "released",
+        "isAvailable": true,
+        "folderName": "/data/media/movies/Inception (2010) {tmdb-27205}",
+        "runtime": 148,
+        "cleanTitle": "inception",
+        "imdbId": "tt1375666",
+        "tmdbId": 27205,
+        "titleSlug": "27205",
+        "rootFolderPath": "/data/media/movies",
+        "certification": "PG-13",
+        "genres": [
+          "Action",
+          "Science Fiction",
+          "Crime"
+        ],
+        "keywords": [
+          "allegory",
+          "dream",
+          "dream world",
+          "dreams",
+          "heist",
+          "high concept",
+          "intellectual",
+          "kidnapping",
+          "manipulation",
+          "memory",
+          "mission",
+          "spy",
+          "subconscious"
+        ],
+        "tags": [],
+        "added": "2026-12-28T23:09:35Z",
+        "ratings": {
+          "imdb": {
+            "votes": 2901770,
+            "value": 8.8,
+            "type": "user"
+          },
+          "tmdb": {
+            "votes": 41168,
+            "value": 8.373,
+            "type": "user"
+          },
+          "metacritic": {
+            "votes": 0,
+            "value": 74,
+            "type": "user"
+          },
+          "rottenTomatoes": {
+            "votes": 0,
+            "value": 86,
+            "type": "user"
+          },
+          "trakt": {
+            "votes": 62213,
+            "value": 8.73541,
+            "type": "user"
+          }
+        },
+        "movieFile": {
+          "movieId": 1,
+          "relativePath": "Inception (2010) {tmdb-27205}.mkv",
+          "path": "/data/media/movies/Inception (2010) {tmdb-27205}/Inception (2010) {tmdb-27205}.mkv",
+          "size": 2254857830,
+          "dateAdded": "2026-12-28T23:09:36Z",
+          "edition": "",
+          "languages": [
+            {
+              "id": 1,
+              "name": "English"
+            }
+          ],
+          "quality": {
+            "quality": {
+              "id": 8,
+              "name": "WEBDL-480p",
+              "source": "webdl",
+              "resolution": 480,
+              "modifier": "none"
+            },
+            "revision": {
+              "version": 1,
+              "real": 0,
+              "isRepack": false
+            }
+          },
+          "indexerFlags": 0,
+          "mediaInfo": {
+            "audioBitrate": 0,
+            "audioChannels": 1,
+            "audioCodec": "AAC",
+            "audioLanguages": "und",
+            "audioStreamCount": 1,
+            "videoBitDepth": 8,
+            "videoBitrate": 0,
+            "videoCodec": "x264",
+            "videoFps": 2,
+            "videoDynamicRange": "",
+            "videoDynamicRangeType": "",
+            "resolution": "128x72",
+            "runTime": "1:40:00",
+            "scanType": "Progressive",
+            "subtitles": "",
+            "audioStreams": [
+              {
+                "codec": "AAC",
+                "profile": "LC",
+                "bitrate": 0,
+                "channels": 1,
+                "channelPositions": "mono",
+                "language": "und"
+              }
+            ],
+            "subtitleStreams": []
+          },
+          "originalFilePath": "Inception (2010) {tmdb-27205}/Inception (2010) {tmdb-27205}.mkv",
+          "qualityCutoffNotMet": true,
+          "id": 3
+        },
+        "popularity": 80.994,
+        "statistics": {
+          "movieFileCount": 1,
+          "sizeOnDisk": 2254857830,
+          "releaseGroups": [],
+          "movieFileQualities": [
+            {
+              "id": 8,
+              "name": "WEBDL-480p",
+              "source": "webdl",
+              "resolution": 480,
+              "modifier": "none"
+            }
+          ]
+        },
+        "id": 1
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/movie/999999",
+      "query": {},
+      "auth": "valid",
+      "status": 404,
+      "contentType": null,
+      "body": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/system/status",
+      "query": {},
+      "auth": "invalid",
+      "status": 401,
+      "contentType": null,
+      "body": ""
+    }
+  ]
+}

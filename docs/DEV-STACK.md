@@ -51,6 +51,21 @@ The titles and the case each one covers are in `apps/server/scripts/dev-stack/ca
 matched in both Radarr instances (path decides), only in 4K, `arr_only` (Radarr/Sonarr folders no
 Plex library covers), unmatched (a Plex-only home video), and titles without files (ignored).
 
+## Recorded fixtures
+
+`pnpm dev:stack:record` (after the seed) records real responses as MSW fixtures in
+`apps/server/test/msw/recorded/`. The real Evictarr clients make the requests through a fetch
+wrapper, so the recordings hold exactly the paths and queries they send, plus a wrong-key 401
+per service and missing-id 404s. `test/recorded.test.ts` replays them (`test/msw/recorded.ts`)
+through the clients and a full sync and checks the result against the catalogue.
+
+Before writing, the recorder replaces the Plex owner's email, username, avatar and plex.tv id,
+the server's machine id, its country and Tautulli's host details, and cuts long cast/crew lists
+to two entries. It refuses to write anything if a key, token or account detail is still there.
+Re-record after changing a client's requests (the replay answers unknown requests with a 501
+naming them) or to pick up new Plex/Tautulli/Sonarr/Radarr versions, then review the diff.
+Because "days ago" is checked against the recording time, re-recording needs a fresh seed.
+
 ## Resetting
 
 `pnpm dev:stack down`, then `rm -rf .dev-stack` (keep `.dev-stack/templates` to skip the
