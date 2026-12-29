@@ -121,7 +121,14 @@ async function collectSecrets(): Promise<Secrets> {
   for (const email of [admin?.email, identity.myPlexUsername, pref('PlexOnlineMail')]) {
     if (email && email.includes('@')) replacements.push([email, PLACEHOLDER_EMAIL]);
   }
-  for (const name of [admin?.username, admin?.friendly_name, pref('PlexOnlineUsername')]) {
+  // Plex reports the owner as an email address, but treat a plain username the same way.
+  const plexName = identity.myPlexUsername?.includes('@') ? undefined : identity.myPlexUsername;
+  for (const name of [
+    admin?.username,
+    admin?.friendly_name,
+    pref('PlexOnlineUsername'),
+    plexName,
+  ]) {
     if (name && name.length >= 3) replacements.push([name, 'devadmin']);
   }
   if (identity.machineIdentifier) {
