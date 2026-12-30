@@ -27,7 +27,9 @@ export const SeerrMedia = z.looseObject({
   /** The Sonarr/Radarr item id in the (non-4K / 4K) server Seerr sent the request to. */
   externalServiceId: nullableNumber,
   externalServiceId4k: nullableNumber,
+  /** Plex ratingKey of the (non-4K / 4K) copy. */
   ratingKey: nullableString,
+  ratingKey4k: nullableString,
 });
 export type SeerrMedia = z.infer<typeof SeerrMedia>;
 

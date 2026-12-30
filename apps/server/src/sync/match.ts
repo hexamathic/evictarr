@@ -425,9 +425,8 @@ export function matchMedia(input: MatchInput): MediaRecord[] {
 /**
  * Attach Seerr requests to the records they are for (mutates `facts.seerr`). Movies are matched
  * by TMDB id, series by TVDB id and then TMDB id. When several records hold the title (e.g. the
- * Radarr and Radarr 4K copies), the request's `is4k` picks Seerr's `externalServiceId4k` or
- * `externalServiceId`, which is the Sonarr/Radarr item id it was sent to; if exactly one record
- * has that arr id it gets the request, otherwise every candidate does (never guessed away).
+ * Radarr and Radarr 4K copies), `requestTargets` picks the one the request is for (or all). The
+ * Seerr media id goes on every copy either way.
  * Every record gets `facts.seerr`, so "no requests" is distinct from "Seerr not configured". Pure.
  */
 export function attachSeerrRequests(records: MediaRecord[], requests: SeerrRequest[]): void {
@@ -452,7 +451,10 @@ export function attachSeerrRequests(records: MediaRecord[], requests: SeerrReque
     }
   }
 
-  const ordered = [...requests].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  // One entry per request id: Overseerr ignores sortDirection and pages newest first, so a
+  // request created during the fetch can arrive twice. The later copy wins.
+  const unique = [...new Map(requests.map((r) => [r.id, r])).values()];
+  const ordered = unique.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   for (const req of ordered) {
     const kind = req.type ?? req.media.mediaType;
     if (!kind) continue;
@@ -462,31 +464,54 @@ export function attachSeerrRequests(records: MediaRecord[], requests: SeerrReque
         ? (movies.get(m.tmdbId) ?? [])
         : ((m.tvdbId ? seriesTvdb.get(m.tvdbId) : undefined) ?? seriesTmdb.get(m.tmdbId) ?? []);
     if (candidates.length === 0) continue;
-    const is4k = req.is4k === true;
-    const arrId = is4k ? m.externalServiceId4k : m.externalServiceId;
-    const narrowed =
-      candidates.length > 1 && arrId != null ? candidates.filter((c) => c.arrId === arrId) : [];
-    const targets = narrowed.length === 1 ? narrowed : candidates;
+    // Seerr has one media entry per title, whichever copy a request is for: every copy knows
+    // it, so deleting the copies one at a time still clears it once the last one goes.
+    for (const c of candidates) {
+      const f = facts.get(c)!;
+      // Requests are oldest first, so the newest request's media entry wins.
+      f.mediaId = m.id;
+      f.tmdbId = m.tmdbId;
+    }
+    const targets = requestTargets(candidates, req);
 
     const requestedAt = isoOrNull(req.createdAt);
     const keep =
       requestedAt !== null &&
       req.status !== SEERR_REQUEST_DECLINED &&
       req.status !== SEERR_REQUEST_FAILED;
+    if (!keep) continue;
     for (const t of targets) {
-      const f = facts.get(t)!;
-      // Requests are oldest first, so the newest request's media entry wins.
-      f.mediaId = m.id;
-      f.tmdbId = m.tmdbId;
-      if (!keep) continue;
-      f.requests.push({
+      facts.get(t)!.requests.push({
         id: req.id,
         user: seerrUserName(req.requestedBy),
         userId: req.requestedBy?.id ?? null,
         requestedAt,
         status: req.status,
-        is4k,
+        is4k: req.is4k === true,
       });
     }
   }
+}
+
+/**
+ * Which of several copies of a title a request is for. Plex's ratingKey (Seerr's `ratingKey` or
+ * `ratingKey4k`) decides first; then the Sonarr/Radarr item id (`externalServiceId(4k)`), which
+ * can be stale or the same number in two instances. If neither picks exactly one, every copy
+ * gets the request. Pure.
+ */
+function requestTargets(candidates: MediaRecord[], req: SeerrRequest): MediaRecord[] {
+  if (candidates.length < 2) return candidates;
+  const m = req.media;
+  const is4k = req.is4k === true;
+  const ratingKey = is4k ? m.ratingKey4k : m.ratingKey;
+  if (ratingKey) {
+    const byKey = candidates.filter((c) => c.plexRatingKey === ratingKey);
+    if (byKey.length === 1) return byKey;
+  }
+  const arrId = is4k ? m.externalServiceId4k : m.externalServiceId;
+  if (arrId != null) {
+    const byArr = candidates.filter((c) => c.arrId === arrId);
+    if (byArr.length === 1) return byArr;
+  }
+  return candidates;
 }

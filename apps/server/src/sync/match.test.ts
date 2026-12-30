@@ -414,6 +414,39 @@ describe('attachSeerrRequests', () => {
       { HD: ['Bob'], '4K': ['Alice'] },
     ],
     [
+      "Plex's ratingKey decides before a stale arr id",
+      [
+        record({ title: 'HD', tmdbId: 1, arrId: 3, plexRatingKey: '50' }),
+        record({ title: '4K', tmdbId: 1, arrId: 9 }),
+      ],
+      [request({ media: { tmdbId: 1, ratingKey: '50', externalServiceId: 9 } })],
+      { HD: ['Alice'], '4K': [] },
+    ],
+    [
+      'a 4K request uses ratingKey4k',
+      [
+        record({ title: 'HD', tmdbId: 1, arrId: 3, plexRatingKey: '50' }),
+        record({ title: '4K', tmdbId: 1, arrId: 3, plexRatingKey: '60' }),
+      ],
+      [request({ is4k: true, media: { tmdbId: 1, ratingKey: '50', ratingKey4k: '60' } })],
+      { HD: [], '4K': ['Alice'] },
+    ],
+    [
+      'a ratingKey no copy has falls back to the arr id',
+      [
+        record({ title: 'HD', tmdbId: 1, arrId: 3, plexRatingKey: '50' }),
+        record({ title: '4K', tmdbId: 1, arrId: 9 }),
+      ],
+      [request({ is4k: true, media: { tmdbId: 1, ratingKey4k: '77', externalServiceId4k: 9 } })],
+      { HD: [], '4K': ['Alice'] },
+    ],
+    [
+      'the same request id twice (paging newest first during the fetch) counts once',
+      [record({ title: 'A', tmdbId: 1 })],
+      [request({ id: 5, media: { tmdbId: 1 } }), request({ id: 5, media: { tmdbId: 1 } })],
+      { A: ['Alice'] },
+    ],
+    [
       'no external id: every copy gets the request',
       [record({ title: 'HD', tmdbId: 1, arrId: 3 }), record({ title: '4K', tmdbId: 1, arrId: 9 })],
       [request({ is4k: true, media: { tmdbId: 1 } })],
@@ -443,6 +476,7 @@ describe('attachSeerrRequests', () => {
       [
         request({ createdAt: '2024-05-01T00:00:00Z', media: { tmdbId: 1 } }),
         request({
+          id: 2,
           createdAt: '2023-05-01T00:00:00Z',
           requestedBy: { id: 2, displayName: 'Bob' },
           media: { tmdbId: 1 },
@@ -455,9 +489,9 @@ describe('attachSeerrRequests', () => {
       [record({ title: 'A', tmdbId: 1 })],
       [
         request({ requestedBy: { id: 1, displayName: ' ', username: 'u1' }, media: { tmdbId: 1 } }),
-        request({ requestedBy: { id: 2, jellyfinUsername: 'jf' }, media: { tmdbId: 1 } }),
-        request({ requestedBy: { id: 3 }, media: { tmdbId: 1 } }),
-        request({ requestedBy: null, media: { tmdbId: 1 } }),
+        request({ id: 2, requestedBy: { id: 2, jellyfinUsername: 'jf' }, media: { tmdbId: 1 } }),
+        request({ id: 3, requestedBy: { id: 3 }, media: { tmdbId: 1 } }),
+        request({ id: 4, requestedBy: null, media: { tmdbId: 1 } }),
       ],
       { A: ['u1', 'jf', 'User 3', 'Unknown user'] },
     ],
@@ -475,11 +509,26 @@ describe('attachSeerrRequests', () => {
     expect(actual).toEqual(expected);
   });
 
+  it('puts the media id on every copy, even when the request is for one of them', () => {
+    // Deleting the copies one at a time must still clear Seerr once the last one goes.
+    const records = [
+      record({ title: 'HD', tmdbId: 1, arrId: 3 }),
+      record({ title: '4K', tmdbId: 1, arrId: 9 }),
+    ];
+    attachSeerrRequests(records, [
+      request({ is4k: true, media: { id: 7, tmdbId: 1, externalServiceId4k: 9 } }),
+    ]);
+    expect(records.map((r) => r.facts.seerr)).toEqual([
+      { mediaId: 7, tmdbId: 1, requests: [] },
+      { mediaId: 7, tmdbId: 1, requests: [expect.objectContaining({ user: 'Alice' })] },
+    ]);
+  });
+
   it('keeps the newest media id and the requests date as ISO', () => {
     const records = [record({ title: 'A', tmdbId: 1 })];
     attachSeerrRequests(records, [
       request({ createdAt: '2024-01-02 10:00:00', media: { id: 2, tmdbId: 1 } }),
-      request({ createdAt: '2023-01-01T00:00:00Z', media: { id: 1, tmdbId: 1 } }),
+      request({ id: 2, createdAt: '2023-01-01T00:00:00Z', media: { id: 1, tmdbId: 1 } }),
     ]);
     const f = records[0]!.facts.seerr as SeerrFacts;
     expect(f.mediaId).toBe(2);
