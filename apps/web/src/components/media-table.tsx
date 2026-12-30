@@ -32,7 +32,7 @@ export function MediaTable({
 }) {
   const columns = useMemo(
     () => [
-      ...mediaColumns(identity),
+      ...mediaColumns(identity, { whitelistBadge: true }),
       addedColumn(identity),
       ...(requests ? [requestsColumn(identity)] : []),
       ...(onAction ? [actionsColumn(identity, onAction)] : []),

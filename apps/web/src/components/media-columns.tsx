@@ -15,8 +15,14 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { formatBytes, formatDateTime, formatRelative } from '@/lib/format';
 
-/** Media columns for any row type that carries a MediaItemDto. */
-export function mediaColumns<T>(get: (row: T) => MediaItemDto): ColumnDef<T>[] {
+/**
+ * Media columns for any row type that carries a MediaItemDto. `whitelistBadge`: show the item's
+ * whitelist state in the title column (the Library; list pages have their own status column).
+ */
+export function mediaColumns<T>(
+  get: (row: T) => MediaItemDto,
+  { whitelistBadge = false }: { whitelistBadge?: boolean } = {},
+): ColumnDef<T>[] {
   return [
     {
       id: 'poster',
@@ -46,7 +52,7 @@ export function mediaColumns<T>(get: (row: T) => MediaItemDto): ColumnDef<T>[] {
               {m.plexLibraryTitle && <span>· {m.plexLibraryTitle}</span>}
               {m.arrServiceName && <span>· {m.arrServiceName}</span>}
               <MatchBadge status={m.matchStatus} />
-              <WhitelistBadge item={m} />
+              {whitelistBadge && <WhitelistBadge item={m} />}
             </div>
           </div>
         );
