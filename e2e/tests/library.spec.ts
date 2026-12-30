@@ -42,7 +42,7 @@ test('whitelist a row from the Library, see the badge, then remove it', async ()
   await expect(page.getByText('Select items to delete or whitelist them.')).toBeVisible();
 
   // The whitelist filter shows only it.
-  await page.getByRole('combobox', { name: 'Whitelist' }).selectOption('yes');
+  await page.getByRole('combobox', { name: 'Whitelist' }).selectOption('global');
   await expect(row(matrix)).toBeVisible();
   await expect(row(/Inception/)).toHaveCount(0);
 
@@ -52,6 +52,8 @@ test('whitelist a row from the Library, see the badge, then remove it', async ()
     .click();
   await page.getByRole('menuitem', { name: 'Remove from whitelist' }).click();
   await expect(row(matrix)).toHaveCount(0);
+  await page.getByRole('combobox', { name: 'Whitelist' }).selectOption('none');
+  await expect(row(matrix)).toBeVisible();
   await page.getByRole('combobox', { name: 'Whitelist' }).selectOption('');
   await expect(row(matrix).getByText('Whitelisted', { exact: true })).toHaveCount(0);
 

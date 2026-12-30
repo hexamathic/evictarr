@@ -33,12 +33,23 @@ import {
 import { api } from '@/lib/api';
 import { formatBytes } from '@/lib/format';
 
+const WhitelistFilter = z.enum(['global', 'lists', 'none']);
+type WhitelistFilter = z.infer<typeof WhitelistFilter>;
+
+const whitelistMatches = (m: MediaItemDto, filter: WhitelistFilter | undefined) =>
+  !filter ||
+  (filter === 'global'
+    ? !!m.whitelist?.global
+    : filter === 'lists'
+      ? !!m.whitelist && !m.whitelist.global
+      : !m.whitelist);
+
 const search = z.object({
   type: MediaType.optional().catch(undefined),
   status: MatchStatus.optional().catch(undefined),
   requestedBy: z.string().optional().catch(undefined),
-  /** Global whitelist: "yes" = whitelisted on every list, "no" = not. */
-  whitelist: z.enum(['yes', 'no']).optional().catch(undefined),
+  /** global: whitelisted on every list; lists: on some lists only; none: no whitelist at all. */
+  whitelist: WhitelistFilter.optional().catch(undefined),
 });
 
 const LIBRARY = { kind: 'library' } as const;
@@ -74,7 +85,7 @@ function LibraryPage() {
         (!type || m.type === type) &&
         (!status || m.matchStatus === status) &&
         (!hasSeerr || requestedByMatches(m, requestedBy)) &&
-        (!whitelist || !!m.whitelist?.global === (whitelist === 'yes')) &&
+        whitelistMatches(m, whitelist) &&
         (!term || m.title.toLowerCase().includes(term)),
     );
   }, [data, type, status, requestedBy, whitelist, hasSeerr, q]);
@@ -219,14 +230,15 @@ function LibraryPage() {
             void navigate({
               search: (s) => ({
                 ...s,
-                whitelist: (e.target.value || undefined) as 'yes' | 'no' | undefined,
+                whitelist: (e.target.value || undefined) as WhitelistFilter | undefined,
               }),
             })
           }
         >
           <option value="">Any whitelist state</option>
-          <option value="yes">Whitelisted</option>
-          <option value="no">Not whitelisted</option>
+          <option value="global">Whitelisted on every list</option>
+          <option value="lists">Whitelisted on some lists only</option>
+          <option value="none">Not whitelisted</option>
         </NativeSelect>
         {(['unmatched', 'ambiguous'] as const)
           .filter((st) => totals[st] > 0 && status !== st)
