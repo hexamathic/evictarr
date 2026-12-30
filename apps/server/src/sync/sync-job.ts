@@ -358,7 +358,12 @@ export function sourceCounts(data: FetchedData): SourceCounts {
     };
   }
   for (const o of data.seerr) {
-    counts[`seerr:${o.serviceId}`] = { label: `${o.name} requests`, count: o.requests.length };
+    // Titles (media entries), not requests: clearing one after a delete removes all its
+    // requests, declined ones included, so deletedSince can credit exactly one per clear.
+    counts[`seerr:${o.serviceId}`] = {
+      label: `${o.name} requested titles`,
+      count: new Set(o.requests.map((r) => r.media.id)).size,
+    };
   }
   return counts;
 }
@@ -388,7 +393,7 @@ function deletedSince(db: Db, since: string): Record<string, number> {
       bump(`tautulli:${r.plexSectionId}`);
     }
   }
-  // Clearing a title from Seerr after a delete removes its requests there too.
+  // Clearing a title from Seerr after a delete removes its media entry (one title in the count).
   const clears = db
     .select({ details: actionLog.details })
     .from(actionLog)
@@ -403,10 +408,7 @@ function deletedSince(db: Db, since: string): Record<string, number> {
     .all();
   for (const { details } of clears) {
     const serviceId = details?.serviceId;
-    const count = details?.requestCount;
-    if (typeof serviceId === 'number' && typeof count === 'number' && count > 0) {
-      out[`seerr:${serviceId}`] = (out[`seerr:${serviceId}`] ?? 0) + count;
-    }
+    if (typeof serviceId === 'number') bump(`seerr:${serviceId}`);
   }
   return out;
 }

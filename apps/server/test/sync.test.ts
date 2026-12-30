@@ -355,7 +355,11 @@ describe('runSync', () => {
 
     const seerr = await addFixtureSeerr(ctx);
     const stats = await runSync(ctx.db);
-    expect(stats.sources[`seerr:${seerr.id}`]).toEqual({ label: 'Seerr requests', count: 7 });
+    expect(stats.sources[`seerr:${seerr.id}`]).toEqual({
+      label: 'Seerr requested titles',
+      // Media entries, not requests: Inception and Breaking Bad have two requests each.
+      count: 5,
+    });
     const bb = active().find((r) => r.title === 'Breaking Bad')!;
     expect(bb.facts.seerr).toMatchObject({
       mediaId: 11,
@@ -393,7 +397,7 @@ describe('runSync', () => {
     server.use(...seerrHandlers(f.SEERR_URL, f.SEERR_KEY, []));
     const stopped = await ctx.scheduler.trigger('sync', 'manual');
     expect(stopped.status).toBe('failed');
-    expect(stopped.error).toMatch(/^Sync stopped: Seerr requests returned 0 items, 7 last time/);
+    expect(stopped.error).toMatch(/^Sync stopped: Seerr requested titles returned 0 items, 5 last time/);
 
     ctx.db.update(service).set({ enabled: false }).where(eq(service.id, seerr.id)).run();
     const run = await ctx.scheduler.trigger('sync', 'manual');

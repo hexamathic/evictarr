@@ -219,16 +219,23 @@ describe('clearing Seerr after a delete', () => {
     expect(clears()).toHaveLength(0);
   });
 
-  it('the next sync expects the cleared requests to be gone (shrink check)', async () => {
+  it('the next sync expects a cleared title to be gone, declined requests and all (shrink check)', async () => {
     const tenetRequest = f.seerrRequests.find((r) => r.media.tmdbId === 577922)!;
-    const requests = Array.from({ length: 12 }, (_, i) => ({ ...tenetRequest, id: 100 + i }));
+    // One approved and one declined request: the clear removes both from Seerr.
+    const requests = [tenetRequest, { ...tenetRequest, id: 100, status: 3 }];
     server.use(...seerrHandlers(f.SEERR_URL, f.SEERR_KEY, requests, seerr));
-    expect((await ctx.scheduler.trigger('sync', 'manual')).status).toBe('success');
+    const first = await ctx.scheduler.trigger('sync', 'manual');
+    expect(first.status).toBe('success');
+    expect(
+      (first.stats as { sources: Record<string, { count: number }> }).sources[
+        `seerr:${ctx.db.select().from(service).where(eq(service.type, 'seerr')).get()!.id}`
+      ]?.count,
+    ).toBe(1);
     setSettings(ctx.db, { 'deletion.dryRun': false });
     await del(media('Tenet', services.radarr.id).id);
     expect(clears()[0]).toMatchObject({
       success: true,
-      details: expect.objectContaining({ requestCount: 12 }),
+      details: expect.objectContaining({ requestCount: 1 }),
     });
     // Seerr now returns no requests at all, which is expected after the clear.
     const run = await ctx.scheduler.trigger('sync', 'manual');
