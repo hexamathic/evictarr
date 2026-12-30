@@ -2,10 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { PlexMetadata } from '../integrations/plex/client.js';
 import { RadarrMovie } from '../integrations/radarr/client.js';
+import { SeerrRequest } from '../integrations/seerr/client.js';
 import { SonarrSeries } from '../integrations/sonarr/client.js';
 import { TautulliMediaInfoRow } from '../integrations/tautulli/client.js';
 import * as f from '../../test/msw/fixtures.js';
-import { matchMedia, resolveCandidates, type ArrCandidate, type MatchInput } from './match.js';
+import {
+  attachSeerrRequests,
+  matchMedia,
+  resolveCandidates,
+  type ArrCandidate,
+  type MatchInput,
+  type MediaRecord,
+  type SeerrFacts,
+} from './match.js';
 
 const parse = <S extends z.ZodType>(s: S, v: unknown) => z.array(s).parse(v) as z.infer<S>[];
 
@@ -276,5 +285,207 @@ describe('resolveCandidates', () => {
 
   it('is unmatched with no candidates', () => {
     expect(resolveCandidates([], ['/x']).status).toBe('unmatched');
+  });
+});
+
+describe('matchMedia with Seerr', () => {
+  const seerrOf = (records: MediaRecord[], title: string, status?: string) =>
+    byTitle(records, title, status).facts.seerr as SeerrFacts;
+  const requests = parse(SeerrRequest, f.seerrRequests);
+
+  it('leaves facts.seerr out when Seerr is not configured', () => {
+    for (const r of matchMedia(scenario())) expect(r.facts.seerr).toBeUndefined();
+    for (const r of matchMedia(scenario({ seerr: null }))) expect(r.facts.seerr).toBeUndefined();
+  });
+
+  it('attaches the fixture requests', () => {
+    const records = matchMedia(scenario({ seerr: requests }));
+    const inception = seerrOf(records, 'Inception', 'matched');
+    expect(inception).toEqual({
+      mediaId: 10,
+      tmdbId: 27205,
+      requests: [
+        {
+          id: 1,
+          user: 'Alice',
+          userId: 1,
+          requestedAt: '2023-01-05T10:00:00.000Z',
+          status: 5,
+          is4k: false,
+        },
+      ],
+    });
+    // The 4K request goes to the Radarr 4K copy (arr id 7 = externalServiceId4k).
+    expect(seerrOf(records, 'Inception', 'arr_only').requests.map((r) => r.user)).toEqual(['Bob']);
+    const bb = seerrOf(records, 'Breaking Bad');
+    expect(bb.mediaId).toBe(11);
+    expect(bb.requests.map((r) => [r.user, r.requestedAt])).toEqual([
+      ['carol', '2019-12-30T10:00:00.000Z'],
+      ['Alice', '2024-02-01T10:00:00.000Z'],
+    ]);
+    // Declined: no request, but the media id is known.
+    expect(seerrOf(records, 'The Matrix')).toEqual({ mediaId: 12, tmdbId: 603, requests: [] });
+    expect(seerrOf(records, 'Tenet').requests.map((r) => r.user)).toEqual(['Dave']);
+    // Never requested.
+    expect(seerrOf(records, 'The Wire')).toEqual({ mediaId: null, tmdbId: null, requests: [] });
+  });
+
+  it('never stores emails or tokens', () => {
+    const text = JSON.stringify(matchMedia(scenario({ seerr: requests })));
+    expect(text).not.toMatch(/@example\.test|user-plex-token/);
+  });
+});
+
+describe('attachSeerrRequests', () => {
+  const record = (r: Partial<MediaRecord> & { title: string }): MediaRecord =>
+    ({
+      type: 'movie',
+      tmdbId: null,
+      tvdbId: null,
+      arrId: null,
+      facts: {},
+      ...r,
+    }) as MediaRecord;
+  const request = (
+    r: { media: Partial<SeerrRequest['media']> } & Partial<Omit<SeerrRequest, 'media'>>,
+  ): SeerrRequest => ({
+    id: 1,
+    status: 2,
+    type: 'movie',
+    is4k: false,
+    createdAt: '2024-01-01T00:00:00.000Z',
+    requestedBy: { id: 1, displayName: 'Alice' },
+    ...r,
+    media: { id: 100, tmdbId: 1, ...r.media },
+  });
+
+  /** [name, records, requests, expected users per record title] */
+  it.each<[string, MediaRecord[], SeerrRequest[], Record<string, string[]>]>([
+    [
+      'movie by tmdb id',
+      [record({ title: 'A', tmdbId: 1 }), record({ title: 'B', tmdbId: 2 })],
+      [request({ media: { tmdbId: 1 } })],
+      { A: ['Alice'], B: [] },
+    ],
+    [
+      'series by tvdb id first',
+      [
+        record({ title: 'S1', type: 'series', tvdbId: 7, tmdbId: 1 }),
+        record({ title: 'S2', type: 'series', tvdbId: 8, tmdbId: 1 }),
+      ],
+      [request({ type: 'tv', media: { tmdbId: 1, tvdbId: 8 } })],
+      { S1: [], S2: ['Alice'] },
+    ],
+    [
+      'series falls back to tmdb id without a tvdb id',
+      [record({ title: 'S', type: 'series', tmdbId: 5 })],
+      [request({ type: 'tv', media: { tmdbId: 5, tvdbId: null } })],
+      { S: ['Alice'] },
+    ],
+    [
+      'series falls back to tmdb id when no item has its tvdb id',
+      [record({ title: 'S', type: 'series', tvdbId: 1, tmdbId: 5 })],
+      [request({ type: 'tv', media: { tmdbId: 5, tvdbId: 99 } })],
+      { S: ['Alice'] },
+    ],
+    [
+      'a movie request never matches a series with the same tmdb id',
+      [record({ title: 'S', type: 'series', tmdbId: 1 })],
+      [request({ media: { tmdbId: 1 } })],
+      { S: [] },
+    ],
+    [
+      'the type comes from the media when the request has none',
+      [record({ title: 'S', type: 'series', tmdbId: 1 })],
+      [request({ type: undefined, media: { tmdbId: 1, mediaType: 'tv' } })],
+      { S: ['Alice'] },
+    ],
+    [
+      '4K request goes to the copy with externalServiceId4k',
+      [record({ title: 'HD', tmdbId: 1, arrId: 3 }), record({ title: '4K', tmdbId: 1, arrId: 9 })],
+      [
+        request({ is4k: true, media: { tmdbId: 1, externalServiceId: 3, externalServiceId4k: 9 } }),
+        request({
+          id: 2,
+          requestedBy: { id: 2, displayName: 'Bob' },
+          media: { tmdbId: 1, externalServiceId: 3, externalServiceId4k: 9 },
+        }),
+      ],
+      { HD: ['Bob'], '4K': ['Alice'] },
+    ],
+    [
+      'no external id: every copy gets the request',
+      [record({ title: 'HD', tmdbId: 1, arrId: 3 }), record({ title: '4K', tmdbId: 1, arrId: 9 })],
+      [request({ is4k: true, media: { tmdbId: 1 } })],
+      { HD: ['Alice'], '4K': ['Alice'] },
+    ],
+    [
+      'an external id both copies share (ids are per instance): every copy',
+      [record({ title: 'HD', tmdbId: 1, arrId: 3 }), record({ title: '4K', tmdbId: 1, arrId: 3 })],
+      [request({ media: { tmdbId: 1, externalServiceId: 3 } })],
+      { HD: ['Alice'], '4K': ['Alice'] },
+    ],
+    [
+      'an external id no copy has: every copy',
+      [record({ title: 'HD', tmdbId: 1, arrId: 3 }), record({ title: '4K', tmdbId: 1, arrId: 9 })],
+      [request({ media: { tmdbId: 1, externalServiceId: 42 } })],
+      { HD: ['Alice'], '4K': ['Alice'] },
+    ],
+    [
+      'declined and failed requests are left out',
+      [record({ title: 'A', tmdbId: 1 })],
+      [request({ status: 3, media: { tmdbId: 1 } }), request({ status: 4, media: { tmdbId: 1 } })],
+      { A: [] },
+    ],
+    [
+      'requests are oldest first, whatever order Seerr sends them in',
+      [record({ title: 'A', tmdbId: 1 })],
+      [
+        request({ createdAt: '2024-05-01T00:00:00Z', media: { tmdbId: 1 } }),
+        request({
+          createdAt: '2023-05-01T00:00:00Z',
+          requestedBy: { id: 2, displayName: 'Bob' },
+          media: { tmdbId: 1 },
+        }),
+      ],
+      { A: ['Bob', 'Alice'] },
+    ],
+    [
+      'user names fall back to username, Plex/Jellyfin name, then the id',
+      [record({ title: 'A', tmdbId: 1 })],
+      [
+        request({ requestedBy: { id: 1, displayName: ' ', username: 'u1' }, media: { tmdbId: 1 } }),
+        request({ requestedBy: { id: 2, jellyfinUsername: 'jf' }, media: { tmdbId: 1 } }),
+        request({ requestedBy: { id: 3 }, media: { tmdbId: 1 } }),
+        request({ requestedBy: null, media: { tmdbId: 1 } }),
+      ],
+      { A: ['u1', 'jf', 'User 3', 'Unknown user'] },
+    ],
+    [
+      'requests for titles not in the library are ignored',
+      [record({ title: 'A', tmdbId: 1 })],
+      [request({ media: { tmdbId: 2 } })],
+      { A: [] },
+    ],
+  ])('%s', (_name, records, requests, expected) => {
+    attachSeerrRequests(records, requests);
+    const actual = Object.fromEntries(
+      records.map((r) => [r.title, (r.facts.seerr as SeerrFacts).requests.map((q) => q.user)]),
+    );
+    expect(actual).toEqual(expected);
+  });
+
+  it('keeps the newest media id and the requests date as ISO', () => {
+    const records = [record({ title: 'A', tmdbId: 1 })];
+    attachSeerrRequests(records, [
+      request({ createdAt: '2024-01-02 10:00:00', media: { id: 2, tmdbId: 1 } }),
+      request({ createdAt: '2023-01-01T00:00:00Z', media: { id: 1, tmdbId: 1 } }),
+    ]);
+    const f = records[0]!.facts.seerr as SeerrFacts;
+    expect(f.mediaId).toBe(2);
+    expect(f.requests.map((r) => r.requestedAt)).toEqual([
+      '2023-01-01T00:00:00.000Z',
+      new Date('2024-01-02 10:00:00').toISOString(),
+    ]);
   });
 });

@@ -19,10 +19,11 @@ import {
   plexHandlers,
   radarrHandlers,
   requestLog,
+  seerrHandlers,
   tautulliHandlers,
 } from './msw/handlers.js';
 import * as f from './msw/fixtures.js';
-import { createTestContext } from './helpers.js';
+import { addFixtureSeerr, createTestContext } from './helpers.js';
 
 let ctx: AppContext;
 
@@ -345,6 +346,59 @@ describe('runSync', () => {
         .filter((r) => r.type === 'series')
         .every((r) => r.plexRatingKey === null),
     ).toBe(true);
+  });
+
+  it('stores Seerr requests in facts.seerr, and only while Seerr is configured', async () => {
+    addAllServices();
+    await runSync(ctx.db);
+    expect(active().every((r) => r.facts.seerr === undefined)).toBe(true);
+
+    const seerr = await addFixtureSeerr(ctx);
+    const stats = await runSync(ctx.db);
+    expect(stats.sources[`seerr:${seerr.id}`]).toEqual({ label: 'Seerr requests', count: 7 });
+    const bb = active().find((r) => r.title === 'Breaking Bad')!;
+    expect(bb.facts.seerr).toMatchObject({
+      mediaId: 11,
+      requests: [{ user: 'carol' }, { user: 'Alice' }],
+    });
+    expect(active().find((r) => r.title === 'Unknown Show')!.facts.seerr).toEqual({
+      mediaId: null,
+      tmdbId: null,
+      requests: [],
+    });
+    // Only GETs, and never the settings endpoints (they hold the Sonarr/Radarr keys).
+    const seerrCalls = requestLog.filter((r) => r.url.startsWith(f.SEERR_URL));
+    expect(seerrCalls.length).toBeGreaterThan(0);
+    expect(seerrCalls.every((r) => r.method === 'GET' && !r.url.includes('/settings'))).toBe(true);
+  });
+
+  it('aborts without touching the cache when Seerr fails (items would look never requested)', async () => {
+    addAllServices();
+    await addFixtureSeerr(ctx);
+    await runSync(ctx.db);
+    const before = JSON.stringify(active());
+    server.use(
+      http.get(`${f.SEERR_URL}/api/v1/request`, () => HttpResponse.json({}, { status: 500 })),
+    );
+    await expect(runSync(ctx.db)).rejects.toThrow(
+      /Sync aborted, the cache was not changed: Seerr returned HTTP 500/,
+    );
+    expect(JSON.stringify(active())).toBe(before);
+  });
+
+  it('stops when Seerr suddenly returns no requests, unless Seerr was disabled', async () => {
+    addAllServices();
+    const seerr = await addFixtureSeerr(ctx);
+    expect((await ctx.scheduler.trigger('sync', 'manual')).status).toBe('success');
+    server.use(...seerrHandlers(f.SEERR_URL, f.SEERR_KEY, []));
+    const stopped = await ctx.scheduler.trigger('sync', 'manual');
+    expect(stopped.status).toBe('failed');
+    expect(stopped.error).toMatch(/^Sync stopped: Seerr requests returned 0 items, 7 last time/);
+
+    ctx.db.update(service).set({ enabled: false }).where(eq(service.id, seerr.id)).run();
+    const run = await ctx.scheduler.trigger('sync', 'manual');
+    expect(run.status, run.error ?? '').toBe('success');
+    expect(active().every((r) => r.facts.seerr === undefined)).toBe(true);
   });
 
   it("does not count the user's own deletes as a shrinking source", async () => {
