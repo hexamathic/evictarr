@@ -1,8 +1,9 @@
 /**
  * A fake Plex / Tautulli / Sonarr / Radarr / Seerr stack for trying Evictarr locally without real
- * servers. Serves the test fixtures over HTTP. Sonarr/Radarr DELETE /series/:id and /movie/:id and
- * Seerr DELETE /api/v1/media/:id are simulated in memory (the item disappears until the mock
- * restarts); nothing touches disk. Every other non-GET method gets 405. A webhook receiver on
+ * servers. Serves the test fixtures over HTTP. Sonarr/Radarr DELETE /series/:id and /movie/:id are
+ * simulated in memory (the item disappears until the mock restarts); nothing touches disk. Seerr
+ * answers POST /api/v1/settings/jobs/availability-sync/run (it only logs it) and changes nothing.
+ * Every other non-GET method gets 405. A webhook receiver on
  * BASE+5 accepts POST /hook/<anything> and lists what it received at GET /received, for trying
  * notifications. Seerr is on BASE+6.
  *
@@ -69,8 +70,8 @@ type Handler = (url: URL, req: IncomingMessage) => unknown;
 
 /** Per-port in-memory item lists that DELETE removes from. */
 const deletes: Record<number, { kind: 'series' | 'movie'; items: unknown[] }> = {};
-/** Per-port DELETE handlers for other APIs (Seerr): [status, body]. */
-const otherDeletes: Record<number, (url: URL) => [number, unknown]> = {};
+/** Per-port POST handlers (Seerr's job runs): [status, body]. */
+const posts: Record<number, (url: URL) => [number, unknown]> = {};
 
 function serve(
   name: string,
@@ -96,18 +97,14 @@ function serve(
       );
       return send(200, {});
     }
-    const other = otherDeletes[port];
-    if (req.method === 'DELETE' && other) {
+    const post = posts[port];
+    if (req.method === 'POST' && post) {
       if (!auth(url, req)) return send(401, { error: 'Unauthorized' });
-      const [status, body] = other(url);
-      if (status === 204) {
-        res.writeHead(204);
-        return res.end();
-      }
+      const [status, body] = post(url);
       return send(status, body);
     }
     if (req.method !== 'GET')
-      return send(405, { error: 'mock stack only supports GET and simulated deletes' });
+      return send(405, { error: 'mock stack only supports GET, simulated deletes and Seerr jobs' });
     if (!auth(url, req)) return send(401, { error: 'Unauthorized' });
     const route = Object.keys(routes).find((r) => new RegExp(`^${r}$`).test(url.pathname));
     if (!route) return send(404, { error: `no mock for ${url.pathname}` });
@@ -215,25 +212,13 @@ arr(BASE + 2, 'Sonarr', 'Sonarr', f.SONARR_KEY, 'series', f.sonarrSeries);
 arr(BASE + 3, 'Radarr', 'Radarr', f.RADARR_KEY, 'movie', [...f.radarrMovies, ...extra.radarr]);
 arr(BASE + 4, 'Radarr 4K', 'Radarr', f.RADARR4K_KEY, 'movie', f.radarr4kMovies);
 
-/** Seerr: requests from the fixtures; deleting a media entry drops its requests until restart. */
+/** Seerr: requests from the fixtures, and the job run endpoint (nothing in Seerr changes). */
 function seerr(port: number) {
-  type Req = (typeof f.seerrRequests)[number];
-  const deleted = new Set<number>();
-  const live = (): Req[] => f.seerrRequests.filter((r) => !deleted.has(r.media.id));
-  const details = (mediaType: string) => (url: URL) => {
-    const tmdbId = Number(url.pathname.split('/').pop());
-    const media = live().find(
-      (r) => r.media.mediaType === mediaType && r.media.tmdbId === tmdbId,
-    )?.media;
-    return { id: tmdbId, mediaInfo: media };
-  };
-  otherDeletes[port] = (url) => {
-    const m = /^\/api\/v1\/media\/(\d+)$/.exec(url.pathname);
-    const id = m ? Number(m[1]) : NaN;
-    if (!live().some((r) => r.media.id === id)) return [404, { message: 'Media not found' }];
-    deleted.add(id);
-    console.log(`Seerr: simulated removal of media ${id}`);
-    return [204, null];
+  posts[port] = (url) => {
+    const m = /^\/api\/v1\/settings\/jobs\/([^/]+)\/run$/.exec(url.pathname);
+    if (m?.[1] !== 'availability-sync') return [404, { message: 'Job not found.' }];
+    console.log('Seerr: availability sync requested');
+    return [200, { id: m[1], name: 'Media Availability Sync', type: 'process', running: false }];
   };
   serve(
     'Seerr',
@@ -243,12 +228,10 @@ function seerr(port: number) {
     {
       '/api/v1/status': () => ({ version: '2.7.3-mock', commitTag: 'mock' }),
       '/api/v1/request': (url) => {
-        const all = live();
+        const all = f.seerrRequests;
         const results = page(all, url, 'skip', 'take');
         return { pageInfo: { pages: 1, results: all.length }, results };
       },
-      '/api/v1/movie/(\\d+)': details('movie'),
-      '/api/v1/tv/(\\d+)': details('tv'),
     },
   );
 }
