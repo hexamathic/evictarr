@@ -2,7 +2,7 @@ import type { MatchStatus, MediaType } from '../media.js';
 
 /** Value types a rule field can have. They decide which operators apply. */
 export type FieldType = 'date' | 'number' | 'bytes' | 'string' | 'enum' | 'tags' | 'bool';
-export type FieldSource = 'media' | 'plex' | 'tautulli' | 'watch' | 'arr';
+export type FieldSource = 'media' | 'plex' | 'tautulli' | 'watch' | 'arr' | 'seerr';
 
 /**
  * What rules are evaluated against: one media_item, flattened. Built by the server from the
@@ -33,6 +33,16 @@ export interface RuleSubject {
   monitored: boolean | null;
   status: string | null;
   rating: number | null;
+  /**
+   * Seerr requests (declined and failed ones left out). All null when Seerr is not configured,
+   * so rules on them never match on missing data (only `isEmpty` does).
+   */
+  seerrRequested: boolean | null;
+  /** Requester names, oldest request first, without repeats. */
+  seerrRequestedBy: string[] | null;
+  /** The latest request. */
+  seerrRequestedAt: string | null;
+  seerrRequestCount: number | null;
 }
 
 export type FieldValue = string | number | boolean | string[] | null;
@@ -55,6 +65,7 @@ export const fieldSourceLabels: Record<FieldSource, string> = {
   plex: 'Plex',
   tautulli: 'Tautulli',
   arr: 'Sonarr / Radarr',
+  seerr: 'Seerr requests',
   media: 'Media',
 };
 
@@ -194,6 +205,40 @@ export const fields = [
     type: 'number',
     description: 'IMDb rating for movies (TMDb if missing), TVDb rating for series.',
     get: (s) => s.rating,
+  },
+  {
+    id: 'seerr.requested',
+    label: 'Requested',
+    source: 'seerr',
+    type: 'bool',
+    description:
+      'Someone requested it in Seerr (declined and failed requests do not count). Empty when Seerr is not configured.',
+    get: (s) => s.seerrRequested,
+  },
+  {
+    id: 'seerr.requestedBy',
+    label: 'Requested by',
+    source: 'seerr',
+    type: 'tags',
+    description: 'The users who requested it in Seerr.',
+    get: (s) => s.seerrRequestedBy,
+  },
+  {
+    id: 'seerr.requestedAt',
+    label: 'Last requested',
+    source: 'seerr',
+    type: 'date',
+    description:
+      'The most recent Seerr request, so "more than 90 days ago" only matches when every request is that old. Empty if never requested.',
+    get: (s) => s.seerrRequestedAt,
+  },
+  {
+    id: 'seerr.requestCount',
+    label: 'Request count',
+    source: 'seerr',
+    type: 'number',
+    description: 'Seerr requests for it (0 if never requested).',
+    get: (s) => s.seerrRequestCount,
   },
   { id: 'media.title', label: 'Title', source: 'media', type: 'string', get: (s) => s.title },
   { id: 'media.year', label: 'Year', source: 'media', type: 'number', get: (s) => s.year },

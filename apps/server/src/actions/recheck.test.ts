@@ -98,7 +98,26 @@ describe('sourceCoverageProblem: rules that read a disabled source are refused',
       sources: new Set(sources),
       plex,
       tautulli,
+      seerr: true,
       cachedTautulli,
+    });
+    if (problem === null) expect(got).toBeNull();
+    else expect(got).toMatch(problem);
+  });
+});
+
+describe('sourceCoverageProblem: Seerr', () => {
+  it.each<[string, FieldSource[], boolean, RegExp | null]>([
+    ['seerr field, Seerr on', ['seerr'], true, null],
+    ['seerr field, Seerr off', ['seerr', 'arr'], false, /Seerr requests but Seerr is disabled/],
+    ['no seerr field, Seerr off', ['arr'], false, null],
+  ])('%s', (_case, sources, seerr, problem) => {
+    const got = sourceCoverageProblem({
+      sources: new Set(sources),
+      plex: true,
+      tautulli: true,
+      seerr,
+      cachedTautulli: true,
     });
     if (problem === null) expect(got).toBeNull();
     else expect(got).toMatch(problem);

@@ -156,7 +156,7 @@ function GroupEditor({
   );
 }
 
-const sources: FieldSource[] = ['watch', 'plex', 'tautulli', 'arr', 'media'];
+const sources: FieldSource[] = ['watch', 'plex', 'tautulli', 'arr', 'seerr', 'media'];
 
 function ConditionEditor({
   condition,
