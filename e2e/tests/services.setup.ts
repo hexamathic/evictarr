@@ -67,7 +67,9 @@ setup('connect the mock services and sync the library', async ({ page }) => {
 
   // Seerr requests: the requester column and the filter.
   await expect(page.getByRole('row', { name: /Breaking Bad.* carol \+1/ })).toBeVisible();
-  await page.getByRole('combobox', { name: 'Requested by' }).selectOption('Dave');
+  await page
+    .getByRole('combobox', { name: 'Requested by' })
+    .selectOption({ label: 'Requested by Dave' });
   await expect(page.getByRole('row', { name: /Tenet/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Breaking Bad/ })).toHaveCount(0);
   await page.getByRole('combobox', { name: 'Requested by' }).selectOption('');

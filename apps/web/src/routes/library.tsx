@@ -12,27 +12,21 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
 import { useFacets } from '@/hooks/lists';
 import { useHasSeerr } from '@/hooks/services';
+import {
+  ANY_REQUEST,
+  NOT_REQUESTED,
+  requestedByMatches,
+  requesterFilterValue,
+  requesterOf,
+} from '@/lib/requests';
 import { api } from '@/lib/api';
 import { formatBytes } from '@/lib/format';
-
-/** "Requested by" filter values besides a user name. */
-const NOT_REQUESTED = ':none';
-const ANY_REQUEST = ':any';
 
 const search = z.object({
   type: MediaType.optional().catch(undefined),
   status: MatchStatus.optional().catch(undefined),
   requestedBy: z.string().optional().catch(undefined),
 });
-
-/** Whether an item passes the "Requested by" filter. Items without Seerr data never do. */
-function requestedByMatches(m: MediaItemDto, filter: string | undefined): boolean {
-  if (!filter) return true;
-  if (m.requests === null) return false;
-  if (filter === NOT_REQUESTED) return m.requests.length === 0;
-  if (filter === ANY_REQUEST) return m.requests.length > 0;
-  return m.requests.some((r) => r.user === filter);
-}
 
 export const Route = createFileRoute('/library')({
   validateSearch: search,
@@ -46,6 +40,7 @@ function LibraryPage() {
   const hasSeerr = useHasSeerr();
   const { data: facets } = useFacets();
   const requesters = facets?.values['seerr.requestedBy'] ?? [];
+  const selectedUser = requesterOf(requestedBy);
 
   const {
     data = [],
@@ -146,16 +141,13 @@ function LibraryPage() {
             <option value={ANY_REQUEST}>Requested</option>
             <option value={NOT_REQUESTED}>Not requested</option>
             {/* Keep a filter from the URL selectable even if that user has no requests now. */}
-            {[
-              ...new Set([
-                ...requesters,
-                ...(requestedBy && !requestedBy.startsWith(':') ? [requestedBy] : []),
-              ]),
-            ].map((u) => (
-              <option key={u} value={u}>
-                Requested by {u}
-              </option>
-            ))}
+            {[...new Set([...requesters, ...(selectedUser !== null ? [selectedUser] : [])])].map(
+              (u) => (
+                <option key={u} value={requesterFilterValue(u)}>
+                  Requested by {u}
+                </option>
+              ),
+            )}
           </NativeSelect>
         )}
         {(['unmatched', 'ambiguous'] as const)
