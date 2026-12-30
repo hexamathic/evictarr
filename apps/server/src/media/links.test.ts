@@ -128,6 +128,19 @@ describe('mediaLinks', () => {
 });
 
 describe('mediaDtoContext', () => {
+  it('never stores an empty Plex machine id', () => {
+    const { db } = createTestContext();
+    const p = createService(db, {
+      type: 'plex',
+      name: 'Plex',
+      url: 'http://plex:32400',
+      apiKey: 'k',
+      enabled: true,
+    });
+    storePlexMachineId(db, p, '');
+    expect(mediaDtoContext(db).services.get(p.id)?.machineId).toBeNull();
+  });
+
   it('never puts a key, token or URL password into links', () => {
     const { db } = createTestContext();
     const secrets = ['radarr-secret-key', 'plex-secret-token', 'tautulli-secret-key', 'hunter2'];

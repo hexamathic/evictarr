@@ -23,6 +23,9 @@ import {
 
 const IdParams = z.object({ id: z.coerce.number().int() });
 
+/** Short, so saving a service never stalls on an unreachable Plex. */
+export const PLEX_IDENTITY_TIMEOUT_MS = 5_000;
+
 /**
  * Save Plex's machine identifier right after it is added or changed, so links into Plex Web work
  * before the first sync. Best effort: an unreachable server only means no Plex link yet (the sync
@@ -31,7 +34,11 @@ const IdParams = z.object({ id: z.coerce.number().int() });
 async function rememberPlexIdentity(db: AppContext['db'], row: ServiceRow): Promise<ServiceRow> {
   if (row.type !== 'plex' || !row.enabled) return row;
   try {
-    const info = await new PlexClient({ url: row.url, apiKey: row.apiKey }).serverInfo();
+    const info = await new PlexClient({
+      url: row.url,
+      apiKey: row.apiKey,
+      timeoutMs: PLEX_IDENTITY_TIMEOUT_MS,
+    }).serverInfo();
     storePlexMachineId(db, row, info.machineIdentifier);
   } catch {
     // Ignored, see above.

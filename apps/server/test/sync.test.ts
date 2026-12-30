@@ -143,6 +143,18 @@ describe('runSync', () => {
     });
   });
 
+  it("still syncs when Plex's server identity cannot be read", async () => {
+    addAllServices();
+    server.use(http.get(`${f.PLEX_URL}/`, () => new HttpResponse(null, { status: 500 })));
+    const stats = await runSync(ctx.db);
+    expect(stats).toMatchObject({ plexItems: 6, matched: 3 });
+    expect(stats.warnings).toContain(
+      'Plex "Plex": could not read its server identity, so links into Plex may be missing',
+    );
+    const plex = ctx.db.select().from(service).where(eq(service.type, 'plex')).get();
+    expect(plex?.settings).toBeNull();
+  });
+
   it('asks Tautulli to rebuild its stale library cache', async () => {
     // Tautulli's cached media info has no row for Breaking Bad (Plex re-keyed or added it after
     // the cache was built): only a refresh returns it. It used to look never watched.

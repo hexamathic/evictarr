@@ -127,7 +127,7 @@ export function plexMachineId(row: Pick<ServiceRow, 'settings'>): string | null 
 
 /** Remember Plex's machine identifier (only written when it changed; `updatedAt` is untouched). */
 export function storePlexMachineId(db: Db, row: ServiceRow, machineId: string): void {
-  if (plexMachineId(row) === machineId) return;
+  if (!machineId || plexMachineId(row) === machineId) return;
   db.update(service)
     .set({ settings: { ...(row.settings ?? {}), machineIdentifier: machineId } })
     .where(eq(service.id, row.id))

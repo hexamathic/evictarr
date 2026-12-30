@@ -34,11 +34,24 @@ const conn = (s: ServiceRow) => ({ url: s.url, apiKey: s.apiKey });
 type Progress = () => void;
 const noProgress: Progress = () => {};
 
-async function fetchPlex(db: Db, s: ServiceRow, progress: Progress): Promise<PlexSectionInput[]> {
+async function fetchPlex(
+  db: Db,
+  s: ServiceRow,
+  progress: Progress,
+  warnings: string[],
+): Promise<PlexSectionInput[]> {
   const client = new PlexClient(conn(s));
-  const [info, sections] = await Promise.all([client.serverInfo(), client.getSections()]);
-  // Links into Plex Web need it (media/links.ts).
-  storePlexMachineId(db, s, info.machineIdentifier);
+  // Best effort: the machine id is only used for links into Plex Web (media/links.ts), so a
+  // failure here must not abort the sync (which would also pause auto-delete).
+  const [info, sections] = await Promise.all([
+    client.serverInfo().catch(() => null),
+    client.getSections(),
+  ]);
+  if (info) storePlexMachineId(db, s, info.machineIdentifier);
+  else
+    warnings.push(
+      `Plex "${s.name}": could not read its server identity, so links into Plex may be missing`,
+    );
   return Promise.all(
     sections.map(async (sec) => {
       const items = await client.getSectionItems(sec.key);
@@ -161,7 +174,7 @@ export async function fetchAll(db: Db, progress: Progress = noProgress): Promise
     warnings.push('Tautulli is not configured: watch stats come from Plex only');
 
   const results = await Promise.allSettled([
-    Promise.all(plex.map((s) => fetchPlex(db, s, progress))).then((r) => r.flat()),
+    Promise.all(plex.map((s) => fetchPlex(db, s, progress, warnings))).then((r) => r.flat()),
     Promise.all(tautulli.map((s) => fetchTautulli(s, progress))),
     Promise.all(arrs.map((s) => fetchArr(s, progress))),
   ]);

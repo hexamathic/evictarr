@@ -135,7 +135,7 @@ export function ServiceDialog({
               id="svc-external-url"
               value={externalUrl}
               onChange={(e) => setExternalUrl(e.target.value)}
-              placeholder={type === 'plex' ? 'https://app.plex.tv' : url || d.url}
+              placeholder={type === 'plex' ? 'https://plex.example.com' : url || d.url}
             />
             <p className="text-xs text-muted-foreground">
               Address your browser uses to open this service, if different. Used only for links.
