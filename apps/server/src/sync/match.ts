@@ -62,8 +62,8 @@ export interface SeerrRequestFact {
 }
 
 /**
- * `facts.seerr`: the title's Seerr media entry (from any request, declined ones included, for the
- * clear after a delete) and its requests, oldest first (declined and failed ones left out).
+ * `facts.seerr`: the title's Seerr media entry (from any request, declined ones included; its
+ * TMDB id feeds the Seerr link) and its requests, oldest first (declined and failed ones left out).
  */
 export interface SeerrFacts {
   mediaId: number | null;
@@ -464,8 +464,8 @@ export function attachSeerrRequests(records: MediaRecord[], requests: SeerrReque
         ? (movies.get(m.tmdbId) ?? [])
         : ((m.tvdbId ? seriesTvdb.get(m.tvdbId) : undefined) ?? seriesTmdb.get(m.tmdbId) ?? []);
     if (candidates.length === 0) continue;
-    // Seerr has one media entry per title, whichever copy a request is for: every copy knows
-    // it, so deleting the copies one at a time still clears it once the last one goes.
+    // Seerr has one media entry per title, whichever copy a request is for, so every copy
+    // knows it (the request itself goes only to the copy it is for).
     for (const c of candidates) {
       const f = facts.get(c)!;
       // Requests are oldest first, so the newest request's media entry wins.
