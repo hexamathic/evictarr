@@ -1,6 +1,6 @@
 # Evictarr
 
-A self-hosted app in the style of the *arr apps that connects to Sonarr, Radarr, Tautulli and Plex and finds media that should be deleted. Optionally it reads who requested each title from Overseerr, Jellyseerr or Seerr.
+A self-hosted app in the style of the *arr apps that connects to Sonarr, Radarr, Tautulli and Plex and finds media that should be deleted. Optionally it reads who requested each title from Overseerr, Jellyseerr or Seerr, and after a delete asks Seerr to check availability (it never changes Seerr's data).
 
 > **Status:** early development (Phase 4 of [the plan](docs/PLAN.md)): service connections, library sync, rule-based lists with live preview, manual whitelist/delete through Sonarr/Radarr, per-list schedules, automatic deletion, Discord/webhook notifications and Seerr requests. Plex collections are coming next.
 
