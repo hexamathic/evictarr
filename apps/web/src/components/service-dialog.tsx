@@ -59,6 +59,7 @@ export function ServiceDialog({
   const d = defaults[type];
   const [name, setName] = useState(service?.name ?? serviceTypeLabels[type]);
   const [url, setUrl] = useState(service?.url ?? d.url);
+  const [externalUrl, setExternalUrl] = useState(service?.externalUrl ?? '');
   const [apiKey, setApiKey] = useState('');
   const [enabled, setEnabled] = useState(service?.enabled ?? true);
   const [result, setResult] = useState<ServiceTestResult | null>(null);
@@ -85,7 +86,10 @@ export function ServiceDialog({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     save.mutate(
-      { id: service?.id, input: { type, name, url, apiKey, enabled } },
+      {
+        id: service?.id,
+        input: { type, name, url, externalUrl: externalUrl.trim() || null, apiKey, enabled },
+      },
       {
         onSuccess: () => {
           toast.success(`${name} saved`);
@@ -124,6 +128,19 @@ export function ServiceDialog({
               placeholder={d.url}
               required
             />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="svc-external-url">External URL (optional)</Label>
+            <Input
+              id="svc-external-url"
+              value={externalUrl}
+              onChange={(e) => setExternalUrl(e.target.value)}
+              placeholder={type === 'plex' ? 'https://plex.example.com' : url || d.url}
+            />
+            <p className="text-xs text-muted-foreground">
+              Address your browser uses to open this service, if different. Used only for links.
+              {type === 'plex' && ' When empty, Plex links open in Plex Web on app.plex.tv.'}
+            </p>
           </div>
           <div className="grid gap-2">
             <Label htmlFor="svc-key">{d.keyLabel}</Label>

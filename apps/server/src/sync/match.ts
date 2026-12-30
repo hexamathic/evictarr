@@ -134,6 +134,7 @@ export function normaliseArr(input: ArrInstanceInput): ArrCandidate[] {
               ? (input.qualityProfiles?.get(m.qualityProfileId) ?? null)
               : null,
           rating: ratings?.imdb?.value ?? ratings?.tmdb?.value ?? null,
+          titleSlug: m.titleSlug ?? null,
         },
       } satisfies ArrCandidate;
     });
@@ -165,6 +166,7 @@ export function normaliseArr(input: ArrInstanceInput): ArrCandidate[] {
       rating: s.ratings?.value ?? null,
       episodeFileCount: s.statistics?.episodeFileCount ?? null,
       episodeCount: s.statistics?.episodeCount ?? null,
+      titleSlug: s.titleSlug ?? null,
     },
   }));
 }

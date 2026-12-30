@@ -25,7 +25,7 @@ import {
 import { DataTable, nullsLast } from '@/components/data-table';
 import { ExplainView } from '@/components/explain-view';
 import { DeleteDialog, WhitelistDialog } from '@/components/list-actions';
-import { addedColumn, mediaColumns } from '@/components/media-columns';
+import { addedColumn, linksColumn, mediaColumns } from '@/components/media-columns';
 import { PageHeader } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -147,6 +147,7 @@ function ListDetailPage() {
           </Button>
         ),
       },
+      linksColumn<ListItemDto>((r) => r.media),
     ],
     [status, autoState],
   );

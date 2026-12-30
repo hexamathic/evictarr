@@ -17,7 +17,7 @@ import type { AppContext } from '../context.js';
 import { exclusion, listItem, mediaItem } from '../db/schema.js';
 import { deleteMediaItems } from '../actions/delete.js';
 import { resetTimers, unwhitelistItems, whitelistItems } from '../actions/whitelist.js';
-import { evaluateList, previewList, serviceNames } from '../lists/evaluate-list.js';
+import { evaluateList, previewList } from '../lists/evaluate-list.js';
 import {
   allLists,
   createList,
@@ -27,6 +27,7 @@ import {
   toListDto,
   updateList,
 } from '../lists/list-repo.js';
+import { mediaDtoContext } from '../media/context.js';
 import { toMediaDto, toRuleSubject } from '../media/subject.js';
 import { scheduleProblem } from '../lists/schedule.js';
 import { notifyDeletedPerMode } from '../notifications/events.js';
@@ -156,7 +157,7 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
         )
           exByMedia.set(e.mediaItemId, e);
       }
-      const names = serviceNames(db);
+      const dtoCtx = mediaDtoContext(db);
       return rows.map(({ item, media }) => {
         const ex = item.status === 'whitelisted' ? exByMedia.get(media.id) : undefined;
         return {
@@ -168,7 +169,7 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
           exclusion: ex
             ? { global: ex.listId === null, reason: ex.reason, expiresAt: ex.expiresAt }
             : null,
-          media: toMediaDto(media, names),
+          media: toMediaDto(media, dtoCtx),
         };
       });
     },

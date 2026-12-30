@@ -42,6 +42,7 @@ const item = (i: number, over: Partial<MediaItemDto> = {}): MediaItemDto => ({
   arrAddedAt: null,
   matchStatus: 'matched',
   lastSyncedAt: '2026-01-01T00:00:00Z',
+  links: [],
   ...over,
 });
 
@@ -83,5 +84,25 @@ describe('MediaTable', () => {
   it('shows Never for unwatched items', () => {
     render(<MediaTable items={[item(1)]} />);
     expect(within(dataRows()[0]!).getAllByText('Never').length).toBeGreaterThan(0);
+  });
+
+  it('opens an item in its services from the row menu, and has no menu without links', async () => {
+    const links = [
+      { service: 'radarr', label: 'Radarr 4K', url: 'http://radarr.lan/movie/1' },
+      { service: 'plex', label: 'Plex', url: 'https://app.plex.tv/desktop#!/server/m/details' },
+    ] as const;
+    render(<MediaTable items={[item(1, { links: [...links] }), item(2)]} />);
+    expect(screen.queryByRole('button', { name: 'Open Movie 0002 in…' })).toBeNull();
+
+    const trigger = screen.getByRole('button', { name: 'Open Movie 0001 in…' });
+    await act(async () => fireEvent.keyDown(trigger, { key: 'Enter' }));
+    const items = screen.getAllByRole('menuitem');
+    expect(items.map((a) => [a.textContent, a.getAttribute('href')])).toEqual(
+      links.map((l) => [l.label, l.url]),
+    );
+    for (const a of items) {
+      expect(a.getAttribute('target')).toBe('_blank');
+      expect(a.getAttribute('rel')).toBe('noreferrer');
+    }
   });
 });

@@ -91,6 +91,7 @@ describe('matchMedia', () => {
       genres: ['Action', 'Science Fiction'],
       rating: 8.8,
       monitored: true,
+      titleSlug: '27205',
     });
   });
 
@@ -146,6 +147,7 @@ describe('matchMedia', () => {
       tautulliPlayCount: 41,
       facts: expect.objectContaining({
         tags: ['family'],
+        titleSlug: 'breaking-bad',
         status: 'ended',
         watchedEpisodeCount: 40,
         episodeCount: 62,

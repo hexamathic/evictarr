@@ -11,6 +11,8 @@ export const service = sqliteTable('service', {
   type: text('type', { enum: ['sonarr', 'radarr', 'tautulli', 'plex'] }).notNull(),
   name: text('name').notNull(),
   url: text('url').notNull(),
+  /** Address the browser uses for links out, when it differs from `url` (null = use `url`). */
+  externalUrl: text('external_url'),
   apiKey: text('api_key').notNull(),
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
   settings: text('settings', { mode: 'json' }).$type<Record<string, unknown>>(),

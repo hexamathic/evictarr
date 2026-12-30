@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { http, HttpResponse } from 'msw';
 import { buildApp, type App } from '../src/app.js';
 import type { AppContext } from '../src/context.js';
 import { service } from '../src/db/schema.js';
@@ -56,6 +58,39 @@ describe('services API', () => {
     });
     expect(res.statusCode).toBe(400);
     expect(res.json().error).toBe('ValidationError');
+  });
+
+  it('stores an optional external URL, kept when an update leaves it out', async () => {
+    const created = await app.inject({ method: 'POST', url: '/api/services', payload: sonarr });
+    expect(created.json().externalUrl).toBeNull();
+    const id = created.json().id;
+    const put = (payload: object) =>
+      app.inject({ method: 'PUT', url: `/api/services/${id}`, payload: { ...sonarr, ...payload } });
+
+    const set = await put({ externalUrl: 'https://sonarr.example.com/' });
+    expect(set.json().externalUrl).toBe('https://sonarr.example.com');
+    expect((await put({})).json().externalUrl).toBe('https://sonarr.example.com');
+    expect((await put({ externalUrl: 'nope' })).statusCode).toBe(400);
+    expect((await put({ externalUrl: 'https://u:p@sonarr.example.com' })).statusCode).toBe(400);
+    expect((await put({ externalUrl: '' })).json().externalUrl).toBeNull();
+  });
+
+  it("saves Plex's machine identifier on create, and saves anyway when Plex is unreachable", async () => {
+    const plex = { type: 'plex', name: 'Plex', url: f.PLEX_URL, apiKey: f.PLEX_TOKEN };
+    const created = await app.inject({ method: 'POST', url: '/api/services', payload: plex });
+    expect(created.statusCode).toBe(201);
+    const row = () => ctx.db.select().from(service).where(eq(service.id, created.json().id)).get();
+    expect(row()?.settings).toEqual({ machineIdentifier: 'abc123machine' });
+    expect(created.body).not.toContain('abc123machine');
+
+    server.use(http.get(`${f.PLEX_URL}/`, () => new HttpResponse(null, { status: 500 })));
+    const updated = await app.inject({
+      method: 'PUT',
+      url: `/api/services/${created.json().id}`,
+      payload: { ...plex, name: 'Plex 2', apiKey: '' },
+    });
+    expect(updated.statusCode).toBe(200);
+    expect(row()?.settings).toEqual({ machineIdentifier: 'abc123machine' });
   });
 
   it('keeps the stored key when updating with an empty key', async () => {

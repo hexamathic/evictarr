@@ -43,6 +43,7 @@ export function toServiceDto(row: ServiceRow): ServiceDto {
     name: row.name,
     // Rows saved before user:pass@ URLs were rejected may still contain a password.
     url: stripUserinfo(row.url),
+    externalUrl: row.externalUrl ? stripUserinfo(row.externalUrl) : null,
     apiKeyMasked: maskSecret(row.apiKey),
     enabled: row.enabled,
     createdAt: row.createdAt,
@@ -83,7 +84,11 @@ export function createService(db: Db, input: ServiceInput): ServiceRow {
   }
   return db
     .insert(service)
-    .values({ ...input, url: normaliseUrl(input.url) })
+    .values({
+      ...input,
+      url: normaliseUrl(input.url),
+      externalUrl: input.externalUrl ? normaliseUrl(input.externalUrl) : null,
+    })
     .returning()
     .get();
 }
@@ -98,6 +103,12 @@ export function updateService(db: Db, id: number, input: ServiceUpdate): Service
     .set({
       name: input.name,
       url: normaliseUrl(input.url),
+      externalUrl:
+        input.externalUrl === undefined
+          ? current.externalUrl
+          : input.externalUrl
+            ? normaliseUrl(input.externalUrl)
+            : null,
       enabled: input.enabled,
       // Empty key = keep the stored key (the UI only ever sees a masked value).
       apiKey: input.apiKey ? input.apiKey : current.apiKey,
@@ -106,6 +117,21 @@ export function updateService(db: Db, id: number, input: ServiceUpdate): Service
     .where(eq(service.id, id))
     .returning()
     .get();
+}
+
+/** Plex's machine identifier, which links into Plex Web need. Null until a test or sync saw it. */
+export function plexMachineId(row: Pick<ServiceRow, 'settings'>): string | null {
+  const id = row.settings?.machineIdentifier;
+  return typeof id === 'string' && id ? id : null;
+}
+
+/** Remember Plex's machine identifier (only written when it changed; `updatedAt` is untouched). */
+export function storePlexMachineId(db: Db, row: ServiceRow, machineId: string): void {
+  if (!machineId || plexMachineId(row) === machineId) return;
+  db.update(service)
+    .set({ settings: { ...(row.settings ?? {}), machineIdentifier: machineId } })
+    .where(eq(service.id, row.id))
+    .run();
 }
 
 export function deleteService(db: Db, id: number): void {

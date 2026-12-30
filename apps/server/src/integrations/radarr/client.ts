@@ -4,6 +4,8 @@ import { ArrClient, type ServiceConnection } from '../arr/client.js';
 export const RadarrMovie = z.looseObject({
   id: z.number(),
   title: z.string(),
+  /** The UI routes by it: /series/<slug> (Sonarr), /movie/<slug> (Radarr, usually the TMDB id). */
+  titleSlug: z.string().optional(),
   year: z.number().optional(),
   tmdbId: z.number().optional(),
   imdbId: z.string().optional(),

@@ -2,6 +2,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import type { MediaItemDto } from '@evictarr/shared';
 import { nullsLast } from '@/components/data-table';
 import { MatchBadge } from '@/components/match-badge';
+import { MediaLinks } from '@/components/media-links';
 import { Poster } from '@/components/poster';
 import { formatBytes, formatDateTime, formatRelative } from '@/lib/format';
 
@@ -84,6 +85,20 @@ export function addedColumn<T>(get: (row: T) => MediaItemDto): ColumnDef<T> {
     cell: ({ row }) => {
       const v = added(get(row.original));
       return <span title={formatDateTime(v)}>{formatRelative(v)}</span>;
+    },
+  };
+}
+
+/** Per-row "Open in…" menu (links out to the services). */
+export function linksColumn<T>(get: (row: T) => MediaItemDto): ColumnDef<T> {
+  return {
+    id: 'links',
+    header: '',
+    size: 40,
+    enableSorting: false,
+    cell: ({ row }) => {
+      const m = get(row.original);
+      return <MediaLinks title={m.title} links={m.links} />;
     },
   };
 }

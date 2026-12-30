@@ -47,6 +47,17 @@ test('build a list with the rule builder and a live preview', async () => {
   const explain = page.getByRole('dialog');
   await expect(explain).toContainText('Size on disk');
   await explain.press('Escape');
+
+  // Links out to the item in its services, opened in a new tab.
+  await row(inception).getByRole('button', { name: 'Open Inception in…' }).first().click();
+  const radarr = page.getByRole('menuitem', { name: 'Radarr', exact: true });
+  await expect(radarr).toHaveAttribute('href', `${mockUrl.radarr}/movie/27205`);
+  await expect(radarr).toHaveAttribute('target', '_blank');
+  await expect(page.getByRole('menuitem', { name: 'Plex' })).toHaveAttribute(
+    'href',
+    /^https:\/\/app\.plex\.tv\/desktop#!\/server\/abc123machine\/details\?key=%2Flibrary%2Fmetadata%2F\d+$/,
+  );
+  await page.keyboard.press('Escape');
 });
 
 test('whitelist an item on every list, then remove it from the whitelist', async () => {

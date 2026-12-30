@@ -8,18 +8,43 @@ import {
   ServiceUpdate,
 } from '@evictarr/shared';
 import type { AppContext } from '../context.js';
-import { testConnection } from '../integrations/index.js';
+import { PlexClient, testConnection } from '../integrations/index.js';
 import {
   canReuseStoredKey,
   createService,
   deleteService,
   getService,
   listServices,
+  storePlexMachineId,
   toServiceDto,
+  type ServiceRow,
   updateService,
 } from '../services/service-repo.js';
 
 const IdParams = z.object({ id: z.coerce.number().int() });
+
+/** Short, so saving a service never stalls on an unreachable Plex. */
+export const PLEX_IDENTITY_TIMEOUT_MS = 5_000;
+
+/**
+ * Save Plex's machine identifier right after it is added or changed, so links into Plex Web work
+ * before the first sync. Best effort: an unreachable server only means no Plex link yet (the sync
+ * stores it too), and saving the service must not depend on it.
+ */
+async function rememberPlexIdentity(db: AppContext['db'], row: ServiceRow): Promise<ServiceRow> {
+  if (row.type !== 'plex' || !row.enabled) return row;
+  try {
+    const info = await new PlexClient({
+      url: row.url,
+      apiKey: row.apiKey,
+      timeoutMs: PLEX_IDENTITY_TIMEOUT_MS,
+    }).serverInfo();
+    storePlexMachineId(db, row, info.machineIdentifier);
+  } catch {
+    // Ignored, see above.
+  }
+  return row;
+}
 
 export const serviceRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app, { ctx }) => {
   const { db } = ctx;
@@ -31,13 +56,17 @@ export const serviceRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (
   app.post(
     '/services',
     { schema: { body: ServiceInput, response: { 201: ServiceDto } } },
-    async (req, reply) => reply.code(201).send(toServiceDto(createService(db, req.body))),
+    async (req, reply) => {
+      const row = await rememberPlexIdentity(db, createService(db, req.body));
+      return reply.code(201).send(toServiceDto(row));
+    },
   );
 
   app.put(
     '/services/:id',
     { schema: { params: IdParams, body: ServiceUpdate, response: { 200: ServiceDto } } },
-    async (req) => toServiceDto(updateService(db, req.params.id, req.body)),
+    async (req) =>
+      toServiceDto(await rememberPlexIdentity(db, updateService(db, req.params.id, req.body))),
   );
 
   app.delete('/services/:id', { schema: { params: IdParams } }, async (req, reply) => {

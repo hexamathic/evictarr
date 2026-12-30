@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { eq } from 'drizzle-orm';
 import { buildApp } from '../src/app.js';
 import type { AppContext } from '../src/context.js';
-import { actionLog, jobRun, mediaItem } from '../src/db/schema.js';
+import { actionLog, jobRun, mediaItem, service } from '../src/db/schema.js';
 import { createService } from '../src/services/service-repo.js';
 import { cacheNeedsResync, runSync, tautulliGaps, upsertMedia } from '../src/sync/sync-job.js';
 import {
@@ -132,6 +132,27 @@ describe('runSync', () => {
       tautulliPlayCount: 3,
       matchStatus: 'matched',
     });
+  });
+
+  it("stores Plex's machine identifier for links", async () => {
+    addAllServices();
+    await runSync(ctx.db);
+    const plex = ctx.db.select().from(service).where(eq(service.type, 'plex')).get();
+    expect(plex?.settings).toEqual({
+      machineIdentifier: f.plexServerRoot.MediaContainer.machineIdentifier,
+    });
+  });
+
+  it("still syncs when Plex's server identity cannot be read", async () => {
+    addAllServices();
+    server.use(http.get(`${f.PLEX_URL}/`, () => new HttpResponse(null, { status: 500 })));
+    const stats = await runSync(ctx.db);
+    expect(stats).toMatchObject({ plexItems: 6, matched: 3 });
+    expect(stats.warnings).toContain(
+      'Plex "Plex": could not read its server identity, so links into Plex may be missing',
+    );
+    const plex = ctx.db.select().from(service).where(eq(service.type, 'plex')).get();
+    expect(plex?.settings).toBeNull();
   });
 
   it('asks Tautulli to rebuild its stale library cache', async () => {
@@ -578,7 +599,23 @@ describe('media, jobs and settings API', () => {
       lastWatchedAt: '2024-06-15T21:00:00.000Z', // Tautulli is more recent than Plex here
       playCount: 3,
       hasPoster: true,
+      links: [
+        { service: 'radarr', label: 'Radarr', url: `${f.RADARR_URL}/movie/27205` },
+        {
+          service: 'plex',
+          label: 'Plex',
+          url: 'https://app.plex.tv/desktop#!/server/abc123machine/details?key=%2Flibrary%2Fmetadata%2F101',
+        },
+        {
+          service: 'tautulli',
+          label: 'Tautulli',
+          url: `${f.TAUTULLI_URL}/info?rating_key=101&source=history`,
+        },
+      ],
     });
+    expect(JSON.stringify(media)).not.toMatch(
+      new RegExp([f.PLEX_TOKEN, f.TAUTULLI_KEY, f.RADARR_KEY, f.SONARR_KEY].join('|')),
+    );
 
     const unmatched = (await app.inject('/api/media?status=unmatched')).json();
     expect(unmatched.map((m: { title: string }) => m.title).sort()).toEqual([

@@ -1,9 +1,9 @@
 import type { MediaItemDto } from '@evictarr/shared';
 import { DataTable } from '@/components/data-table';
-import { addedColumn, mediaColumns } from '@/components/media-columns';
+import { addedColumn, linksColumn, mediaColumns } from '@/components/media-columns';
 
 const identity = (m: MediaItemDto) => m;
-const columns = [...mediaColumns(identity), addedColumn(identity)];
+const columns = [...mediaColumns(identity), addedColumn(identity), linksColumn(identity)];
 
 export function MediaTable({ items, empty }: { items: MediaItemDto[]; empty?: React.ReactNode }) {
   return (
