@@ -25,10 +25,21 @@ const url = z
     'Remove the user name and password from the URL',
   );
 
+/** Optional link address: empty or null means "use the connection URL". */
+const externalUrl = z
+  .union([z.literal(''), url])
+  .nullable()
+  .optional();
+
 export const ServiceInput = z.object({
   type: ServiceType,
   name: z.string().trim().min(1).max(100),
   url,
+  /**
+   * Address the browser uses to open this service, if different from `url`. Only used for links,
+   * never for requests. On update, leaving it out keeps the stored value.
+   */
+  externalUrl,
   apiKey: z.string().trim().min(1, 'API key or token is required'),
   enabled: z.boolean().default(true),
 });
@@ -54,6 +65,7 @@ export const ServiceDto = z.object({
   type: ServiceType,
   name: z.string(),
   url: z.string(),
+  externalUrl: z.string().nullable(),
   /** Masked, e.g. "••••abcd". */
   apiKeyMasked: z.string(),
   enabled: z.boolean(),

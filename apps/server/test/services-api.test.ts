@@ -58,6 +58,21 @@ describe('services API', () => {
     expect(res.json().error).toBe('ValidationError');
   });
 
+  it('stores an optional external URL, kept when an update leaves it out', async () => {
+    const created = await app.inject({ method: 'POST', url: '/api/services', payload: sonarr });
+    expect(created.json().externalUrl).toBeNull();
+    const id = created.json().id;
+    const put = (payload: object) =>
+      app.inject({ method: 'PUT', url: `/api/services/${id}`, payload: { ...sonarr, ...payload } });
+
+    const set = await put({ externalUrl: 'https://sonarr.example.com/' });
+    expect(set.json().externalUrl).toBe('https://sonarr.example.com');
+    expect((await put({})).json().externalUrl).toBe('https://sonarr.example.com');
+    expect((await put({ externalUrl: 'nope' })).statusCode).toBe(400);
+    expect((await put({ externalUrl: 'https://u:p@sonarr.example.com' })).statusCode).toBe(400);
+    expect((await put({ externalUrl: '' })).json().externalUrl).toBeNull();
+  });
+
   it('keeps the stored key when updating with an empty key', async () => {
     const { id } = (
       await app.inject({ method: 'POST', url: '/api/services', payload: sonarr })
