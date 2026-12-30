@@ -240,6 +240,36 @@ describe('clearing Seerr after a delete', () => {
     ]);
   });
 
+  it('gives up when GET works but DELETE never gets an answer', async () => {
+    setSettings(ctx.db, { 'deletion.dryRun': false, 'deletion.maxGbPerRun': 1000 });
+    server.use(
+      http.delete(
+        `${f.SEERR_URL}/api/v1/media/:id`,
+        logged(() => HttpResponse.json({}, { status: 503 })),
+      ),
+    );
+    const res = await del(
+      media('Tenet', services.radarr.id).id,
+      media('The Matrix', services.radarr.id).id,
+      media('Breaking Bad', services.sonarr.id).id,
+    );
+    // GET + DELETE for the first two; Breaking Bad is not sent to Seerr at all.
+    expect(seerrCalls().map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual([
+      'GET /api/v1/movie/577922',
+      'DELETE /api/v1/media/13',
+      'GET /api/v1/movie/603',
+      'DELETE /api/v1/media/12',
+    ]);
+    expect(clears().map((c) => c.details?.error)).toEqual([
+      'Seerr returned HTTP 503',
+      'Seerr returned HTTP 503',
+      'Seerr unreachable, not tried',
+    ]);
+    expect(res.warnings.at(-1)).toBe(
+      'Seerr did not answer 2 times in a row, so 1 more deleted title(s) were not cleared from it',
+    );
+  });
+
   it('a clear answer from Seerr resets the failure count', async () => {
     setSettings(ctx.db, { 'deletion.dryRun': false, 'deletion.maxGbPerRun': 1000 });
     server.use(

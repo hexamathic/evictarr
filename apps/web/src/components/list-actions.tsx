@@ -296,8 +296,8 @@ export function ResultList({ result }: { result: ListItemActionResult }) {
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <ul className="grid gap-1">
-            {result.warnings.map((w) => (
-              <li key={w}>{w}</li>
+            {result.warnings.map((w, i) => (
+              <li key={`${i}-${w}`}>{w}</li>
             ))}
           </ul>
         </div>

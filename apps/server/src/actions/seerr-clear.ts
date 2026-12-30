@@ -133,18 +133,23 @@ export async function clearDeletedFromSeerr(
           continue;
         }
         const current = await client.getMediaId(row.type, ids.tmdbId);
-        unanswered = 0;
+        // The count is reset only when an item is finished with an answer from Seerr: a GET
+        // that works followed by a DELETE that never gets one (e.g. a proxy blocking DELETE)
+        // must still count as unanswered.
         if (current === null) {
+          unanswered = 0;
           log(false, { skipped: true, error: 'Seerr no longer has an entry for it' });
           continue;
         }
         if (current !== ids.mediaId) {
+          unanswered = 0;
           const error = `Seerr's entry for TMDB ${ids.tmdbId} is now media ${current}, not ${ids.mediaId}; not cleared (run a sync first)`;
           log(false, { skipped: true, error });
           warnings.push(`"${label}" was deleted, but not cleared from Seerr: ${error}`);
           continue;
         }
         await client.deleteMedia(ids.mediaId);
+        unanswered = 0;
         log(true, { request: `DELETE /api/v1/media/${ids.mediaId}` });
       } catch (err) {
         // IntegrationError messages never contain keys.
