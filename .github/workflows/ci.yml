@@ -65,9 +65,14 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}
+          # Image tags keep the git tag's "v" (v1.2.3, v1.2, v1.2.3-rc.1) via
+          # prefix=, which unlike a "v" in pattern also applies to pre-releases.
+          # latest follows stable semver tags only (flavor latest=auto), never
+          # branch pushes. priority=910 makes the full version the version
+          # output and VERSION build arg.
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{version}},prefix=v,priority=910
+            type=semver,pattern={{major}}.{{minor}},prefix=v
             type=ref,event=branch
             type=sha
       - if: startsWith(github.ref, 'refs/tags/v')
