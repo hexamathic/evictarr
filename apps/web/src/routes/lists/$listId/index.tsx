@@ -25,7 +25,7 @@ import {
 import { DataTable, nullsLast } from '@/components/data-table';
 import { ExplainView } from '@/components/explain-view';
 import { DeleteDialog, WhitelistDialog } from '@/components/list-actions';
-import { mediaColumns } from '@/components/media-columns';
+import { addedColumn, mediaColumns } from '@/components/media-columns';
 import { PageHeader } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -93,6 +93,7 @@ function ListDetailPage() {
   const columns = useMemo<ColumnDef<ListItemDto>[]>(
     () => [
       ...mediaColumns<ListItemDto>((r) => r.media),
+      addedColumn<ListItemDto>((r) => r.media),
       status === 'active'
         ? {
             id: 'deleteAt',

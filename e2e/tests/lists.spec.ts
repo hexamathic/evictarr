@@ -38,6 +38,8 @@ test('build a list with the rule builder and a live preview', async () => {
   await expect(page.getByRole('heading', { name: 'Big movies' })).toBeVisible();
   listUrl = new URL(page.url()).pathname;
   await expect(row(inception)).toBeVisible();
+  // Same media columns as the preview, including when the item was added (not when it joined the list).
+  await expect(page.getByRole('columnheader', { name: 'Added' })).toBeVisible();
   await expect(row(/The Matrix/)).toHaveCount(0);
 
   // Explain why an item matched.
