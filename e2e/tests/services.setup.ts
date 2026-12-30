@@ -29,7 +29,7 @@ setup('connect the mock services and sync the library', async ({ page }) => {
   // A wrong key is reported in the dialog and nothing is saved.
   await page.getByRole('button', { name: 'Add Sonarr' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('URL').fill(mockUrl.sonarr);
+  await dialog.getByLabel('URL', { exact: true }).fill(mockUrl.sonarr);
   await dialog.getByLabel('API key').fill('wrong-key');
   await dialog.getByRole('button', { name: 'Test' }).click();
   await expect(dialog.getByRole('status')).toContainText(/401|unauthori[sz]ed|API key/i);
@@ -40,7 +40,7 @@ setup('connect the mock services and sync the library', async ({ page }) => {
     await page.getByRole('button', { name: s.add }).click();
     const d = page.getByRole('dialog');
     await d.getByLabel('Name').fill(s.name);
-    await d.getByLabel('URL').fill(s.url);
+    await d.getByLabel('URL', { exact: true }).fill(s.url);
     await d.getByLabel(s.add === 'Add Plex' ? 'Plex token' : 'API key').fill(s.key);
     await d.getByRole('button', { name: 'Test' }).click();
     await expect(d.getByRole('status')).toContainText(s.ok);

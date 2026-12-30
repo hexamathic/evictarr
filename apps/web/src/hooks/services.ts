@@ -23,6 +23,7 @@ export function useSaveService() {
         : api.put<ServiceDto>(`/services/${v.id}`, {
             name: v.input.name,
             url: v.input.url,
+            externalUrl: v.input.externalUrl,
             apiKey: v.input.apiKey,
             enabled: v.input.enabled,
           } satisfies ServiceUpdate),
