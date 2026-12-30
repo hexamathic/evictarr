@@ -1,9 +1,18 @@
 import type { ColumnDef } from '@tanstack/react-table';
+import { MoreHorizontal, ShieldCheck, ShieldOff, Trash2 } from 'lucide-react';
 import type { MediaItemDto } from '@evictarr/shared';
 import { nullsLast } from '@/components/data-table';
 import { MatchBadge } from '@/components/match-badge';
 import { MediaLinks } from '@/components/media-links';
 import { Poster } from '@/components/poster';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { formatBytes, formatDateTime, formatRelative } from '@/lib/format';
 
 /** Media columns for any row type that carries a MediaItemDto. */
@@ -37,6 +46,7 @@ export function mediaColumns<T>(get: (row: T) => MediaItemDto): ColumnDef<T>[] {
               {m.plexLibraryTitle && <span>· {m.plexLibraryTitle}</span>}
               {m.arrServiceName && <span>· {m.arrServiceName}</span>}
               <MatchBadge status={m.matchStatus} />
+              <WhitelistBadge item={m} />
             </div>
           </div>
         );
@@ -133,6 +143,78 @@ export function linksColumn<T>(get: (row: T) => MediaItemDto): ColumnDef<T> {
     cell: ({ row }) => {
       const m = get(row.original);
       return <MediaLinks title={m.title} links={m.links} />;
+    },
+  };
+}
+
+/** "Whitelisted" (every list, expiry and reason in the tooltip) or "Whitelisted on N lists". */
+export function WhitelistBadge({ item }: { item: MediaItemDto }) {
+  const w = item.whitelist;
+  if (!w) return null;
+  if (w.global) {
+    const tooltip = [
+      'Whitelisted on every list',
+      w.global.expiresAt ? `until ${formatDateTime(w.global.expiresAt)}` : null,
+      w.global.reason,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return (
+      <Badge variant="success" title={tooltip}>
+        <ShieldCheck /> Whitelisted
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="outline" title="Whitelisted on some lists only">
+      <ShieldCheck /> Whitelisted on {w.lists} list{w.lists === 1 ? '' : 's'}
+    </Badge>
+  );
+}
+
+export type MediaRowAction = 'delete' | 'whitelist' | 'unwhitelist';
+
+/** Per-row actions menu (Library): delete, whitelist or lift a global whitelist. */
+export function actionsColumn<T>(
+  get: (row: T) => MediaItemDto,
+  onAction: (action: MediaRowAction, item: MediaItemDto) => void,
+): ColumnDef<T> {
+  return {
+    id: 'actions',
+    header: '',
+    size: 40,
+    enableSorting: false,
+    cell: ({ row }) => {
+      const m = get(row.original);
+      return (
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8 text-muted-foreground"
+              aria-label={`Actions for ${m.title}`}
+              title="Actions"
+            >
+              <MoreHorizontal />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => onAction('delete', m)}>
+              <Trash2 /> Delete…
+            </DropdownMenuItem>
+            {m.whitelist?.global ? (
+              <DropdownMenuItem onSelect={() => onAction('unwhitelist', m)}>
+                <ShieldOff /> Remove from whitelist
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem onSelect={() => onAction('whitelist', m)}>
+                <ShieldCheck /> Whitelist…
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      );
     },
   };
 }
