@@ -25,7 +25,7 @@ import {
 import { DataTable, nullsLast } from '@/components/data-table';
 import { ExplainView } from '@/components/explain-view';
 import { DeleteDialog, WhitelistDialog } from '@/components/list-actions';
-import { addedColumn, linksColumn, mediaColumns } from '@/components/media-columns';
+import { addedColumn, linksColumn, mediaColumns, requestsColumn } from '@/components/media-columns';
 import { PageHeader } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,6 +38,7 @@ import {
   useListItems,
 } from '@/hooks/lists';
 import { useJobs } from '@/hooks/jobs';
+import { useHasSeerr } from '@/hooks/services';
 import { useSettings } from '@/hooks/settings';
 import { api } from '@/lib/api';
 import { formatBytes, formatDateTime, formatRelative } from '@/lib/format';
@@ -79,6 +80,7 @@ function ListDetailPage() {
   const selected = useMemo(() => items.filter((i) => selection[String(i.id)]), [items, selection]);
   const { data: jobs } = useJobs();
   const { data: settings } = useSettings();
+  const hasSeerr = useHasSeerr();
   const autoJob = jobs?.find((j) => j.job === 'auto-delete');
   const autoState: AutoState =
     !list?.actionConfig.autoDelete || !list.enabled
@@ -94,6 +96,7 @@ function ListDetailPage() {
     () => [
       ...mediaColumns<ListItemDto>((r) => r.media),
       addedColumn<ListItemDto>((r) => r.media),
+      ...(hasSeerr ? [requestsColumn<ListItemDto>((r) => r.media)] : []),
       status === 'active'
         ? {
             id: 'deleteAt',
@@ -149,7 +152,7 @@ function ListDetailPage() {
       },
       linksColumn<ListItemDto>((r) => r.media),
     ],
-    [status, autoState],
+    [status, autoState, hasSeerr],
   );
 
   const report = (r: ListItemActionResult, verb: string) => {

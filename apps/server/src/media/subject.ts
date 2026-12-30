@@ -111,6 +111,7 @@ export function toMediaDto(row: Row, ctx: MediaDtoContext): MediaItemDto {
     arrAddedAt: row.arrAddedAt,
     matchStatus: row.matchStatus,
     lastSyncedAt: row.lastSyncedAt,
+    requests: seerrRequestsOf(row.facts),
     links: mediaLinks(row, ctx),
   };
 }
