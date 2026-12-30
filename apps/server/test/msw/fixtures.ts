@@ -11,6 +11,14 @@
  * - Breaking Bad: Plex + Tautulli + Sonarr by tvdb.
  * - Unknown Show: Plex only -> unmatched.
  * - The Wire: Sonarr with files, not in Plex -> arr_only. "Upcoming Show" has no files -> ignored.
+ *
+ * Seerr requests (seerrRequests):
+ * - Inception: requested by Alice (Radarr) and in 4K by Bob (Radarr 4K, told apart by is4k and
+ *   externalServiceId/externalServiceId4k).
+ * - Breaking Bad: requested twice (Carol, then Alice for a later season), matched by tvdb.
+ * - The Matrix: Bob's request was declined -> no requests, but the Seerr media id is known.
+ * - Tenet: requested by Dave (arr_only item).
+ * - A request for a title that is not in the library is ignored.
  */
 
 export const PLEX_URL = 'http://plex.test:32400';
@@ -23,6 +31,8 @@ export const RADARR_URL = 'http://radarr.test:7878';
 export const RADARR_KEY = 'radarr-key-0001';
 export const RADARR4K_URL = 'http://radarr4k.test:7879';
 export const RADARR4K_KEY = 'radarr4k-key-0001';
+export const SEERR_URL = 'http://seerr.test:5055';
+export const SEERR_KEY = 'seerr-key-0001';
 
 const ts = (iso: string) => Math.floor(Date.parse(iso) / 1000);
 
@@ -371,4 +381,144 @@ export const arrTags = [
 export const arrQualityProfiles = [
   { id: 1, name: 'HD-1080p' },
   { id: 4, name: 'Ultra-HD' },
+];
+
+/**
+ * Seerr users as the request API returns them. The email and token prove that only names are
+ * ever kept.
+ */
+const seerrUser = (id: number, displayName: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  displayName,
+  email: `${displayName.toLowerCase()}@example.test`,
+  plexToken: `user-plex-token-${id}`,
+  userType: 1,
+  permissions: 32,
+  avatar: '/avatar.png',
+  createdAt: '2020-01-01T00:00:00.000Z',
+  updatedAt: '2020-01-01T00:00:00.000Z',
+  requestCount: 1,
+  ...extra,
+});
+
+const seerrMedia = (m: {
+  id: number;
+  mediaType: 'movie' | 'tv';
+  tmdbId: number;
+  tvdbId?: number | null;
+  externalServiceId?: number | null;
+  externalServiceId4k?: number | null;
+  ratingKey?: string | null;
+}) => ({
+  tvdbId: null,
+  externalServiceId: null,
+  externalServiceId4k: null,
+  ratingKey: null,
+  status: 5,
+  status4k: 1,
+  imdbId: null,
+  createdAt: '2020-01-01T00:00:00.000Z',
+  updatedAt: '2020-01-01T00:00:00.000Z',
+  serviceUrl: 'http://radarr.internal/movie/1',
+  ...m,
+});
+
+const inceptionMedia = seerrMedia({
+  id: 10,
+  mediaType: 'movie',
+  tmdbId: 27205,
+  externalServiceId: 1,
+  externalServiceId4k: 7,
+  ratingKey: '101',
+});
+const breakingBadMedia = seerrMedia({
+  id: 11,
+  mediaType: 'tv',
+  tmdbId: 1396,
+  tvdbId: 81189,
+  externalServiceId: 1,
+  ratingKey: '201',
+});
+
+export const seerrRequests = [
+  {
+    id: 1,
+    status: 5,
+    type: 'movie',
+    is4k: false,
+    createdAt: '2023-01-05T10:00:00.000Z',
+    updatedAt: '2023-01-06T10:00:00.000Z',
+    media: inceptionMedia,
+    requestedBy: seerrUser(1, 'Alice'),
+    modifiedBy: null,
+    serverId: 0,
+    profileId: 4,
+    rootFolder: '/movies',
+  },
+  {
+    id: 2,
+    status: 2,
+    type: 'movie',
+    is4k: true,
+    createdAt: '2023-01-20T10:00:00.000Z',
+    updatedAt: '2023-01-20T10:00:00.000Z',
+    media: inceptionMedia,
+    requestedBy: seerrUser(2, 'Bob'),
+  },
+  {
+    id: 3,
+    status: 5,
+    type: 'tv',
+    is4k: false,
+    createdAt: '2019-12-30T10:00:00.000Z',
+    updatedAt: '2019-12-30T10:00:00.000Z',
+    media: breakingBadMedia,
+    requestedBy: seerrUser(3, 'Carol', {
+      displayName: '',
+      username: 'carol',
+      plexUsername: 'carolp',
+    }),
+    seasons: [{ id: 1, seasonNumber: 1, status: 5 }],
+  },
+  {
+    id: 4,
+    status: 2,
+    type: 'tv',
+    is4k: false,
+    createdAt: '2024-02-01T10:00:00.000Z',
+    updatedAt: '2024-02-01T10:00:00.000Z',
+    media: breakingBadMedia,
+    requestedBy: seerrUser(1, 'Alice'),
+    seasons: [{ id: 2, seasonNumber: 5, status: 2 }],
+  },
+  {
+    id: 5,
+    status: 3,
+    type: 'movie',
+    is4k: false,
+    createdAt: '2022-02-01T10:00:00.000Z',
+    updatedAt: '2022-02-02T10:00:00.000Z',
+    media: seerrMedia({ id: 12, mediaType: 'movie', tmdbId: 603 }),
+    requestedBy: seerrUser(2, 'Bob'),
+  },
+  {
+    id: 6,
+    status: 2,
+    type: 'movie',
+    is4k: false,
+    createdAt: '2020-12-20T10:00:00.000Z',
+    updatedAt: '2020-12-20T10:00:00.000Z',
+    media: seerrMedia({ id: 13, mediaType: 'movie', tmdbId: 577922, externalServiceId: 3 }),
+    requestedBy: seerrUser(4, 'Dave'),
+  },
+  {
+    id: 7,
+    status: 1,
+    type: 'movie',
+    is4k: false,
+    createdAt: '2024-05-01T10:00:00.000Z',
+    updatedAt: '2024-05-01T10:00:00.000Z',
+    media: seerrMedia({ id: 14, mediaType: 'movie', tmdbId: 999999 }),
+    requestedBy: seerrUser(2, 'Bob'),
+  },
 ];

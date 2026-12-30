@@ -75,6 +75,35 @@ describe('services API', () => {
     expect((await put({ externalUrl: '' })).json().externalUrl).toBeNull();
   });
 
+  it('stores the Seerr clear-after-delete option (default on), kept when an update leaves it out', async () => {
+    const seerr = { type: 'seerr', name: 'Seerr', url: f.SEERR_URL, apiKey: f.SEERR_KEY };
+    const created = await app.inject({ method: 'POST', url: '/api/services', payload: seerr });
+    expect(created.statusCode).toBe(201);
+    expect(created.json().options).toEqual({ clearAfterDelete: true });
+    expect(created.body).not.toContain(f.SEERR_KEY);
+    const id = created.json().id;
+    const put = (payload: object) =>
+      app.inject({ method: 'PUT', url: `/api/services/${id}`, payload: { ...seerr, ...payload } });
+    expect((await put({ options: { clearAfterDelete: false } })).json().options).toEqual({
+      clearAfterDelete: false,
+    });
+    expect((await put({})).json().options).toEqual({ clearAfterDelete: false });
+    expect((await put({ options: { clearAfterDelete: true } })).json().options).toEqual({
+      clearAfterDelete: true,
+    });
+    // Only one Seerr.
+    expect(
+      (await app.inject({ method: 'POST', url: '/api/services', payload: seerr })).statusCode,
+    ).toBe(409);
+    // Other types have no options, even when sent.
+    const s = await app.inject({
+      method: 'POST',
+      url: '/api/services',
+      payload: { ...sonarr, options: { clearAfterDelete: false } },
+    });
+    expect(s.json().options).toEqual({});
+  });
+
   it("saves Plex's machine identifier on create, and saves anyway when Plex is unreachable", async () => {
     const plex = { type: 'plex', name: 'Plex', url: f.PLEX_URL, apiKey: f.PLEX_TOKEN };
     const created = await app.inject({ method: 'POST', url: '/api/services', payload: plex });

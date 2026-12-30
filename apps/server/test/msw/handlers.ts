@@ -179,10 +179,72 @@ export function plexHandlers(
   ];
 }
 
+/**
+ * A fake Seerr: requests paged by take/skip, details by TMDB id, and media deletes kept in
+ * `state.deleted` (MSW only: tests can never reach a real Seerr).
+ */
+export function seerrHandlers(
+  url = f.SEERR_URL,
+  key = f.SEERR_KEY,
+  requests: unknown[] = f.seerrRequests,
+  state: { deleted: Set<number> } = { deleted: new Set() },
+): HttpHandler[] {
+  const api = `${url}/api/v1`;
+  const guard = (request: Request) => {
+    requestLog.push(request.clone());
+    return request.headers.get('x-api-key') === key;
+  };
+  type Req = { media: { id: number; tmdbId: number; mediaType: string } };
+  const live = () => (requests as Req[]).filter((r) => !state.deleted.has(r.media.id));
+  const details = (mediaType: string) =>
+    http.get(`${api}/${mediaType}/:tmdbId`, ({ request, params }) => {
+      if (!guard(request)) return unauthorized();
+      const media = live().find(
+        (r) => r.media.mediaType === mediaType && r.media.tmdbId === Number(params.tmdbId),
+      )?.media;
+      return HttpResponse.json({ id: Number(params.tmdbId), mediaInfo: media });
+    });
+  return [
+    // Public, like the real one.
+    http.get(`${api}/status`, ({ request }) => {
+      requestLog.push(request.clone());
+      return HttpResponse.json({ version: '2.7.3', commitTag: 'local', restartRequired: false });
+    }),
+    http.get(`${api}/request`, ({ request }) => {
+      if (!guard(request)) return unauthorized();
+      const q = new URL(request.url).searchParams;
+      const take = Number(q.get('take') ?? 10);
+      const skip = Number(q.get('skip') ?? 0);
+      const all = live();
+      return HttpResponse.json({
+        pageInfo: {
+          pages: Math.ceil(all.length / take),
+          pageSize: take,
+          results: all.length,
+          page: Math.floor(skip / take) + 1,
+        },
+        results: all.slice(skip, skip + take),
+      });
+    }),
+    details('movie'),
+    details('tv'),
+    http.delete(`${api}/media/:id`, ({ request, params }) => {
+      if (!guard(request)) return unauthorized();
+      const id = Number(params.id);
+      if (!live().some((r) => r.media.id === id)) {
+        return HttpResponse.json({ message: 'Media not found' }, { status: 404 });
+      }
+      state.deleted.add(id);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ];
+}
+
 export const allHandlers = () => [
   ...plexHandlers(),
   ...tautulliHandlers(),
   ...sonarrHandlers(),
   ...radarrHandlers(),
   ...radarr4kHandlers(),
+  ...seerrHandlers(),
 ];

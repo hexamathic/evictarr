@@ -26,6 +26,7 @@ export function useSaveService() {
             externalUrl: v.input.externalUrl,
             apiKey: v.input.apiKey,
             enabled: v.input.enabled,
+            options: v.input.options,
           } satisfies ServiceUpdate),
     onSuccess: () => qc.invalidateQueries({ queryKey: servicesKey }),
   });

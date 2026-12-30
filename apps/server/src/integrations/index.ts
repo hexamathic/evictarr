@@ -3,11 +3,12 @@ import type { ServiceConnection } from './arr/client.js';
 import { IntegrationError } from './http.js';
 import { PlexClient } from './plex/client.js';
 import { RadarrClient } from './radarr/client.js';
+import { SeerrClient } from './seerr/client.js';
 import { SonarrClient } from './sonarr/client.js';
 import { TautulliClient } from './tautulli/client.js';
 
 export { IntegrationError } from './http.js';
-export { PlexClient, RadarrClient, SonarrClient, TautulliClient };
+export { PlexClient, RadarrClient, SeerrClient, SonarrClient, TautulliClient };
 export type { ServiceConnection };
 
 /** Check that a service is reachable and the key/token is valid. Never throws. */
@@ -49,6 +50,17 @@ export async function testConnection(
               ' ',
             ),
           version: info.version,
+        };
+      }
+      case 'seerr': {
+        const client = new SeerrClient(conn);
+        const status = await client.status();
+        // /status is public, so it says nothing about the key.
+        await client.checkKey();
+        return {
+          ok: true,
+          message: `Seerr ${status.version}`,
+          version: status.version,
         };
       }
     }

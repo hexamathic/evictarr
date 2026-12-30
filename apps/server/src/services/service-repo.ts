@@ -1,7 +1,9 @@
 import { and, eq } from 'drizzle-orm';
 import {
   maskSecret,
+  seerrClearsAfterDelete,
   singleInstanceServiceTypes,
+  type ServiceOptions,
   type ServiceDto,
   type ServiceInput,
   type ServiceType,
@@ -46,9 +48,28 @@ export function toServiceDto(row: ServiceRow): ServiceDto {
     externalUrl: row.externalUrl ? stripUserinfo(row.externalUrl) : null,
     apiKeyMasked: maskSecret(row.apiKey),
     enabled: row.enabled,
+    options: serviceOptions(row),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+/** The options a service type has, with defaults filled in. */
+export function serviceOptions(row: Pick<ServiceRow, 'type' | 'settings'>): ServiceOptions {
+  if (row.type === 'seerr') {
+    return { clearAfterDelete: seerrClearsAfterDelete(row.settings as ServiceOptions | null) };
+  }
+  return {};
+}
+
+/** Options merged into the stored settings; options the type does not have are dropped. */
+function withOptions(
+  type: ServiceType,
+  settings: Record<string, unknown> | null,
+  options: ServiceOptions | undefined,
+): Record<string, unknown> | null {
+  if (!options || type !== 'seerr' || options.clearAfterDelete === undefined) return settings;
+  return { ...(settings ?? {}), clearAfterDelete: options.clearAfterDelete };
 }
 
 const stripUserinfo = (url: string) => url.replace(/^(https?:\/\/)[^/?#]*@/i, '$1');
@@ -82,10 +103,12 @@ export function createService(db: Db, input: ServiceInput): ServiceRow {
       throw new ServiceConflictError(`Only one ${input.type} service can be configured`);
     }
   }
+  const { options, ...fields } = input;
   return db
     .insert(service)
     .values({
-      ...input,
+      ...fields,
+      settings: withOptions(input.type, null, options),
       url: normaliseUrl(input.url),
       externalUrl: input.externalUrl ? normaliseUrl(input.externalUrl) : null,
     })
@@ -110,6 +133,7 @@ export function updateService(db: Db, id: number, input: ServiceUpdate): Service
             ? normaliseUrl(input.externalUrl)
             : null,
       enabled: input.enabled,
+      settings: withOptions(current.type, current.settings, input.options),
       // Empty key = keep the stored key (the UI only ever sees a masked value).
       apiKey: input.apiKey ? input.apiKey : current.apiKey,
       updatedAt: new Date().toISOString(),

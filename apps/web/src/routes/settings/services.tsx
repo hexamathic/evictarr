@@ -23,6 +23,7 @@ const descriptions: Record<ServiceType, string> = {
   radarr: 'Movies, sizes and tags. Add one per instance (e.g. Radarr and Radarr 4K).',
   tautulli: 'Watch history: last played and play counts.',
   plex: 'Libraries, posters and the link between Tautulli and Sonarr/Radarr.',
+  seerr: 'Requests: who asked for each title and when (Overseerr, Jellyseerr or Seerr).',
 };
 
 type DialogState = { type: ServiceType; service?: ServiceDto } | null;

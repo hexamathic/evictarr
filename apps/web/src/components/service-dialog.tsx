@@ -43,6 +43,11 @@ const defaults: Record<ServiceType, { url: string; keyLabel: string; keyHelp: st
     keyHelp:
       'Use the X-Plex-Token of the server owner (see the Plex support article "Finding an authentication token")',
   },
+  seerr: {
+    url: 'http://localhost:5055',
+    keyLabel: 'API key',
+    keyHelp: 'Seerr → Settings → General → API Key (Overseerr and Jellyseerr work the same way)',
+  },
 };
 
 export function ServiceDialog({
@@ -62,6 +67,9 @@ export function ServiceDialog({
   const [externalUrl, setExternalUrl] = useState(service?.externalUrl ?? '');
   const [apiKey, setApiKey] = useState('');
   const [enabled, setEnabled] = useState(service?.enabled ?? true);
+  const [clearAfterDelete, setClearAfterDelete] = useState(
+    service?.options.clearAfterDelete ?? true,
+  );
   const [result, setResult] = useState<ServiceTestResult | null>(null);
 
   // The stored key is only reused at the same address; a new URL needs the key again.
@@ -88,7 +96,15 @@ export function ServiceDialog({
     save.mutate(
       {
         id: service?.id,
-        input: { type, name, url, externalUrl: externalUrl.trim() || null, apiKey, enabled },
+        input: {
+          type,
+          name,
+          url,
+          externalUrl: externalUrl.trim() || null,
+          apiKey,
+          enabled,
+          ...(type === 'seerr' ? { options: { clearAfterDelete } } : {}),
+        },
       },
       {
         onSuccess: () => {
@@ -111,7 +127,9 @@ export function ServiceDialog({
             <DialogDescription>
               {type === 'sonarr' || type === 'radarr'
                 ? 'Evictarr reads your library from here and deletes through it only when you ask (never while dry run is on).'
-                : 'Evictarr only reads from this service.'}
+                : type === 'seerr'
+                  ? 'Evictarr reads who requested each title. It only changes Seerr when the option below is on, and only after a real delete.'
+                  : 'Evictarr only reads from this service.'}
             </DialogDescription>
           </DialogHeader>
 
@@ -159,6 +177,23 @@ export function ServiceDialog({
             <Switch id="svc-enabled" checked={enabled} onCheckedChange={setEnabled} />
             <Label htmlFor="svc-enabled">Enabled</Label>
           </div>
+          {type === 'seerr' && (
+            <div className="grid gap-1">
+              <div className="flex items-center gap-3">
+                <Switch
+                  id="svc-clear-after-delete"
+                  checked={clearAfterDelete}
+                  onCheckedChange={setClearAfterDelete}
+                />
+                <Label htmlFor="svc-clear-after-delete">Remove deleted titles from Seerr</Label>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                After a real delete (never in dry run), the title&apos;s Seerr entry and its
+                requests are removed, so it can be requested again. Skipped while another copy (for
+                example the 4K one) is still in the library.
+              </p>
+            </div>
+          )}
 
           {result && (
             <div

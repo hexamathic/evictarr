@@ -1,17 +1,19 @@
 import { z } from 'zod';
 
-export const serviceTypes = ['sonarr', 'radarr', 'tautulli', 'plex'] as const;
+export const serviceTypes = ['sonarr', 'radarr', 'tautulli', 'plex', 'seerr'] as const;
 export const ServiceType = z.enum(serviceTypes);
 export type ServiceType = z.infer<typeof ServiceType>;
 
 /** Services that may only be configured once (v1). */
-export const singleInstanceServiceTypes: readonly ServiceType[] = ['tautulli', 'plex'];
+export const singleInstanceServiceTypes: readonly ServiceType[] = ['tautulli', 'plex', 'seerr'];
 
 export const serviceTypeLabels: Record<ServiceType, string> = {
   sonarr: 'Sonarr',
   radarr: 'Radarr',
   tautulli: 'Tautulli',
   plex: 'Plex',
+  /** Overseerr, Jellyseerr and Seerr share one API. */
+  seerr: 'Seerr',
 };
 
 const url = z
@@ -31,6 +33,20 @@ const externalUrl = z
   .nullable()
   .optional();
 
+/** Per-service options. Only Seerr has any so far. */
+export const ServiceOptions = z.object({
+  /**
+   * Seerr: after a real delete, remove the title's Seerr media entry so it can be requested
+   * again. Default on.
+   */
+  clearAfterDelete: z.boolean().optional(),
+});
+export type ServiceOptions = z.infer<typeof ServiceOptions>;
+
+/** Whether Seerr's media entry is cleared after a real delete (default on). */
+export const seerrClearsAfterDelete = (options: ServiceOptions | null | undefined) =>
+  options?.clearAfterDelete !== false;
+
 export const ServiceInput = z.object({
   type: ServiceType,
   name: z.string().trim().min(1).max(100),
@@ -42,6 +58,8 @@ export const ServiceInput = z.object({
   externalUrl,
   apiKey: z.string().trim().min(1, 'API key or token is required'),
   enabled: z.boolean().default(true),
+  /** On update, leaving it out keeps the stored options. */
+  options: ServiceOptions.optional(),
 });
 export type ServiceInput = z.infer<typeof ServiceInput>;
 
@@ -69,6 +87,7 @@ export const ServiceDto = z.object({
   /** Masked, e.g. "••••abcd". */
   apiKeyMasked: z.string(),
   enabled: z.boolean(),
+  options: ServiceOptions,
   createdAt: z.string(),
   updatedAt: z.string(),
 });
