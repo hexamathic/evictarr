@@ -207,6 +207,7 @@ export const radarrMovies = [
   {
     id: 1,
     title: 'Inception',
+    titleSlug: '27205',
     year: 2010,
     tmdbId: 27205,
     imdbId: 'tt1375666',
@@ -316,6 +317,7 @@ export const sonarrSeries = [
   {
     id: 1,
     title: 'Breaking Bad',
+    titleSlug: 'breaking-bad',
     year: 2008,
     tvdbId: 81189,
     tmdbId: 1396,

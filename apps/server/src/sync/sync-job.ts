@@ -6,7 +6,7 @@ import { PlexClient, RadarrClient, SonarrClient, TautulliClient } from '../integ
 import type { TautulliMediaInfoRow } from '../integrations/tautulli/client.js';
 import { mediaLock } from '../jobs/media-lock.js';
 import { lastRun } from '../jobs/runner.js';
-import { enabledServices, type ServiceRow } from '../services/service-repo.js';
+import { enabledServices, storePlexMachineId, type ServiceRow } from '../services/service-repo.js';
 import {
   matchMedia,
   type ArrInstanceInput,
@@ -34,9 +34,11 @@ const conn = (s: ServiceRow) => ({ url: s.url, apiKey: s.apiKey });
 type Progress = () => void;
 const noProgress: Progress = () => {};
 
-async function fetchPlex(s: ServiceRow, progress: Progress): Promise<PlexSectionInput[]> {
+async function fetchPlex(db: Db, s: ServiceRow, progress: Progress): Promise<PlexSectionInput[]> {
   const client = new PlexClient(conn(s));
-  const sections = await client.getSections();
+  const [info, sections] = await Promise.all([client.serverInfo(), client.getSections()]);
+  // Links into Plex Web need it (media/links.ts).
+  storePlexMachineId(db, s, info.machineIdentifier);
   return Promise.all(
     sections.map(async (sec) => {
       const items = await client.getSectionItems(sec.key);
@@ -159,7 +161,7 @@ export async function fetchAll(db: Db, progress: Progress = noProgress): Promise
     warnings.push('Tautulli is not configured: watch stats come from Plex only');
 
   const results = await Promise.allSettled([
-    Promise.all(plex.map((s) => fetchPlex(s, progress))).then((r) => r.flat()),
+    Promise.all(plex.map((s) => fetchPlex(db, s, progress))).then((r) => r.flat()),
     Promise.all(tautulli.map((s) => fetchTautulli(s, progress))),
     Promise.all(arrs.map((s) => fetchArr(s, progress))),
   ]);

@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { eq } from 'drizzle-orm';
 import { buildApp } from '../src/app.js';
 import type { AppContext } from '../src/context.js';
-import { actionLog, jobRun, mediaItem } from '../src/db/schema.js';
+import { actionLog, jobRun, mediaItem, service } from '../src/db/schema.js';
 import { createService } from '../src/services/service-repo.js';
 import { cacheNeedsResync, runSync, tautulliGaps, upsertMedia } from '../src/sync/sync-job.js';
 import {
@@ -131,6 +131,15 @@ describe('runSync', () => {
       arrId: 1,
       tautulliPlayCount: 3,
       matchStatus: 'matched',
+    });
+  });
+
+  it("stores Plex's machine identifier for links", async () => {
+    addAllServices();
+    await runSync(ctx.db);
+    const plex = ctx.db.select().from(service).where(eq(service.type, 'plex')).get();
+    expect(plex?.settings).toEqual({
+      machineIdentifier: f.plexServerRoot.MediaContainer.machineIdentifier,
     });
   });
 

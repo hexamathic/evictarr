@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AppContext } from '../src/context.js';
-import { mediaItem } from '../src/db/schema.js';
+import { mediaItem, service } from '../src/db/schema.js';
 import {
   IntegrationError,
   PlexClient,
@@ -186,5 +186,21 @@ describe('recorded responses: full sync', () => {
       ['The Prestige', 'radarr', 'Movies', 'matched', 1, 1, 1, 1],
       ['The Wire', 'sonarr', null, 'arr_only', null, null, null, null],
     ]);
+
+    // Links (media/links.ts) need the UI slugs and Plex's machine identifier.
+    const slug = (title: string) =>
+      ctx.db
+        .select()
+        .from(mediaItem)
+        .all()
+        .find((r) => r.title === title)?.facts.titleSlug;
+    expect(slug('Breaking Bad')).toBe('breaking-bad');
+    expect(slug('Tenet')).toMatch(/^\d+$/);
+    const plex = ctx.db
+      .select()
+      .from(service)
+      .all()
+      .find((s) => s.type === 'plex');
+    expect(plex?.settings?.machineIdentifier).toEqual(expect.any(String));
   });
 });
