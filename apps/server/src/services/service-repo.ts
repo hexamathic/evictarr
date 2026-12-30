@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import {
   maskSecret,
-  seerrClearsAfterDelete,
+  seerrSyncsAfterDelete,
   singleInstanceServiceTypes,
   type ServiceOptions,
   type ServiceDto,
@@ -57,7 +57,7 @@ export function toServiceDto(row: ServiceRow): ServiceDto {
 /** The options a service type has, with defaults filled in. */
 export function serviceOptions(row: Pick<ServiceRow, 'type' | 'settings'>): ServiceOptions {
   if (row.type === 'seerr') {
-    return { clearAfterDelete: seerrClearsAfterDelete(row.settings as ServiceOptions | null) };
+    return { syncAfterDelete: seerrSyncsAfterDelete(row.settings) };
   }
   return {};
 }
@@ -68,8 +68,10 @@ function withOptions(
   settings: Record<string, unknown> | null,
   options: ServiceOptions | undefined,
 ): Record<string, unknown> | null {
-  if (!options || type !== 'seerr' || options.clearAfterDelete === undefined) return settings;
-  return { ...(settings ?? {}), clearAfterDelete: options.clearAfterDelete };
+  if (!options || type !== 'seerr' || options.syncAfterDelete === undefined) return settings;
+  // Drop the rc.1 key, so the new one is the only answer.
+  const { clearAfterDelete: _old, ...rest } = settings ?? {};
+  return { ...rest, syncAfterDelete: options.syncAfterDelete };
 }
 
 const stripUserinfo = (url: string) => url.replace(/^(https?:\/\/)[^/?#]*@/i, '$1');

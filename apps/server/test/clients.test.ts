@@ -287,24 +287,34 @@ describe('SeerrClient', () => {
     });
   });
 
-  it('finds the media id for a title, or null when Seerr has none', async () => {
-    server.use(...seerrHandlers());
-    expect(await client().getMediaId('movie', 27205)).toBe(10);
-    expect(await client().getMediaId('series', 1396)).toBe(11);
-    expect(await client().getMediaId('movie', 1)).toBeNull();
-    expect(requestLog.map((r) => new URL(r.url).pathname)).toEqual([
-      '/api/v1/movie/27205',
-      '/api/v1/tv/1396',
-      '/api/v1/movie/1',
-    ]);
+  it('asks Seerr to run its availability sync, reading only the job id and name', async () => {
+    const state = { jobRuns: [] as string[] };
+    server.use(...seerrHandlers(f.SEERR_URL, f.SEERR_KEY, f.seerrRequests, state));
+    expect(await client().runAvailabilitySync()).toEqual({
+      id: 'availability-sync',
+      name: 'Media Availability Sync',
+    });
+    expect(state.jobRuns).toEqual(['availability-sync']);
+    const [req] = requestLog;
+    expect(req!.method).toBe('POST');
+    expect(new URL(req!.url).pathname).toBe('/api/v1/settings/jobs/availability-sync/run');
+    expect(req!.headers.get('x-api-key')).toBe(f.SEERR_KEY);
   });
 
-  it('deletes a media entry', async () => {
-    const state = { deleted: new Set<number>() };
-    server.use(...seerrHandlers(f.SEERR_URL, f.SEERR_KEY, f.seerrRequests, state));
-    await client().deleteMedia(10);
-    expect(state.deleted).toEqual(new Set([10]));
-    await expect(client().deleteMedia(10)).rejects.toThrow(/HTTP 404/);
+  it('accepts an odd or empty answer from the job endpoint', async () => {
+    server.use(
+      http.post(`${f.SEERR_URL}/api/v1/settings/jobs/:id/run`, () => new HttpResponse(null)),
+    );
+    expect(await client().runAvailabilitySync()).toEqual({ id: 'availability-sync', name: null });
+  });
+
+  it('reports a fork without the job as a 404', async () => {
+    server.use(
+      http.post(`${f.SEERR_URL}/api/v1/settings/jobs/:id/run`, () =>
+        HttpResponse.json({ message: 'Job not found.' }, { status: 404 }),
+      ),
+    );
+    await expect(client().runAvailabilitySync()).rejects.toMatchObject({ status: 404 });
   });
 
   it('never puts the key into an error', async () => {

@@ -36,7 +36,7 @@ export async function addFixtureServices(ctx: AppContext) {
 }
 
 /** Register the MSW fixture Seerr (see seerrHandlers). */
-export async function addFixtureSeerr(ctx: AppContext, options?: { clearAfterDelete?: boolean }) {
+export async function addFixtureSeerr(ctx: AppContext, options?: { syncAfterDelete?: boolean }) {
   const { createService } = await import('../src/services/service-repo.js');
   const f = await import('./msw/fixtures.js');
   return createService(ctx.db, {

@@ -4,9 +4,10 @@ import { HttpClient } from '../http.js';
 
 /**
  * Overseerr, Jellyseerr and Seerr share this `/api/v1` API (checked against seerr-team/seerr's
- * `seerr-api.yml` and its entities). Evictarr reads requests and, after a real delete, removes a
- * title's media entry. It never calls `/settings/*` (those answers include the Sonarr/Radarr API
- * keys) or `/media/:id/file` (which deletes files through Sonarr/Radarr).
+ * `seerr-api.yml`, its entities and routes, and sct/overseerr's routes). Evictarr reads requests
+ * and never changes Seerr's data: `DELETE /media/:id` would cascade to the title's requests,
+ * seasons, issues, watchlist and blocklist entries, so it is never called (nor `/media/:id/file`,
+ * which deletes files). The one write is asking Seerr to run its own availability sync early.
  */
 
 /** `GET /status`. Public: it answers without a key, so it cannot check one. */
@@ -59,10 +60,14 @@ const SeerrRequestPage = z.looseObject({
   results: z.array(SeerrRequest),
 });
 
-/** `GET /movie/:tmdbId` and `/tv/:tmdbId`: only the media entry matters (absent = none). */
-const SeerrDetails = z.looseObject({
-  mediaInfo: z.looseObject({ id: z.number() }).nullable().optional(),
-});
+/**
+ * `POST /settings/jobs/:jobId/run` answers with the job's description (id, name, type, schedule,
+ * next run). Only id and name are read; nothing else is logged or returned.
+ */
+const SeerrJobRun = z.looseObject({ id: z.string(), name: z.string().optional() });
+
+/** Seerr's job that marks titles gone from Plex/Jellyfin/Sonarr/Radarr as deleted. */
+export const SEERR_AVAILABILITY_SYNC_JOB = 'availability-sync';
 
 export const SEERR_PAGE_SIZE = 500;
 /** A runaway pager (an API that ignores `skip`) must not loop forever. */
@@ -124,17 +129,26 @@ export class SeerrClient {
     return all;
   }
 
-  /** Seerr's media entry id for a title, or null when it has none. */
-  async getMediaId(type: 'movie' | 'series', tmdbId: number): Promise<number | null> {
-    const details = await this.http.getJson(
-      `/${type === 'movie' ? 'movie' : 'tv'}/${tmdbId}`,
-      SeerrDetails,
-    );
-    return details.mediaInfo?.id ?? null;
-  }
-
-  /** Remove a media entry (and its requests) from Seerr. Never touches files. */
-  async deleteMedia(id: number): Promise<void> {
-    await this.http.raw(`/media/${id}`, { method: 'DELETE' });
+  /**
+   * Ask Seerr to run its availability sync now (it sets status/status4k to deleted for titles
+   * whose files are gone and keeps all request history). The only `/settings` call Evictarr
+   * makes: every other `/settings` answer can contain the Sonarr/Radarr API keys. Needs an admin;
+   * Seerr's API key acts as its original admin user.
+   */
+  async runAvailabilitySync(timeoutMs = 15_000): Promise<{ id: string; name: string | null }> {
+    const res = await this.http.raw(`/settings/jobs/${SEERR_AVAILABILITY_SYNC_JOB}/run`, {
+      method: 'POST',
+      timeoutMs,
+    });
+    let body: unknown = null;
+    try {
+      body = await res.json();
+    } catch {
+      // Loose: the job was accepted; a missing or odd body changes nothing.
+    }
+    const job = SeerrJobRun.safeParse(body);
+    return job.success
+      ? { id: job.data.id, name: job.data.name ?? null }
+      : { id: SEERR_AVAILABILITY_SYNC_JOB, name: null };
   }
 }

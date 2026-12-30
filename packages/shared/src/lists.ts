@@ -205,10 +205,12 @@ export const ActionLogAction = z.enum([
   'unwhitelist',
   'reset_timer',
   /**
-   * After a real delete, the title's Seerr media entry (and its requests) was removed, so it can
-   * be requested again. `success: false` with `details.skipped` when it was left alone.
+   * Legacy, written only by 0.3.0-rc.1: it removed a deleted title's Seerr media entry. Kept so
+   * those rows (action_log is append-only) still parse and show on Activity.
    */
   'seerr_clear',
+  /** After a batch with real deletes, Seerr was asked to run its availability sync. */
+  'seerr_sync',
 ]);
 export type ActionLogAction = z.infer<typeof ActionLogAction>;
 

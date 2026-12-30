@@ -67,9 +67,7 @@ export function ServiceDialog({
   const [externalUrl, setExternalUrl] = useState(service?.externalUrl ?? '');
   const [apiKey, setApiKey] = useState('');
   const [enabled, setEnabled] = useState(service?.enabled ?? true);
-  const [clearAfterDelete, setClearAfterDelete] = useState(
-    service?.options.clearAfterDelete ?? true,
-  );
+  const [syncAfterDelete, setSyncAfterDelete] = useState(service?.options.syncAfterDelete ?? true);
   const [result, setResult] = useState<ServiceTestResult | null>(null);
 
   // The stored key is only reused at the same address; a new URL needs the key again.
@@ -103,7 +101,7 @@ export function ServiceDialog({
           externalUrl: externalUrl.trim() || null,
           apiKey,
           enabled,
-          ...(type === 'seerr' ? { options: { clearAfterDelete } } : {}),
+          ...(type === 'seerr' ? { options: { syncAfterDelete } } : {}),
         },
       },
       {
@@ -128,7 +126,7 @@ export function ServiceDialog({
               {type === 'sonarr' || type === 'radarr'
                 ? 'Evictarr reads your library from here and deletes through it only when you ask (never while dry run is on).'
                 : type === 'seerr'
-                  ? 'Evictarr reads who requested each title. It only changes Seerr when the option below is on, and only after a real delete.'
+                  ? 'Evictarr reads who requested each title. It never changes Seerr’s data.'
                   : 'Evictarr only reads from this service.'}
             </DialogDescription>
           </DialogHeader>
@@ -181,16 +179,18 @@ export function ServiceDialog({
             <div className="grid gap-1">
               <div className="flex items-center gap-3">
                 <Switch
-                  id="svc-clear-after-delete"
-                  checked={clearAfterDelete}
-                  onCheckedChange={setClearAfterDelete}
+                  id="svc-sync-after-delete"
+                  checked={syncAfterDelete}
+                  onCheckedChange={setSyncAfterDelete}
                 />
-                <Label htmlFor="svc-clear-after-delete">Remove deleted titles from Seerr</Label>
+                <Label htmlFor="svc-sync-after-delete">
+                  Ask Seerr to check availability after deletes
+                </Label>
               </div>
               <p className="text-xs text-muted-foreground">
-                After a real delete (never in dry run), the title&apos;s Seerr entry and its
-                requests are removed, so it can be requested again. Skipped while another copy (for
-                example the 4K one) is still in the library.
+                After a real delete, Evictarr asks Seerr to run its availability sync so the title
+                shows as deleted and can be requested again. Evictarr never changes Seerr&apos;s
+                data; requests and history are kept.
               </p>
             </div>
           )}

@@ -57,7 +57,7 @@ export class HttpClient {
   async raw(
     path: string,
     init: {
-      method?: 'GET' | 'DELETE';
+      method?: 'GET' | 'POST' | 'DELETE';
       query?: Record<string, QueryValue>;
       headers?: Record<string, string>;
       /** Overrides the client's timeout for this request. */

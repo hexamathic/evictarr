@@ -1148,21 +1148,46 @@ describe('auto-delete with Seerr rules', () => {
     children: [{ kind: 'condition', field: 'seerr.requestedBy', op: 'contains', value: ['Dave'] }],
   };
 
-  it('deletes, and a failed Seerr clear is only a warning in the run', async () => {
+  it('asks Seerr to sync after the deletes, with a beat before it', async () => {
+    await addFixtureSeerr(ctx);
+    await syncJob();
+    const list = await createList({ rules: requestedByDave });
+    makeDue(list.id);
+    live();
+    const events: string[] = [];
+    server.use(
+      http.delete(`${f.RADARR_URL}/api/v3/movie/:id`, () => {
+        events.push('delete');
+        return new HttpResponse(null, { status: 200 });
+      }),
+      http.post(`${f.SEERR_URL}/api/v1/settings/jobs/:id/run`, () => {
+        events.push('seerr');
+        return HttpResponse.json({ id: 'availability-sync' });
+      }),
+    );
+    const stats = await runAutoDelete(ctx.db, undefined, () => events.push('beat'));
+    expect(stats).toMatchObject({ deleted: 1, warnings: [] });
+    expect(events.slice(events.indexOf('delete'))).toEqual(['delete', 'beat', 'seerr']);
+    expect(jobLogs().find((l) => l.action === 'seerr_sync')).toMatchObject({ success: true });
+  });
+
+  it('a failed Seerr call is only a warning in the run', async () => {
     const seerr = await addFixtureSeerr(ctx);
     await syncJob();
     const list = await createList({ rules: requestedByDave });
     makeDue(list.id);
     live();
     server.use(
-      http.delete(`${f.SEERR_URL}/api/v1/media/:id`, () => HttpResponse.json({}, { status: 503 })),
+      http.post(`${f.SEERR_URL}/api/v1/settings/jobs/:id/run`, () =>
+        HttpResponse.json({}, { status: 503 }),
+      ),
     );
     const stats = await runAutoDelete(ctx.db);
     expect(stats).toMatchObject({ deleted: 1, skipped: 0 });
     expect(stats.warnings).toEqual([
-      '"Tenet (2020)" was deleted, but clearing it from Seerr failed: Seerr returned HTTP 503',
+      'Deleted, but asking Seerr to check availability failed: Seerr returned HTTP 503. Its next scheduled availability sync will catch up.',
     ]);
-    expect(jobLogs().find((l) => l.action === 'seerr_clear')).toMatchObject({
+    expect(jobLogs().find((l) => l.action === 'seerr_sync')).toMatchObject({
       success: false,
       details: expect.objectContaining({ serviceId: seerr.id, error: 'Seerr returned HTTP 503' }),
     });

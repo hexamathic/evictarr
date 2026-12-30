@@ -36,16 +36,19 @@ const externalUrl = z
 /** Per-service options. Only Seerr has any so far. */
 export const ServiceOptions = z.object({
   /**
-   * Seerr: after a real delete, remove the title's Seerr media entry so it can be requested
-   * again. Default on.
+   * Seerr: after real deletes, ask Seerr to run its own availability sync, so the titles show as
+   * deleted and can be requested again. Evictarr never changes Seerr's data. Default on.
    */
-  clearAfterDelete: z.boolean().optional(),
+  syncAfterDelete: z.boolean().optional(),
 });
 export type ServiceOptions = z.infer<typeof ServiceOptions>;
 
-/** Whether Seerr's media entry is cleared after a real delete (default on). */
-export const seerrClearsAfterDelete = (options: ServiceOptions | null | undefined) =>
-  options?.clearAfterDelete !== false;
+/**
+ * Whether Seerr is asked to check availability after real deletes (default on). Reads the
+ * stored settings; `clearAfterDelete` is the same switch's key in 0.3.0-rc.1 settings.
+ */
+export const seerrSyncsAfterDelete = (settings: Record<string, unknown> | null | undefined) =>
+  (settings?.syncAfterDelete ?? settings?.clearAfterDelete) !== false;
 
 export const ServiceInput = z.object({
   type: ServiceType,

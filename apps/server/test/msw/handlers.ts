@@ -180,30 +180,21 @@ export function plexHandlers(
 }
 
 /**
- * A fake Seerr: requests paged by take/skip, details by TMDB id, and media deletes kept in
- * `state.deleted` (MSW only: tests can never reach a real Seerr).
+ * A fake Seerr: requests paged by take/skip, and the jobs run endpoint, which counts runs in
+ * `state.jobRuns` (MSW only: tests can never reach a real Seerr). It has no media DELETE:
+ * Evictarr never changes Seerr's data.
  */
 export function seerrHandlers(
   url = f.SEERR_URL,
   key = f.SEERR_KEY,
   requests: unknown[] = f.seerrRequests,
-  state: { deleted: Set<number> } = { deleted: new Set() },
+  state: { jobRuns: string[] } = { jobRuns: [] },
 ): HttpHandler[] {
   const api = `${url}/api/v1`;
   const guard = (request: Request) => {
     requestLog.push(request.clone());
     return request.headers.get('x-api-key') === key;
   };
-  type Req = { media: { id: number; tmdbId: number; mediaType: string } };
-  const live = () => (requests as Req[]).filter((r) => !state.deleted.has(r.media.id));
-  const details = (mediaType: string) =>
-    http.get(`${api}/${mediaType}/:tmdbId`, ({ request, params }) => {
-      if (!guard(request)) return unauthorized();
-      const media = live().find(
-        (r) => r.media.mediaType === mediaType && r.media.tmdbId === Number(params.tmdbId),
-      )?.media;
-      return HttpResponse.json({ id: Number(params.tmdbId), mediaInfo: media });
-    });
   return [
     // Public, like the real one.
     http.get(`${api}/status`, ({ request }) => {
@@ -215,27 +206,33 @@ export function seerrHandlers(
       const q = new URL(request.url).searchParams;
       const take = Number(q.get('take') ?? 10);
       const skip = Number(q.get('skip') ?? 0);
-      const all = live();
       return HttpResponse.json({
         pageInfo: {
-          pages: Math.ceil(all.length / take),
+          pages: Math.ceil(requests.length / take),
           pageSize: take,
-          results: all.length,
+          results: requests.length,
           page: Math.floor(skip / take) + 1,
         },
-        results: all.slice(skip, skip + take),
+        results: requests.slice(skip, skip + take),
       });
     }),
-    details('movie'),
-    details('tv'),
-    http.delete(`${api}/media/:id`, ({ request, params }) => {
+    // As in Seerr's settings routes: 404 for an unknown job, else the job's description.
+    http.post(`${api}/settings/jobs/:jobId/run`, ({ request, params }) => {
       if (!guard(request)) return unauthorized();
-      const id = Number(params.id);
-      if (!live().some((r) => r.media.id === id)) {
-        return HttpResponse.json({ message: 'Media not found' }, { status: 404 });
+      const id = String(params.jobId);
+      if (id !== 'availability-sync') {
+        return HttpResponse.json({ message: 'Job not found.' }, { status: 404 });
       }
-      state.deleted.add(id);
-      return new HttpResponse(null, { status: 204 });
+      state.jobRuns.push(id);
+      return HttpResponse.json({
+        id,
+        name: 'Media Availability Sync',
+        type: 'process',
+        interval: 'hours',
+        cronSchedule: '0 0 5 * * *',
+        nextExecutionTime: '2027-01-01T05:00:00.000Z',
+        running: false,
+      });
     }),
   ];
 }
