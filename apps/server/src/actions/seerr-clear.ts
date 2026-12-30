@@ -56,6 +56,14 @@ function otherCopy(
     .get();
 }
 
+/** Failures in a row without an answer from Seerr before the rest of a batch is skipped. */
+export const SEERR_MAX_UNREACHABLE = 2;
+
+/** No answer: a network error, a timeout (no status, or 408/499) or a 5xx. */
+const seerrUnreachable = (err: unknown) =>
+  err instanceof IntegrationError &&
+  (err.status === undefined || err.status >= 500 || err.status === 408 || err.status === 499);
+
 /**
  * After real deletes, remove each title's Seerr media entry (and its requests), so it can be
  * requested again. Evictarr's only write outside Sonarr/Radarr, so it is guarded:
@@ -63,10 +71,17 @@ function otherCopy(
  * - only when an enabled Seerr has `clearAfterDelete` on and the item has a Seerr media id;
  * - skipped while another live item holds the same title;
  * - Seerr's media id for the title's TMDB id is fetched first and must still be the cached one;
- * - every outcome is logged as `seerr_clear` (skips with `details.skipped`).
+ * - every outcome is logged as `seerr_clear` (skips with `details.skipped`);
+ * - it runs under the media lock, so it beats once per item (`beat`, decision 39), and after
+ *   SEERR_MAX_UNREACHABLE network/timeout/5xx failures in a row the rest of the batch is not
+ *   sent to Seerr (logged as skipped), so a hanging Seerr cannot hold the lock for long.
  * Never throws: a failure is returned as a warning and never fails the delete or the job.
  */
-export async function clearDeletedFromSeerr(db: Db, items: DeletedItem[]): Promise<string[]> {
+export async function clearDeletedFromSeerr(
+  db: Db,
+  items: DeletedItem[],
+  beat: () => void = () => {},
+): Promise<string[]> {
   if (items.length === 0) return [];
   const warnings: string[] = [];
   try {
@@ -75,8 +90,12 @@ export async function clearDeletedFromSeerr(db: Db, items: DeletedItem[]): Promi
     const client = new SeerrClient({ url: svc.url, apiKey: svc.apiKey });
     /** Media ids already handled in this batch (both copies of a title deleted together). */
     const handled = new Set<number>();
+    /** Consecutive failures without an answer from Seerr. */
+    let unanswered = 0;
+    let notTried = 0;
 
     for (const { row, actor, listId } of items) {
+      beat();
       const ids = seerrIdsOf(row);
       if (!ids || handled.has(ids.mediaId)) continue;
       handled.add(ids.mediaId);
@@ -108,7 +127,13 @@ export async function clearDeletedFromSeerr(db: Db, items: DeletedItem[]): Promi
           });
           continue;
         }
+        if (unanswered >= SEERR_MAX_UNREACHABLE) {
+          log(false, { skipped: true, error: 'Seerr unreachable, not tried' });
+          notTried++;
+          continue;
+        }
         const current = await client.getMediaId(row.type, ids.tmdbId);
+        unanswered = 0;
         if (current === null) {
           log(false, { skipped: true, error: 'Seerr no longer has an entry for it' });
           continue;
@@ -124,9 +149,15 @@ export async function clearDeletedFromSeerr(db: Db, items: DeletedItem[]): Promi
       } catch (err) {
         // IntegrationError messages never contain keys.
         const reason = err instanceof IntegrationError ? err.message : 'Unexpected error';
+        unanswered = seerrUnreachable(err) ? unanswered + 1 : 0;
         log(false, { error: reason });
         warnings.push(`"${label}" was deleted, but clearing it from Seerr failed: ${reason}`);
       }
+    }
+    if (notTried > 0) {
+      warnings.push(
+        `Seerr did not answer ${SEERR_MAX_UNREACHABLE} times in a row, so ${notTried} more deleted title(s) were not cleared from it`,
+      );
     }
   } catch (err) {
     warnings.push(

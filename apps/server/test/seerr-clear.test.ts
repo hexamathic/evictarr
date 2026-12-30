@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { http, HttpResponse } from 'msw';
 import type { AppContext } from '../src/context.js';
@@ -33,14 +33,23 @@ const media = (title: string, arrServiceId: number) =>
     .all()
     .find((m) => m.title === title && m.arrServiceId === arrServiceId)!;
 
-const del = (...ids: number[]) =>
+const del = (...ids: number[]) => delWith({}, ...ids);
+const delWith = (extra: { onProgress?: () => void }, ...ids: number[]) =>
   deleteMediaItems(ctx.db, {
     mediaItemIds: ids,
     listId: null,
     actor: 'user:test',
     addImportExclusion: false,
+    ...extra,
   });
 
+/** A handler that records its request in requestLog, like the fixture handlers. */
+const logged =
+  (respond: () => Response) =>
+  ({ request }: { request: Request }) => {
+    requestLog.push(request.clone());
+    return respond();
+  };
 const seerrCalls = () => requestLog.filter((r) => r.url.startsWith(f.SEERR_URL));
 const seerrDeletes = () => seerrCalls().filter((r) => r.method === 'DELETE');
 const clears = () =>
@@ -195,6 +204,66 @@ describe('clearing Seerr after a delete', () => {
     const res = await del(media('Tenet', services.radarr.id).id);
     expect(res.succeeded).toBe(1);
     expect(res.warnings).toEqual([expect.stringMatching(/Could not reach Seerr/)]);
+  });
+
+  it('beats per item, and stops calling Seerr after two failures without an answer', async () => {
+    setSettings(ctx.db, { 'deletion.dryRun': false, 'deletion.maxGbPerRun': 1000 });
+    server.use(
+      http.get(
+        `${f.SEERR_URL}/api/v1/:kind/:id`,
+        logged(() => HttpResponse.json({}, { status: 503 })),
+      ),
+    );
+    const beat = vi.fn();
+    const res = await delWith(
+      { onProgress: beat },
+      media('Tenet', services.radarr.id).id,
+      media('The Matrix', services.radarr.id).id,
+      media('Breaking Bad', services.sonarr.id).id,
+    );
+    expect(res.outcomes.map((o) => o.outcome)).toEqual(['deleted', 'deleted', 'deleted']);
+    expect(beat).toHaveBeenCalledTimes(3);
+    // Tenet and The Matrix were tried; Breaking Bad was not sent to Seerr at all.
+    expect(seerrCalls().map((r) => new URL(r.url).pathname)).toEqual([
+      '/api/v1/movie/577922',
+      '/api/v1/movie/603',
+    ]);
+    expect(clears().map((c) => [c.title, c.details?.error, c.details?.skipped ?? false])).toEqual([
+      ['Tenet (2020)', 'Seerr returned HTTP 503', false],
+      ['The Matrix (1999)', 'Seerr returned HTTP 503', false],
+      ['Breaking Bad (2008)', 'Seerr unreachable, not tried', true],
+    ]);
+    expect(res.warnings).toEqual([
+      expect.stringMatching(/^"Tenet \(2020\)" was deleted, but clearing it from Seerr failed/),
+      expect.stringMatching(/^"The Matrix \(1999\)" was deleted, but clearing/),
+      'Seerr did not answer 2 times in a row, so 1 more deleted title(s) were not cleared from it',
+    ]);
+  });
+
+  it('a clear answer from Seerr resets the failure count', async () => {
+    setSettings(ctx.db, { 'deletion.dryRun': false, 'deletion.maxGbPerRun': 1000 });
+    server.use(
+      http.get(
+        `${f.SEERR_URL}/api/v1/movie/577922`,
+        logged(() => HttpResponse.error()),
+      ),
+      http.get(
+        `${f.SEERR_URL}/api/v1/movie/603`,
+        logged(() => HttpResponse.json({}, { status: 404 })),
+      ),
+      http.get(
+        `${f.SEERR_URL}/api/v1/tv/:id`,
+        logged(() => HttpResponse.error()),
+      ),
+    );
+    await del(
+      media('Tenet', services.radarr.id).id,
+      media('The Matrix', services.radarr.id).id,
+      media('Breaking Bad', services.sonarr.id).id,
+    );
+    // Network error, a 404 (an answer), network error: never two in a row, all three tried.
+    expect(seerrCalls()).toHaveLength(3);
+    expect(clears().some((c) => c.details?.error === 'Seerr unreachable, not tried')).toBe(false);
   });
 
   it('sends nothing to Seerr in dry run', async () => {

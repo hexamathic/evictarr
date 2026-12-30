@@ -56,6 +56,8 @@ export interface DeleteRequest {
   quietRepeats?: boolean;
   /** Extra details stored with every log entry of an item. */
   logDetails?: (row: MediaRow) => Record<string, unknown>;
+  /** Progress callback (the job heartbeat), also called per item while clearing Seerr. */
+  onProgress?: () => void;
 }
 
 /** What happened to one item, and in which mode (dry run is re-read per item). */
@@ -402,7 +404,7 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
   }
 
   // Only `deleted` outcomes get here: never dry run, unknown, rejected or refused. Never throws.
-  const warnings = await clearDeletedFromSeerr(db, deleted);
+  const warnings = await clearDeletedFromSeerr(db, deleted, req.onProgress);
 
   // `rejected` counts too: the DELETE went out, even though Sonarr/Radarr refused it.
   const sentForReal = outcomes.some(
