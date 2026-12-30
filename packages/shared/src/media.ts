@@ -31,6 +31,12 @@ export const MediaRequestDto = z.object({
 });
 export type MediaRequestDto = z.infer<typeof MediaRequestDto>;
 
+export const MediaWhitelistDto = z.object({
+  global: z.object({ reason: z.string().nullable(), expiresAt: z.string().nullable() }).nullable(),
+  lists: z.number().int(),
+});
+export type MediaWhitelistDto = z.infer<typeof MediaWhitelistDto>;
+
 export const MediaItemDto = z.object({
   id: z.number().int(),
   type: MediaType,
@@ -65,6 +71,11 @@ export const MediaItemDto = z.object({
   requests: z.array(MediaRequestDto).nullable(),
   /** Sonarr/Radarr, Plex, Tautulli and Seerr pages for the item, for the services that know it. */
   links: z.array(MediaLink),
+  /**
+   * Unexpired whitelist entries: the global one (every list), if any, and the number of
+   * list-specific ones. Null when the item has neither.
+   */
+  whitelist: MediaWhitelistDto.nullable(),
 });
 export type MediaItemDto = z.infer<typeof MediaItemDto>;
 
