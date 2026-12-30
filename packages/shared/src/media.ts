@@ -101,12 +101,15 @@ export const MediaItemAction = z.discriminatedUnion('action', [
     /** The dry run state the user saw when confirming (409 if it has changed since). */
     expectDryRun: z.boolean(),
   }),
-  z.object({
-    action: z.literal('whitelist'),
-    mediaItemIds: MediaItemIds,
-    expiresAt: z.string().datetime().nullable().optional(),
-    reason: z.string().trim().max(500).optional(),
-  }),
+  // Strict: a `scope` (or any other key) is refused, never quietly turned into a global whitelist.
+  z
+    .object({
+      action: z.literal('whitelist'),
+      mediaItemIds: MediaItemIds,
+      expiresAt: z.string().datetime().nullable().optional(),
+      reason: z.string().trim().max(500).optional(),
+    })
+    .strict(),
   z.object({ action: z.literal('unwhitelist'), mediaItemIds: MediaItemIds }),
 ]);
 export type MediaItemAction = z.infer<typeof MediaItemAction>;

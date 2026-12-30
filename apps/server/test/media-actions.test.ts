@@ -217,9 +217,20 @@ describe('whitelist from the Library', () => {
     ]);
   });
 
-  it('has no list scope', async () => {
+  it('refuses list-only actions such as resetTimer', async () => {
     const res = await act({ action: 'resetTimer', mediaItemIds: [media('Tenet').id] });
     expect(res.statusCode).toBe(400);
+  });
+
+  it('refuses a list scope instead of whitelisting globally', async () => {
+    const res = await act({
+      action: 'whitelist',
+      mediaItemIds: [media('Tenet').id],
+      scope: 'list',
+    });
+    expect(res.statusCode).toBe(400);
+    expect(ctx.db.select().from(exclusion).all()).toEqual([]);
+    expect(logs()).toEqual([]);
   });
 
   it('unwhitelist lifts only global entries and puts the item back on lists', async () => {
