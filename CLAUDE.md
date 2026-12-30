@@ -29,7 +29,7 @@ Local data lives in `.dev-config/` (gitignored); set `EVICTARR_CONFIG_DIR` to ch
   - `lists/` `diff.ts` (pure list membership diff), `evaluate-list.ts` (evaluate, preview, exclusions), `list-repo.ts`, `timers.ts` (deletion dates after edits, 7-day auto-delete floor), `schedule.ts` (per-list cron)
   - `actions/` `delete.ts` (the only delete path: dry run, caps, per-item whitelist/membership checks, identity check, `delete_attempt` row before every DELETE, action_log), `recheck.ts` (fresh Tautulli/Plex re-check before automatic deletes), `whitelist.ts`, `log.ts`
   - `notifications/` Discord/webhook targets (URLs are secrets, masked like keys), pure message `format.ts`, `events.ts` hooks
-  - `media/subject.ts` maps a media_item row to the rule subject and the API DTO
+  - `media/subject.ts` maps a media_item row to the rule subject and the API DTO; `links.ts` (pure) builds its links out to Sonarr/Radarr, Plex and Tautulli from a per-request `MediaDtoContext` (`context.ts`, no secrets)
   - `routes/` health, services, media (+ poster proxy, facets), jobs, settings, lists, activity, notifications
 - `apps/server/scripts`: `mock-stack.ts`/`mock-seed.ts` (fake services), `dev-stack/` (seed for the real dev stack: `catalogue.ts` titles and plays, `seed.ts`, `history.ts`, `stack.ts` addresses and keys, `record.ts` fixture recorder)
 - `apps/server/test`: MSW server/fixtures/handlers (hand-built scenario) and `msw/recorded/` (real responses from the dev stack, replayed by `msw/recorded.ts`, checked in `recorded.test.ts`), and integration tests
