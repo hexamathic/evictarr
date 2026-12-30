@@ -397,7 +397,9 @@ describe('runSync', () => {
     server.use(...seerrHandlers(f.SEERR_URL, f.SEERR_KEY, []));
     const stopped = await ctx.scheduler.trigger('sync', 'manual');
     expect(stopped.status).toBe('failed');
-    expect(stopped.error).toMatch(/^Sync stopped: Seerr requested titles returned 0 items, 5 last time/);
+    expect(stopped.error).toMatch(
+      /^Sync stopped: Seerr requested titles returned 0 items, 5 last time/,
+    );
 
     ctx.db.update(service).set({ enabled: false }).where(eq(service.id, seerr.id)).run();
     const run = await ctx.scheduler.trigger('sync', 'manual');
