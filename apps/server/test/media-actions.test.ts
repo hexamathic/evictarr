@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
 import { eq } from 'drizzle-orm';
 import { buildApp, type App } from '../src/app.js';
 import type { AppContext } from '../src/context.js';
@@ -302,5 +303,57 @@ describe('whitelist state on media', () => {
     });
     // Nothing else is touched by a whitelist.
     expect(ctx.db.select().from(listItem).where(eq(listItem.status, 'deleted')).all()).toEqual([]);
+  });
+});
+
+describe('notifications for Library deletes', () => {
+  const HOOK_URL = 'http://hooks.test/evictarr?token=hook-SECRET-1234';
+  let received: Record<string, unknown>[];
+
+  beforeEach(async () => {
+    received = [];
+    // MSW only: nothing leaves the process.
+    server.use(
+      http.post('http://hooks.test/evictarr', async ({ request }) => {
+        received.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ ok: true });
+      }),
+    );
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/notifications',
+      payload: { type: 'webhook', name: 'W', url: HOOK_URL, events: ['media.deleted'] },
+    });
+    expect(res.statusCode, res.body).toBe(201);
+  });
+
+  it('a real delete sends one "items deleted" message whose item has no list name', async () => {
+    setSettings(ctx.db, { 'deletion.dryRun': false });
+    const res = await act({
+      action: 'delete',
+      mediaItemIds: [media('Tenet').id],
+      addImportExclusion: false,
+    });
+    expect(res.json()).toMatchObject({ dryRun: false, succeeded: 1 });
+    await expect.poll(() => received.length).toBe(1);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(received).toHaveLength(1);
+    expect(received[0]).toMatchObject({
+      event: 'media.deleted',
+      title: '1 item deleted by hand',
+      dryRun: false,
+      data: { deleted: [expect.objectContaining({ title: 'Tenet', listName: null })] },
+    });
+  });
+
+  it('a dry run delete sends nothing', async () => {
+    const res = await act({
+      action: 'delete',
+      mediaItemIds: [media('Tenet').id],
+      addImportExclusion: false,
+    });
+    expect(res.json()).toMatchObject({ dryRun: true, succeeded: 1 });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(received).toHaveLength(0);
   });
 });
