@@ -30,8 +30,16 @@ function seerrIdsOf(
  * Another live item for the same title (e.g. the 1080p copy after the 4K one was deleted). Seerr
  * has one media entry for both, so clearing it would let the remaining copy be requested again.
  */
-function otherCopy(db: Db, row: MediaRow, mediaId: number): MediaRow | undefined {
-  const same: SQL[] = [sql`json_extract(${mediaItem.facts}, '$.seerr.mediaId') = ${mediaId}`];
+function otherCopy(
+  db: Db,
+  row: MediaRow,
+  ids: { mediaId: number; tmdbId: number },
+): MediaRow | undefined {
+  const same: SQL[] = [
+    sql`json_extract(${mediaItem.facts}, '$.seerr.mediaId') = ${ids.mediaId}`,
+    // Seerr's TMDB id: a series matched by TVDB id may have none of its own.
+    eq(mediaItem.tmdbId, ids.tmdbId),
+  ];
   if (row.tmdbId !== null) same.push(eq(mediaItem.tmdbId, row.tmdbId));
   if (row.tvdbId !== null) same.push(eq(mediaItem.tvdbId, row.tvdbId));
   return db
@@ -92,7 +100,7 @@ export async function clearDeletedFromSeerr(db: Db, items: DeletedItem[]): Promi
       const label = row.year ? `${row.title} (${row.year})` : row.title;
 
       try {
-        const other = otherCopy(db, row, ids.mediaId);
+        const other = otherCopy(db, row, ids);
         if (other) {
           log(false, {
             skipped: true,

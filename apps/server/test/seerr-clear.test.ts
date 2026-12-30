@@ -88,6 +88,37 @@ describe('clearing Seerr after a delete', () => {
     ]);
   });
 
+  it("finds the other copy by Seerr's TMDB id when the deleted item has none", async () => {
+    setSettings(ctx.db, { 'deletion.dryRun': false });
+    // A series matched by TVDB id only, whose Seerr entry carries the TMDB id.
+    const wire = media('The Wire', services.sonarr.id);
+    ctx.db
+      .update(mediaItem)
+      .set({
+        tmdbId: null,
+        facts: { ...wire.facts, seerr: { mediaId: 50, tmdbId: 555, requests: [] } },
+      })
+      .where(eq(mediaItem.id, wire.id))
+      .run();
+    ctx.db
+      .insert(mediaItem)
+      .values({
+        type: 'series',
+        title: 'The Wire (other copy)',
+        tmdbId: 555,
+        matchStatus: 'unmatched',
+      })
+      .run();
+    await del(wire.id);
+    expect(seerrCalls()).toHaveLength(0);
+    expect(clears()[0]!.details).toMatchObject({
+      skipped: true,
+      error: expect.stringMatching(
+        /Another copy is still in the library \(The Wire \(other copy\)/,
+      ),
+    });
+  });
+
   it('clears once when every copy is deleted in the same batch', async () => {
     setSettings(ctx.db, { 'deletion.dryRun': false });
     await del(
