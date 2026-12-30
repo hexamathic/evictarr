@@ -25,12 +25,13 @@ const summary = (action: string, results: ActionItemResult[]): ListItemActionRes
 
 /**
  * Whitelist items for one list or globally (all lists), optionally until a date.
- * Replaces an existing whitelist entry with the same scope.
+ * Replaces an existing whitelist entry with the same scope. `listId` is the list the action was
+ * started from, or null from the Library, which only whitelists globally.
  */
 export function whitelistItems(
   db: Db,
   req: {
-    listId: number;
+    listId: number | null;
     mediaItemIds: number[];
     scope: 'list' | 'global';
     expiresAt?: string | null;
@@ -38,6 +39,9 @@ export function whitelistItems(
     actor: string;
   },
 ): ListItemActionResult {
+  if (req.listId === null && req.scope !== 'global') {
+    throw new Error('A whitelist without a list must be global');
+  }
   const media = loadMedia(db, req.mediaItemIds);
   const targetListId = req.scope === 'global' ? null : req.listId;
   const ts = new Date().toISOString();
@@ -93,11 +97,12 @@ export function whitelistItems(
 
 /**
  * Lift the whitelist entries that apply to this list: its own and any global one (which also
- * affects other lists). Affected lists are re-evaluated so items return or drop off at once.
+ * affects other lists). With a null `listId` (the Library) only global entries are lifted, and
+ * list-specific ones stay. Affected lists are re-evaluated so items return or drop off at once.
  */
 export function unwhitelistItems(
   db: Db,
-  req: { listId: number; mediaItemIds: number[]; actor: string },
+  req: { listId: number | null; mediaItemIds: number[]; actor: string },
 ) {
   const media = loadMedia(db, req.mediaItemIds);
   let touchedGlobal = false;
@@ -108,7 +113,9 @@ export function unwhitelistItems(
         .where(
           and(
             eq(exclusion.mediaItemId, m.id),
-            or(isNull(exclusion.listId), eq(exclusion.listId, req.listId)),
+            req.listId === null
+              ? isNull(exclusion.listId)
+              : or(isNull(exclusion.listId), eq(exclusion.listId, req.listId)),
           ),
         )
         .returning({ listId: exclusion.listId })
@@ -127,7 +134,9 @@ export function unwhitelistItems(
   });
   const lists = touchedGlobal
     ? db.select().from(list).all()
-    : db.select().from(list).where(eq(list.id, req.listId)).all();
+    : req.listId === null
+      ? []
+      : db.select().from(list).where(eq(list.id, req.listId)).all();
   for (const l of lists) evaluateList(db, l);
   return summary(
     'unwhitelist',
