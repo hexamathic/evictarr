@@ -143,7 +143,13 @@ test('turning off dry run needs a typed confirmation, then deletes through Radar
   await page.getByRole('button', { name: /^Deleted/ }).click();
   await expect(row(inception)).toBeVisible();
   await page.goto('/activity');
-  await expect(row(/Inception/).first()).toContainText('Deleted');
+  // Newest first: Seerr was left alone, since the Radarr 4K copy is still in the library.
+  await expect(row(/Inception/).first()).toContainText('Seerr: skipped');
+  await expect(row(/Inception/).nth(1)).toContainText('Deleted');
+  const seerrMedia = await page.request.get(`${mockUrl.seerr}/api/v1/movie/27205`, {
+    headers: { 'X-Api-Key': 'seerr-key-0001' },
+  });
+  expect((await seerrMedia.json()).mediaInfo?.id).toBe(10);
 
   // Back to the safe default.
   await page.goto('/settings/general');

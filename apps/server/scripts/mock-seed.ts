@@ -29,6 +29,12 @@ const services = [
     url: `http://localhost:${BASE + 4}`,
     apiKey: f.RADARR4K_KEY,
   },
+  {
+    type: 'seerr',
+    name: 'Seerr (mock)',
+    url: `http://localhost:${BASE + 6}`,
+    apiKey: f.SEERR_KEY,
+  },
 ];
 for (const s of services) {
   const res = await fetch(`${api}/api/services`, {

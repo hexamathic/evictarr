@@ -1,9 +1,10 @@
 /**
- * A fake Plex / Tautulli / Sonarr / Radarr stack for trying Evictarr locally without real servers.
- * Serves the test fixtures over HTTP. Sonarr/Radarr DELETE /series/:id and /movie/:id are
- * simulated in memory (the item disappears until the mock restarts); nothing touches disk.
- * Every other non-GET method gets 405. A webhook receiver on BASE+5 accepts POST /hook/<anything>
- * and lists what it received at GET /received, for trying notifications.
+ * A fake Plex / Tautulli / Sonarr / Radarr / Seerr stack for trying Evictarr locally without real
+ * servers. Serves the test fixtures over HTTP. Sonarr/Radarr DELETE /series/:id and /movie/:id and
+ * Seerr DELETE /api/v1/media/:id are simulated in memory (the item disappears until the mock
+ * restarts); nothing touches disk. Every other non-GET method gets 405. A webhook receiver on
+ * BASE+5 accepts POST /hook/<anything> and lists what it received at GET /received, for trying
+ * notifications. Seerr is on BASE+6.
  *
  *   pnpm dev:mock        then add the services printed below in Settings -> Services
  */
@@ -11,7 +12,10 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import * as f from '../test/msw/fixtures.js';
 
 const generated = Number(process.env.MOCK_ITEMS ?? 0);
-/** Plex on BASE, Tautulli +1, Sonarr +2, Radarr +3, Radarr 4K +4, webhook +5. e2e uses 7491. */
+/**
+ * Plex on BASE, Tautulli +1, Sonarr +2, Radarr +3, Radarr 4K +4, webhook +5, Seerr +6. e2e uses
+ * 7491.
+ */
 const BASE = Number(process.env.MOCK_PORT_BASE ?? 7481);
 
 /** Optional extra generated movies (MOCK_ITEMS=5000) to try the virtualised table. */
@@ -65,6 +69,8 @@ type Handler = (url: URL, req: IncomingMessage) => unknown;
 
 /** Per-port in-memory item lists that DELETE removes from. */
 const deletes: Record<number, { kind: 'series' | 'movie'; items: unknown[] }> = {};
+/** Per-port DELETE handlers for other APIs (Seerr): [status, body]. */
+const otherDeletes: Record<number, (url: URL) => [number, unknown]> = {};
 
 function serve(
   name: string,
@@ -89,6 +95,16 @@ function serve(
         `${name}: simulated delete of "${(gone as { title: string }).title}" (${url.search})`,
       );
       return send(200, {});
+    }
+    const other = otherDeletes[port];
+    if (req.method === 'DELETE' && other) {
+      if (!auth(url, req)) return send(401, { error: 'Unauthorized' });
+      const [status, body] = other(url);
+      if (status === 204) {
+        res.writeHead(204);
+        return res.end();
+      }
+      return send(status, body);
     }
     if (req.method !== 'GET')
       return send(405, { error: 'mock stack only supports GET and simulated deletes' });
@@ -199,6 +215,45 @@ arr(BASE + 2, 'Sonarr', 'Sonarr', f.SONARR_KEY, 'series', f.sonarrSeries);
 arr(BASE + 3, 'Radarr', 'Radarr', f.RADARR_KEY, 'movie', [...f.radarrMovies, ...extra.radarr]);
 arr(BASE + 4, 'Radarr 4K', 'Radarr', f.RADARR4K_KEY, 'movie', f.radarr4kMovies);
 
+/** Seerr: requests from the fixtures; deleting a media entry drops its requests until restart. */
+function seerr(port: number) {
+  type Req = (typeof f.seerrRequests)[number];
+  const deleted = new Set<number>();
+  const live = (): Req[] => f.seerrRequests.filter((r) => !deleted.has(r.media.id));
+  const details = (mediaType: string) => (url: URL) => {
+    const tmdbId = Number(url.pathname.split('/').pop());
+    const media = live().find(
+      (r) => r.media.mediaType === mediaType && r.media.tmdbId === tmdbId,
+    )?.media;
+    return { id: tmdbId, mediaInfo: media };
+  };
+  otherDeletes[port] = (url) => {
+    const m = /^\/api\/v1\/media\/(\d+)$/.exec(url.pathname);
+    const id = m ? Number(m[1]) : NaN;
+    if (!live().some((r) => r.media.id === id)) return [404, { message: 'Media not found' }];
+    deleted.add(id);
+    console.log(`Seerr: simulated removal of media ${id}`);
+    return [204, null];
+  };
+  serve(
+    'Seerr',
+    port,
+    // /status is public, like the real one.
+    (u, r) => u.pathname === '/api/v1/status' || r.headers['x-api-key'] === f.SEERR_KEY,
+    {
+      '/api/v1/status': () => ({ version: '2.7.3-mock', commitTag: 'mock' }),
+      '/api/v1/request': (url) => {
+        const all = live();
+        const results = page(all, url, 'skip', 'take');
+        return { pageInfo: { pages: 1, results: all.length }, results };
+      },
+      '/api/v1/movie/(\\d+)': details('movie'),
+      '/api/v1/tv/(\\d+)': details('tv'),
+    },
+  );
+}
+seerr(BASE + 6);
+
 // Webhook receiver for notifications (Discord-style or generic JSON). Keeps the last 100 bodies.
 const received: { path: string; body: unknown; at: string }[] = [];
 createServer((req, res) => {
@@ -230,5 +285,6 @@ Add these in Settings -> Services (or run: pnpm --filter @evictarr/server dev:mo
   Sonarr     http://localhost:${BASE + 2}  key   ${f.SONARR_KEY}
   Radarr     http://localhost:${BASE + 3}  key   ${f.RADARR_KEY}
   Radarr 4K  http://localhost:${BASE + 4}  key   ${f.RADARR4K_KEY}
+  Seerr      http://localhost:${BASE + 6}  key   ${f.SEERR_KEY}
 Notifications (Settings -> Notifications, type Webhook): http://localhost:${BASE + 5}/hook/test
 ${generated ? `Serving ${generated} extra generated movies.` : 'Set MOCK_ITEMS=5000 to add generated movies.'}`);
