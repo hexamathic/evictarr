@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { and, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { MediaFacets, MediaItemDto, MediaQuery } from '@evictarr/shared';
+import { mediaDtoContext } from '../media/context.js';
 import { toMediaDto } from '../media/subject.js';
 import type { AppContext } from '../context.js';
 import { mediaItem, service } from '../db/schema.js';
@@ -37,14 +38,8 @@ export const mediaRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (ap
         .where(and(...where))
         .orderBy(mediaItem.title)
         .all();
-      const names = new Map(
-        db
-          .select({ id: service.id, name: service.name })
-          .from(service)
-          .all()
-          .map((s) => [s.id, s.name]),
-      );
-      return rows.map((r) => toMediaDto(r, names));
+      const dtoCtx = mediaDtoContext(db);
+      return rows.map((r) => toMediaDto(r, dtoCtx));
     },
   );
 

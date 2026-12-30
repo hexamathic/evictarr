@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ServiceType } from './services.js';
 
 export const MediaType = z.enum(['movie', 'series']);
 export type MediaType = z.infer<typeof MediaType>;
@@ -11,6 +12,15 @@ export type MediaType = z.infer<typeof MediaType>;
  */
 export const MatchStatus = z.enum(['matched', 'unmatched', 'ambiguous', 'arr_only']);
 export type MatchStatus = z.infer<typeof MatchStatus>;
+
+/** A link out to the item in one of the services (opened in the browser, never fetched). */
+export const MediaLink = z.object({
+  service: ServiceType,
+  /** The service's name, e.g. "Radarr 4K". */
+  label: z.string(),
+  url: z.string(),
+});
+export type MediaLink = z.infer<typeof MediaLink>;
 
 export const MediaItemDto = z.object({
   id: z.number().int(),
@@ -39,6 +49,8 @@ export const MediaItemDto = z.object({
   arrAddedAt: z.string().nullable(),
   matchStatus: MatchStatus,
   lastSyncedAt: z.string(),
+  /** Sonarr/Radarr, Plex and Tautulli pages for the item, for the services that know it. */
+  links: z.array(MediaLink),
 });
 export type MediaItemDto = z.infer<typeof MediaItemDto>;
 

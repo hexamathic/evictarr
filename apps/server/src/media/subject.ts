@@ -1,5 +1,6 @@
 import type { MediaItemDto, RuleSubject } from '@evictarr/shared';
 import type { mediaItem } from '../db/schema.js';
+import { mediaLinks, type MediaDtoContext } from './links.js';
 
 type Row = typeof mediaItem.$inferSelect;
 
@@ -49,7 +50,8 @@ export function maxCount(a: number | null, b: number | null): number | null {
   return Math.max(a, b);
 }
 
-export function toMediaDto(row: Row, serviceNames: Map<number, string>): MediaItemDto {
+/** `ctx` comes from `mediaDtoContext(db)`, built once per request. */
+export function toMediaDto(row: Row, ctx: MediaDtoContext): MediaItemDto {
   return {
     id: row.id,
     type: row.type,
@@ -69,12 +71,14 @@ export function toMediaDto(row: Row, serviceNames: Map<number, string>): MediaIt
     lastWatchedAt: maxIso(row.tautulliLastPlayed, row.plexLastViewedAt),
     playCount: maxCount(row.tautulliPlayCount, row.plexViewCount),
     arrServiceId: row.arrServiceId,
-    arrServiceName: row.arrServiceId !== null ? (serviceNames.get(row.arrServiceId) ?? null) : null,
+    arrServiceName:
+      row.arrServiceId !== null ? (ctx.services.get(row.arrServiceId)?.name ?? null) : null,
     arrId: row.arrId,
     sizeBytes: row.sizeBytes,
     arrAddedAt: row.arrAddedAt,
     matchStatus: row.matchStatus,
     lastSyncedAt: row.lastSyncedAt,
+    links: mediaLinks(row, ctx),
   };
 }
 

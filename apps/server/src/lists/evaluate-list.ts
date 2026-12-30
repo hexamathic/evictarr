@@ -8,7 +8,8 @@ import {
   type RuleTree,
 } from '@evictarr/shared';
 import type { Db, DbOrTx } from '../db/client.js';
-import { exclusion, list, listItem, mediaItem, service } from '../db/schema.js';
+import { exclusion, list, listItem, mediaItem } from '../db/schema.js';
+import { mediaDtoContext } from '../media/context.js';
 import { isDeletable, toMediaDto, toRuleSubject } from '../media/subject.js';
 import { diffListItems } from './diff.js';
 
@@ -76,7 +77,7 @@ const PREVIEW_LIMIT = 500;
 export function previewList(db: Db, def: ListDefinition, now = Date.now()): ListPreviewResult {
   const { inScope, matching } = matchingItems(db, def, now);
   const globallyExcluded = excludedIds(db, null, new Date(now).toISOString());
-  const names = serviceNames(db);
+  const dtoCtx = mediaDtoContext(db);
   const sorted = [...matching].sort((a, b) => (b.sizeBytes ?? 0) - (a.sizeBytes ?? 0));
   return {
     evaluated: inScope.length,
@@ -84,18 +85,8 @@ export function previewList(db: Db, def: ListDefinition, now = Date.now()): List
     totalSizeBytes: matching.reduce((s, m) => s + (m.sizeBytes ?? 0), 0),
     notDeletable: matching.filter((m) => !isDeletable(m)).length,
     whitelisted: matching.filter((m) => globallyExcluded.has(m.id)).length,
-    items: sorted.slice(0, PREVIEW_LIMIT).map((m) => toMediaDto(m, names)),
+    items: sorted.slice(0, PREVIEW_LIMIT).map((m) => toMediaDto(m, dtoCtx)),
   };
-}
-
-export function serviceNames(db: Db): Map<number, string> {
-  return new Map(
-    db
-      .select({ id: service.id, name: service.name })
-      .from(service)
-      .all()
-      .map((s) => [s.id, s.name]),
-  );
 }
 
 /** Evaluate a list against the cache and apply the diff in one transaction. */

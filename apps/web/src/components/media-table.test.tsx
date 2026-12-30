@@ -42,6 +42,7 @@ const item = (i: number, over: Partial<MediaItemDto> = {}): MediaItemDto => ({
   arrAddedAt: null,
   matchStatus: 'matched',
   lastSyncedAt: '2026-01-01T00:00:00Z',
+  links: [],
   ...over,
 });
 

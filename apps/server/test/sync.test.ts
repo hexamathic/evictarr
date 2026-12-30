@@ -587,7 +587,23 @@ describe('media, jobs and settings API', () => {
       lastWatchedAt: '2024-06-15T21:00:00.000Z', // Tautulli is more recent than Plex here
       playCount: 3,
       hasPoster: true,
+      links: [
+        { service: 'radarr', label: 'Radarr', url: `${f.RADARR_URL}/movie/27205` },
+        {
+          service: 'plex',
+          label: 'Plex',
+          url: 'https://app.plex.tv/desktop#!/server/abc123machine/details?key=%2Flibrary%2Fmetadata%2F101',
+        },
+        {
+          service: 'tautulli',
+          label: 'Tautulli',
+          url: `${f.TAUTULLI_URL}/info?rating_key=101&source=history`,
+        },
+      ],
     });
+    expect(JSON.stringify(media)).not.toMatch(
+      new RegExp([f.PLEX_TOKEN, f.TAUTULLI_KEY, f.RADARR_KEY, f.SONARR_KEY].join('|')),
+    );
 
     const unmatched = (await app.inject('/api/media?status=unmatched')).json();
     expect(unmatched.map((m: { title: string }) => m.title).sort()).toEqual([
