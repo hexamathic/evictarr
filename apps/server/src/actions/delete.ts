@@ -8,6 +8,7 @@ import { lastSyncCutoff } from '../sync/sync-job.js';
 import { isDeletable } from '../media/subject.js';
 import { getSettings } from '../settings.js';
 import { logAction, logUnknownItem } from './log.js';
+import { clearDeletedFromSeerr, type DeletedItem } from './seerr-clear.js';
 
 type MediaRow = typeof mediaItem.$inferSelect;
 type ServiceRow = typeof service.$inferSelect;
@@ -82,6 +83,8 @@ export interface DeleteRunResult extends ListItemActionResult {
   usedBytes: number;
   /** Items deleted, dry-run deleted, or sent without a clear result: what counts against caps. */
   usedItems: number;
+  /** Problems after the deletes that did not change their outcome (Seerr not cleared). */
+  warnings: string[];
 }
 
 /**
@@ -122,6 +125,8 @@ export function deleteClearlyRefused(err: unknown): boolean {
  * - Deletes and syncs never overlap (mediaLock), so a sync cannot resurrect a deleted item.
  * - Every attempt, successful or not, is written to action_log. A real DELETE is preceded by a
  *   `delete_attempt` row, so even a crash right after the request leaves a trace.
+ * - After the batch, titles that were really deleted may be cleared from Seerr
+ *   (`seerr-clear.ts`); a failure there is only a warning.
  */
 export async function deleteMediaItems(
   db: Db,
@@ -196,6 +201,8 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
   /** Bytes deleted (or that would be) so far, using the size Sonarr/Radarr reported. */
   let usedBytes = 0;
   let usedItems = 0;
+  /** Really deleted, for the Seerr clear after the batch (it never holds up the next DELETE). */
+  const deleted: DeletedItem[] = [];
 
   for (const id of ids) {
     // Re-read per item: turning dry run on must stop a batch that is already running.
@@ -391,7 +398,11 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
       { mediaItemId: id, title: row.title, ok: true, message: `Deleted through ${svc.name}` },
       { dryRun: false, outcome: 'deleted', bytes: size },
     );
+    deleted.push({ row, actor: req.actor, listId: req.listId });
   }
+
+  // Only `deleted` outcomes get here: never dry run, unknown, rejected or refused. Never throws.
+  const warnings = await clearDeletedFromSeerr(db, deleted);
 
   // `rejected` counts too: the DELETE went out, even though Sonarr/Radarr refused it.
   const sentForReal = outcomes.some(
@@ -408,6 +419,7 @@ async function runDelete(db: Db, req: DeleteRequest): Promise<DeleteRunResult> {
     outcomes,
     usedBytes,
     usedItems,
+    warnings,
   };
 }
 

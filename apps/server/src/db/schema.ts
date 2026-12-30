@@ -137,6 +137,7 @@ export const actionLog = sqliteTable(
         'whitelist',
         'unwhitelist',
         'reset_timer',
+        'seerr_clear',
       ],
     }).notNull(),
     /** "user:<name>", "job:auto-delete", ... */

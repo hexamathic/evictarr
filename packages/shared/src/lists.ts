@@ -187,6 +187,8 @@ export const ListItemActionResult = z.object({
   succeeded: z.number().int(),
   failed: z.number().int(),
   results: z.array(ActionItemResult),
+  /** Problems after the action that did not change its outcome (e.g. Seerr not cleared). */
+  warnings: z.array(z.string()).optional(),
 });
 export type ListItemActionResult = z.infer<typeof ListItemActionResult>;
 
@@ -202,6 +204,11 @@ export const ActionLogAction = z.enum([
   'whitelist',
   'unwhitelist',
   'reset_timer',
+  /**
+   * After a real delete, the title's Seerr media entry (and its requests) was removed, so it can
+   * be requested again. `success: false` with `details.skipped` when it was left alone.
+   */
+  'seerr_clear',
 ]);
 export type ActionLogAction = z.infer<typeof ActionLogAction>;
 

@@ -314,6 +314,7 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
     }
     usedBytes += result.usedBytes;
     usedItems += result.usedItems;
+    stats.warnings.push(...result.warnings);
     const sizes = new Map(batch.map((d) => [d.mediaItemId, d.sizeBytes]));
     // Counted per item: dry run is re-read per item, so one batch can hold both modes.
     result.results.forEach((r, i) => {

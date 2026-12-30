@@ -18,6 +18,7 @@ const actionLabels: Record<ActionLogAction, string> = {
   whitelist: 'Whitelisted',
   unwhitelist: 'Whitelist removed',
   reset_timer: 'Timer reset',
+  seerr_clear: 'Cleared from Seerr',
 };
 
 const columns: ColumnDef<ActionLogDto>[] = [
@@ -55,6 +56,24 @@ const columns: ColumnDef<ActionLogDto>[] = [
             title="The DELETE was sent but Sonarr/Radarr gave no clear answer, so it may have deleted the files. It counts against the deletion limits; the next sync shows whether it is gone."
           >
             Delete sent, result unknown
+          </Badge>
+        );
+      }
+      if (r.action === 'seerr_clear') {
+        return r.success ? (
+          <Badge
+            variant="secondary"
+            title="Removed from Seerr after the delete, so it can be requested again"
+          >
+            Cleared from Seerr
+          </Badge>
+        ) : r.details?.skipped === true ? (
+          <Badge variant="outline" title="Nothing was removed from Seerr">
+            Seerr: skipped
+          </Badge>
+        ) : (
+          <Badge variant="destructive" title="The delete itself went through">
+            Seerr clear failed
           </Badge>
         );
       }

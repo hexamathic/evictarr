@@ -159,6 +159,7 @@ function ListDetailPage() {
     setSelection({});
     if (r.failed) toast.error(`${verb}: ${r.succeeded} done, ${r.failed} failed`);
     else toast.success(`${verb}: ${r.succeeded} item(s)`);
+    for (const w of r.warnings ?? []) toast.warning(w);
   };
 
   if (error) return <p className="p-6 text-destructive">{error.message}</p>;

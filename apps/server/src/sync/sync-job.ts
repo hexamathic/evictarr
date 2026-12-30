@@ -388,6 +388,26 @@ function deletedSince(db: Db, since: string): Record<string, number> {
       bump(`tautulli:${r.plexSectionId}`);
     }
   }
+  // Clearing a title from Seerr after a delete removes its requests there too.
+  const clears = db
+    .select({ details: actionLog.details })
+    .from(actionLog)
+    .where(
+      and(
+        eq(actionLog.action, 'seerr_clear'),
+        eq(actionLog.success, true),
+        eq(actionLog.dryRun, false),
+        gt(actionLog.ts, since),
+      ),
+    )
+    .all();
+  for (const { details } of clears) {
+    const serviceId = details?.serviceId;
+    const count = details?.requestCount;
+    if (typeof serviceId === 'number' && typeof count === 'number' && count > 0) {
+      out[`seerr:${serviceId}`] = (out[`seerr:${serviceId}`] ?? 0) + count;
+    }
+  }
   return out;
 }
 
