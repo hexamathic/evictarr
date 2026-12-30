@@ -14,6 +14,7 @@ import {
   ListPreviewResult,
 } from '@evictarr/shared';
 import type { AppContext } from '../context.js';
+import { ACTOR } from './actor.js';
 import { exclusion, listItem, mediaItem } from '../db/schema.js';
 import { deleteMediaItems } from '../actions/delete.js';
 import { resetTimers, unwhitelistItems, whitelistItems } from '../actions/whitelist.js';
@@ -30,7 +31,7 @@ import {
 import { mediaDtoContext } from '../media/context.js';
 import { toMediaDto, toRuleSubject } from '../media/subject.js';
 import { scheduleProblem } from '../lists/schedule.js';
-import { notifyDeletedPerMode } from '../notifications/events.js';
+import { notifyManualDeletes } from '../notifications/events.js';
 import { NotFoundError } from '../services/service-repo.js';
 
 const IdParams = z.object({ id: z.coerce.number().int() });
@@ -45,8 +46,6 @@ function checkSchedule(schedule: string | null) {
   const problem = scheduleProblem(schedule);
   if (problem) throw new InvalidScheduleError(problem);
 }
-/** No authentication yet (Phase 6), so every UI action is attributed to the local user. */
-const ACTOR = 'user:local';
 
 export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app, { ctx }) => {
   const { db } = ctx;
@@ -211,29 +210,9 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
             },
             'delete requested',
           );
-          // Real deletes only (per item: dry run can be turned on during the batch); a manual
-          // dry run is shown to the user right away.
-          if (outcomes.some((o) => !o.dryRun)) {
-            const sizes = new Map(
-              db
-                .select({ id: mediaItem.id, sizeBytes: mediaItem.sizeBytes })
-                .from(mediaItem)
-                .where(inArray(mediaItem.id, body.mediaItemIds))
-                .all()
-                .map((m) => [m.id, m.sizeBytes]),
-            );
-            void notifyDeletedPerMode(db, {
-              automatic: false,
-              modes: ['real'],
-              items: result.results.map((r, i) => ({
-                ...r,
-                listName: l.name,
-                dryRun: outcomes[i]!.dryRun,
-                outcome: outcomes[i]!.outcome,
-                sizeBytes: outcomes[i]!.bytes ?? sizes.get(r.mediaItemId) ?? null,
-              })),
-            }).then((errors) => errors.forEach((e) => req.log.warn(e)));
-          }
+          void notifyManualDeletes(db, { results: result.results, outcomes }, l.name).then(
+            (errors) => errors.forEach((e) => req.log.warn(e)),
+          );
           return result;
         }
         case 'whitelist':

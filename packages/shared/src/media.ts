@@ -85,3 +85,28 @@ export const MediaQuery = z.object({
   q: z.string().optional(),
 });
 export type MediaQuery = z.infer<typeof MediaQuery>;
+
+/** Media item ids for a bulk action. */
+export const MediaItemIds = z.array(z.number().int()).min(1).max(5000);
+
+/**
+ * An action on items from the Library, not tied to a list. A delete has no list, so only global
+ * whitelists block it; whitelisting is always global; unwhitelisting lifts global entries only.
+ */
+export const MediaItemAction = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('delete'),
+    mediaItemIds: MediaItemIds,
+    addImportExclusion: z.boolean(),
+    /** The dry run state the user saw when confirming (409 if it has changed since). */
+    expectDryRun: z.boolean(),
+  }),
+  z.object({
+    action: z.literal('whitelist'),
+    mediaItemIds: MediaItemIds,
+    expiresAt: z.string().datetime().nullable().optional(),
+    reason: z.string().trim().max(500).optional(),
+  }),
+  z.object({ action: z.literal('unwhitelist'), mediaItemIds: MediaItemIds }),
+]);
+export type MediaItemAction = z.infer<typeof MediaItemAction>;

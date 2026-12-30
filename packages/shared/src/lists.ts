@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MediaItemDto, MediaType } from './media.js';
+import { MediaItemDto, MediaItemIds, MediaType } from './media.js';
 import { RuleTree } from './rules/tree.js';
 
 export const ListScope = z.object({
@@ -147,7 +147,7 @@ export const ListEvaluationResult = z.object({
 });
 export type ListEvaluationResult = z.infer<typeof ListEvaluationResult>;
 
-const ids = z.array(z.number().int()).min(1).max(5000);
+const ids = MediaItemIds;
 
 export const ListItemAction = z.discriminatedUnion('action', [
   z.object({
