@@ -4,6 +4,7 @@ import {
   IntegrationError,
   PlexClient,
   RadarrClient,
+  SeerrClient,
   SonarrClient,
   TautulliClient,
   testConnection,
@@ -15,6 +16,7 @@ import {
   plexHandlers,
   radarrHandlers,
   requestLog,
+  seerrHandlers,
   sonarrHandlers,
   tautulliHandlers,
 } from './msw/handlers.js';
@@ -251,6 +253,80 @@ describe('PlexClient', () => {
   });
 });
 
+describe('SeerrClient', () => {
+  const client = () => new SeerrClient({ url: f.SEERR_URL, apiKey: f.SEERR_KEY });
+
+  it('reads every request page by page, oldest first, with the key header', async () => {
+    const many = Array.from({ length: 1203 }, (_, i) => ({
+      ...f.seerrRequests[0]!,
+      id: i + 1,
+      media: { ...f.seerrRequests[0]!.media, id: i + 1 },
+    }));
+    server.use(...seerrHandlers(f.SEERR_URL, f.SEERR_KEY, many));
+    const pages: number[] = [];
+    const requests = await client().getRequests(() => pages.push(1));
+    expect(requests).toHaveLength(1203);
+    expect(pages).toHaveLength(3);
+    const urls = requestLog.map((r) => new URL(r.url));
+    expect(urls.map((u) => u.searchParams.get('skip'))).toEqual(['0', '500', '1000']);
+    expect(urls[0]!.searchParams.get('take')).toBe('500');
+    expect(urls[0]!.searchParams.get('filter')).toBe('all');
+    expect(urls[0]!.searchParams.get('sortDirection')).toBe('asc');
+    expect(requestLog.every((r) => r.headers.get('x-api-key') === f.SEERR_KEY)).toBe(true);
+  });
+
+  it('parses requests with users and media ids', async () => {
+    server.use(...seerrHandlers());
+    const [first] = await client().getRequests();
+    expect(first).toMatchObject({
+      id: 1,
+      status: 5,
+      is4k: false,
+      media: { id: 10, tmdbId: 27205, externalServiceId: 1, externalServiceId4k: 7 },
+      requestedBy: { id: 1, displayName: 'Alice' },
+    });
+  });
+
+  it('asks Seerr to run its availability sync, reading only the job id and name', async () => {
+    const state = { jobRuns: [] as string[] };
+    server.use(...seerrHandlers(f.SEERR_URL, f.SEERR_KEY, f.seerrRequests, state));
+    expect(await client().runAvailabilitySync()).toEqual({
+      id: 'availability-sync',
+      name: 'Media Availability Sync',
+    });
+    expect(state.jobRuns).toEqual(['availability-sync']);
+    const [req] = requestLog;
+    expect(req!.method).toBe('POST');
+    expect(new URL(req!.url).pathname).toBe('/api/v1/settings/jobs/availability-sync/run');
+    expect(req!.headers.get('x-api-key')).toBe(f.SEERR_KEY);
+  });
+
+  it('accepts an odd or empty answer from the job endpoint', async () => {
+    server.use(
+      http.post(`${f.SEERR_URL}/api/v1/settings/jobs/:id/run`, () => new HttpResponse(null)),
+    );
+    expect(await client().runAvailabilitySync()).toEqual({ id: 'availability-sync', name: null });
+  });
+
+  it('reports a fork without the job as a 404', async () => {
+    server.use(
+      http.post(`${f.SEERR_URL}/api/v1/settings/jobs/:id/run`, () =>
+        HttpResponse.json({ message: 'Job not found.' }, { status: 404 }),
+      ),
+    );
+    await expect(client().runAvailabilitySync()).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('never puts the key into an error', async () => {
+    server.use(...seerrHandlers());
+    const bad = new SeerrClient({ url: f.SEERR_URL, apiKey: 'wrong-seerr-key' });
+    const err = await bad.getRequests().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(IntegrationError);
+    expect((err as Error).message).toMatch(/Seerr returned HTTP 401/);
+    expect((err as Error).message).not.toContain('wrong-seerr-key');
+  });
+});
+
 describe('testConnection', () => {
   beforeEach(() =>
     server.use(...sonarrHandlers(), ...radarrHandlers(), ...tautulliHandlers(), ...plexHandlers()),
@@ -273,6 +349,16 @@ describe('testConnection', () => {
       ok: true,
       message: 'Plex Media Server 1.41.3.9314-a0bfb8370 (TestPlex)',
     });
+  });
+
+  it('checks the Seerr key too, since its status endpoint is public', async () => {
+    server.use(...seerrHandlers());
+    await expect(
+      testConnection('seerr', { url: f.SEERR_URL, apiKey: f.SEERR_KEY }),
+    ).resolves.toEqual({ ok: true, message: 'Seerr 2.7.3', version: '2.7.3' });
+    const bad = await testConnection('seerr', { url: f.SEERR_URL, apiKey: 'nope-key' });
+    expect(bad).toMatchObject({ ok: false, message: expect.stringMatching(/401/) });
+    expect(bad.message).not.toContain('nope-key');
   });
 
   it('detects a Radarr URL configured as Sonarr', async () => {

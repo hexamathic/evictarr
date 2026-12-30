@@ -22,6 +22,15 @@ export const MediaLink = z.object({
 });
 export type MediaLink = z.infer<typeof MediaLink>;
 
+/** A Seerr request for the item. */
+export const MediaRequestDto = z.object({
+  /** The requester's name in Seerr. */
+  user: z.string(),
+  requestedAt: z.string(),
+  is4k: z.boolean(),
+});
+export type MediaRequestDto = z.infer<typeof MediaRequestDto>;
+
 export const MediaItemDto = z.object({
   id: z.number().int(),
   type: MediaType,
@@ -49,7 +58,12 @@ export const MediaItemDto = z.object({
   arrAddedAt: z.string().nullable(),
   matchStatus: MatchStatus,
   lastSyncedAt: z.string(),
-  /** Sonarr/Radarr, Plex and Tautulli pages for the item, for the services that know it. */
+  /**
+   * Seerr requests, oldest first (declined and failed ones left out); empty if never requested,
+   * null when the last sync had no Seerr.
+   */
+  requests: z.array(MediaRequestDto).nullable(),
+  /** Sonarr/Radarr, Plex, Tautulli and Seerr pages for the item, for the services that know it. */
   links: z.array(MediaLink),
 });
 export type MediaItemDto = z.infer<typeof MediaItemDto>;

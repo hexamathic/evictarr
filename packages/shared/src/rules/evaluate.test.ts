@@ -37,6 +37,10 @@ const subject = (over: Partial<RuleSubject> = {}): RuleSubject => ({
   monitored: true,
   status: 'released',
   rating: 8.8,
+  seerrRequested: true,
+  seerrRequestedBy: ['Alice', 'Bob'],
+  seerrRequestedAt: daysAgo(120),
+  seerrRequestCount: 2,
   ...over,
 });
 
@@ -260,6 +264,48 @@ describe('field registry', () => {
   });
 });
 
+describe('Seerr fields', () => {
+  const noSeerr = subject({
+    seerrRequested: null,
+    seerrRequestedBy: null,
+    seerrRequestedAt: null,
+    seerrRequestCount: null,
+  });
+  const neverRequested = subject({
+    seerrRequested: false,
+    seerrRequestedBy: [],
+    seerrRequestedAt: null,
+    seerrRequestCount: 0,
+  });
+  it.each<[string, RuleCondition, RuleSubject, boolean]>([
+    ['requested', cond('seerr.requested', 'eq', true), subject(), true],
+    ['never requested', cond('seerr.requested', 'eq', false), neverRequested, true],
+    ['requested by', cond('seerr.requestedBy', 'contains', ['bob']), subject(), true],
+    ['not requested by', cond('seerr.requestedBy', 'notContains', ['Carol']), subject(), true],
+    [
+      'latest request older than 90 days',
+      cond('seerr.requestedAt', 'olderThanDays', 90),
+      subject(),
+      true,
+    ],
+    [
+      'latest request not older than 180 days',
+      cond('seerr.requestedAt', 'olderThanDays', 180),
+      subject(),
+      false,
+    ],
+    ['request count', cond('seerr.requestCount', 'gte', 2), subject(), true],
+    ['zero requests is a value', cond('seerr.requestCount', 'eq', 0), neverRequested, true],
+    // Without Seerr data nothing matches but isEmpty (decision 15).
+    ['no data: requested = false', cond('seerr.requested', 'eq', false), noSeerr, false],
+    ['no data: count = 0', cond('seerr.requestCount', 'eq', 0), noSeerr, false],
+    ['no data: date', cond('seerr.requestedAt', 'olderThanDays', 1), noSeerr, false],
+    ['no data: isEmpty', cond('seerr.requestCount', 'isEmpty'), noSeerr, true],
+  ])('%s', (_name, c, s, expected) => {
+    expect(check(c, s)).toBe(expected);
+  });
+});
+
 describe('ruleSources', () => {
   const cond = (field: string): RuleNode => ({ kind: 'condition', field, op: 'isEmpty' });
   const group = (...children: RuleNode[]): RuleGroup => ({
@@ -275,6 +321,7 @@ describe('ruleSources', () => {
       group(cond('media.title'), group(cond('tautulli.playCount'), cond('watch.lastWatched'))),
       ['media', 'tautulli', 'watch'],
     ],
+    ['seerr field', group(cond('seerr.requestedAt')), ['seerr']],
     ['unknown field ignored', group(cond('nope.field'), cond('plex.addedAt')), ['plex']],
   ])('%s', (_case, tree, expected) => {
     expect([...ruleSources(tree)].sort()).toEqual([...expected].sort());

@@ -143,7 +143,11 @@ test('turning off dry run needs a typed confirmation, then deletes through Radar
   await page.getByRole('button', { name: /^Deleted/ }).click();
   await expect(row(inception)).toBeVisible();
   await page.goto('/activity');
+  // Evictarr never changes Seerr's data: after the delete it only asked Seerr to check
+  // availability, once for the batch.
   await expect(row(/Inception/).first()).toContainText('Deleted');
+  await expect(row(/Seerr availability sync/)).toHaveCount(1);
+  await expect(row(/Seerr availability sync/)).toContainText('Asked Seerr to check availability');
 
   // Back to the safe default.
   await page.goto('/settings/general');

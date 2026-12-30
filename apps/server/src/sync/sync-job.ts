@@ -2,7 +2,14 @@ import { and, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 import { SyncSourceCounts, type SyncStats } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { actionLog, mediaItem } from '../db/schema.js';
-import { PlexClient, RadarrClient, SonarrClient, TautulliClient } from '../integrations/index.js';
+import {
+  PlexClient,
+  RadarrClient,
+  SeerrClient,
+  SonarrClient,
+  TautulliClient,
+} from '../integrations/index.js';
+import type { SeerrRequest } from '../integrations/seerr/client.js';
 import type { TautulliMediaInfoRow } from '../integrations/tautulli/client.js';
 import { mediaLock } from '../jobs/media-lock.js';
 import { lastRun } from '../jobs/runner.js';
@@ -25,7 +32,15 @@ interface FetchedData {
   /** Per Tautulli service, for the gap lookups (fillAllTautulliGaps). */
   tautulliFetches: TautulliFetch[];
   arr: ArrInstanceInput[];
+  /** Per Seerr service; empty when none is enabled (items then get no `facts.seerr`). */
+  seerr: SeerrFetch[];
   warnings: string[];
+}
+
+interface SeerrFetch {
+  serviceId: number;
+  name: string;
+  requests: SeerrRequest[];
 }
 
 const conn = (s: ServiceRow) => ({ url: s.url, apiKey: s.apiKey });
@@ -155,6 +170,11 @@ async function fetchArr(s: ServiceRow, progress: Progress): Promise<ArrInstanceI
   return result;
 }
 
+async function fetchSeerr(s: ServiceRow, progress: Progress): Promise<SeerrFetch> {
+  const requests = await new SeerrClient(conn(s)).getRequests(progress);
+  return { serviceId: s.id, name: s.name, requests };
+}
+
 /**
  * Fetch every enabled service. Any failure aborts the whole sync and keeps the previous cache:
  * a partial sync (e.g. Tautulli down) would make items look unwatched, which is exactly the kind
@@ -167,6 +187,7 @@ export async function fetchAll(db: Db, progress: Progress = noProgress): Promise
   const plex = services.filter((s) => s.type === 'plex');
   const tautulli = services.filter((s) => s.type === 'tautulli');
   const arrs = services.filter((s) => s.type === 'sonarr' || s.type === 'radarr');
+  const seerr = services.filter((s) => s.type === 'seerr');
   const warnings: string[] = [];
   if (plex.length === 0)
     warnings.push('Plex is not configured: every arr item is treated as arr_only');
@@ -177,6 +198,8 @@ export async function fetchAll(db: Db, progress: Progress = noProgress): Promise
     Promise.all(plex.map((s) => fetchPlex(db, s, progress, warnings))).then((r) => r.flat()),
     Promise.all(tautulli.map((s) => fetchTautulli(s, progress))),
     Promise.all(arrs.map((s) => fetchArr(s, progress))),
+    // Also all-or-nothing: without its requests every item would look never requested.
+    Promise.all(seerr.map((s) => fetchSeerr(s, progress))),
   ]);
   const errors = results.flatMap((r) =>
     r.status === 'rejected' ? [String((r.reason as Error)?.message ?? r.reason)] : [],
@@ -184,10 +207,11 @@ export async function fetchAll(db: Db, progress: Progress = noProgress): Promise
   if (errors.length)
     throw new SyncError(`Sync aborted, the cache was not changed: ${errors.join('; ')}`);
 
-  const [p, t, a] = results as [
+  const [p, t, a, o] = results as [
     PromiseFulfilledResult<PlexSectionInput[]>,
     PromiseFulfilledResult<TautulliFetch[]>,
     PromiseFulfilledResult<ArrInstanceInput[]>,
+    PromiseFulfilledResult<SeerrFetch[]>,
   ];
   return {
     plex: p.value,
@@ -195,6 +219,7 @@ export async function fetchAll(db: Db, progress: Progress = noProgress): Promise
     tautulliFetches: t.value,
     tautulliLibraries: t.value.flatMap((r) => r.libraries),
     arr: a.value,
+    seerr: o.value,
     warnings,
   };
 }
@@ -332,6 +357,14 @@ export function sourceCounts(data: FetchedData): SourceCounts {
       count: lib.count,
     };
   }
+  for (const o of data.seerr) {
+    // Titles (media entries), not requests: clearing one after a delete removes all its
+    // requests, declined ones included, so deletedSince can credit exactly one per clear.
+    counts[`seerr:${o.serviceId}`] = {
+      label: `${o.name} requested titles`,
+      count: new Set(o.requests.map((r) => r.media.id)).size,
+    };
+  }
   return counts;
 }
 
@@ -389,7 +422,7 @@ function guardAgainstShrink(db: Db, current: SourceCounts) {
     deletedSince: deletedSince(db, lastSyncCutoff(db) ?? last.startedAt),
     serviceActive: (key) => {
       const [kind, id] = key.split(':');
-      if (kind === 'arr') return services.some((s) => String(s.id) === id);
+      if (kind === 'arr' || kind === 'seerr') return services.some((s) => String(s.id) === id);
       return kind === 'plex' || kind === 'tautulli' ? hasType(kind) : false;
     },
   });
@@ -403,7 +436,10 @@ async function syncLocked(db: Db, opts: SyncOptions): Promise<SyncStats> {
   const sources = sourceCounts(data);
   if (!opts.force) guardAgainstShrink(db, sources);
   await fillAllTautulliGaps(data, opts.onProgress);
-  const records = matchMedia(data);
+  const records = matchMedia({
+    ...data,
+    seerr: data.seerr.length ? data.seerr.flatMap((o) => o.requests) : null,
+  });
   const { removed } = upsertMedia(db, records);
   const count = (s: MediaRecord['matchStatus']) =>
     records.filter((r) => r.matchStatus === s).length;

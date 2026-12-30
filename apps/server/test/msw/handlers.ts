@@ -179,10 +179,69 @@ export function plexHandlers(
   ];
 }
 
+/**
+ * A fake Seerr: requests paged by take/skip, and the jobs run endpoint, which counts runs in
+ * `state.jobRuns` (MSW only: tests can never reach a real Seerr). It has no media DELETE:
+ * Evictarr never changes Seerr's data.
+ */
+export function seerrHandlers(
+  url = f.SEERR_URL,
+  key = f.SEERR_KEY,
+  requests: unknown[] = f.seerrRequests,
+  state: { jobRuns: string[] } = { jobRuns: [] },
+): HttpHandler[] {
+  const api = `${url}/api/v1`;
+  const guard = (request: Request) => {
+    requestLog.push(request.clone());
+    return request.headers.get('x-api-key') === key;
+  };
+  return [
+    // Public, like the real one.
+    http.get(`${api}/status`, ({ request }) => {
+      requestLog.push(request.clone());
+      return HttpResponse.json({ version: '2.7.3', commitTag: 'local', restartRequired: false });
+    }),
+    http.get(`${api}/request`, ({ request }) => {
+      if (!guard(request)) return unauthorized();
+      const q = new URL(request.url).searchParams;
+      const take = Number(q.get('take') ?? 10);
+      const skip = Number(q.get('skip') ?? 0);
+      return HttpResponse.json({
+        pageInfo: {
+          pages: Math.ceil(requests.length / take),
+          pageSize: take,
+          results: requests.length,
+          page: Math.floor(skip / take) + 1,
+        },
+        results: requests.slice(skip, skip + take),
+      });
+    }),
+    // As in Seerr's settings routes: 404 for an unknown job, else the job's description.
+    http.post(`${api}/settings/jobs/:jobId/run`, ({ request, params }) => {
+      if (!guard(request)) return unauthorized();
+      const id = String(params.jobId);
+      if (id !== 'availability-sync') {
+        return HttpResponse.json({ message: 'Job not found.' }, { status: 404 });
+      }
+      state.jobRuns.push(id);
+      return HttpResponse.json({
+        id,
+        name: 'Media Availability Sync',
+        type: 'process',
+        interval: 'hours',
+        cronSchedule: '0 0 5 * * *',
+        nextExecutionTime: '2027-01-01T05:00:00.000Z',
+        running: false,
+      });
+    }),
+  ];
+}
+
 export const allHandlers = () => [
   ...plexHandlers(),
   ...tautulliHandlers(),
   ...sonarrHandlers(),
   ...radarrHandlers(),
   ...radarr4kHandlers(),
+  ...seerrHandlers(),
 ];

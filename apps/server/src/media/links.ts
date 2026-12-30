@@ -29,10 +29,17 @@ const slugOf = (row: Row) => {
   return typeof v === 'string' && v ? v : null;
 };
 
+/** The TMDB id Seerr knows the item by: the cache's, else the one its Seerr requests carry. */
+const seerrTmdbId = (row: Row): number | null => {
+  if (row.tmdbId !== null) return row.tmdbId;
+  const id = (row.facts?.seerr as { tmdbId?: unknown } | undefined)?.tmdbId;
+  return typeof id === 'number' && Number.isInteger(id) && id > 0 ? id : null;
+};
+
 /**
- * Links out to the item in Sonarr/Radarr, Plex and Tautulli. A service is skipped when it is
+ * Links out to the item in Sonarr/Radarr, Plex, Tautulli and Seerr. A service is skipped when it is
  * disabled or the item lacks the id its page needs (e.g. no Plex ratingKey for arr_only items, no
- * Sonarr slug for rows cached before slugs were stored).
+ * Sonarr slug for rows cached before slugs were stored, no TMDB id for Seerr).
  */
 export function mediaLinks(row: Row, ctx: MediaDtoContext): MediaLink[] {
   const links: MediaLink[] = [];
@@ -64,6 +71,14 @@ export function mediaLinks(row: Row, ctx: MediaDtoContext): MediaLink[] {
           `${base(s)}/info?rating_key=${encodeURIComponent(row.plexRatingKey)}&source=history`,
         );
       }
+    }
+  }
+
+  const tmdbId = seerrTmdbId(row);
+  if (tmdbId !== null) {
+    for (const s of ctx.services.values()) {
+      if (s.type !== 'seerr' || !s.enabled) continue;
+      add(s, `${base(s)}/${row.type === 'movie' ? 'movie' : 'tv'}/${tmdbId}`);
     }
   }
   return links;

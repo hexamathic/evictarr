@@ -14,6 +14,12 @@ export function useServices() {
   return useQuery({ queryKey: servicesKey, queryFn: () => api.get<ServiceDto[]>('/services') });
 }
 
+/** Whether an enabled Seerr is configured (for the "Requested by" column and filter). */
+export function useHasSeerr(): boolean {
+  const { data } = useServices();
+  return !!data?.some((s) => s.type === 'seerr' && s.enabled);
+}
+
 export function useSaveService() {
   const qc = useQueryClient();
   return useMutation({
@@ -26,6 +32,7 @@ export function useSaveService() {
             externalUrl: v.input.externalUrl,
             apiKey: v.input.apiKey,
             enabled: v.input.enabled,
+            options: v.input.options,
           } satisfies ServiceUpdate),
     onSuccess: () => qc.invalidateQueries({ queryKey: servicesKey }),
   });

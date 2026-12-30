@@ -281,13 +281,27 @@ export function WhitelistDialog({
   );
 }
 
-function ResultList({ result }: { result: ListItemActionResult }) {
+/** The outcome of a delete or whitelist, with any warnings (e.g. a title not cleared from Seerr). */
+export function ResultList({ result }: { result: ListItemActionResult }) {
   return (
     <div className="grid gap-2 text-sm">
       <div>
         {result.dryRun ? 'Dry run finished' : 'Finished'}: {result.succeeded} succeeded,{' '}
         {result.failed} failed.
       </div>
+      {result.warnings && result.warnings.length > 0 && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-md border border-warning/40 p-3 text-warning"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <ul className="grid gap-1">
+            {result.warnings.map((w, i) => (
+              <li key={`${i}-${w}`}>{w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <ul className="max-h-64 overflow-auto rounded-md border p-2">
         {result.results.map((r) => (
           <li key={`${r.mediaItemId}-${r.title}`} className="flex items-start gap-2 py-0.5">

@@ -20,6 +20,7 @@ const services = [
     key: 'radarr4k-key-0001',
     ok: /Radarr/,
   },
+  { add: 'Add Seerr', name: 'Seerr', url: mockUrl.seerr, key: 'seerr-key-0001', ok: /Seerr/ },
 ];
 
 setup('connect the mock services and sync the library', async ({ page }) => {
@@ -50,6 +51,7 @@ setup('connect the mock services and sync the library', async ({ page }) => {
   // Single-instance services can't be added twice.
   await expect(page.getByRole('button', { name: 'Add Plex' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add Tautulli' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add Seerr' })).toHaveCount(0);
 
   // Keys are masked once saved and never sent back to the browser.
   const res = await page.request.get('/api/services');
@@ -62,4 +64,13 @@ setup('connect the mock services and sync the library', async ({ page }) => {
     page.getByRole('row', { name: /^Inception \(2010\) Movie · Movies · Radarr / }),
   ).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('row', { name: /Breaking Bad/ })).toBeVisible();
+
+  // Seerr requests: the requester column and the filter.
+  await expect(page.getByRole('row', { name: /Breaking Bad.* carol \+1/ })).toBeVisible();
+  await page
+    .getByRole('combobox', { name: 'Requested by' })
+    .selectOption({ label: 'Requested by Dave' });
+  await expect(page.getByRole('row', { name: /Tenet/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Breaking Bad/ })).toHaveCount(0);
+  await page.getByRole('combobox', { name: 'Requested by' }).selectOption('');
 });

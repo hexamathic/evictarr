@@ -1,9 +1,11 @@
 /**
- * A fake Plex / Tautulli / Sonarr / Radarr stack for trying Evictarr locally without real servers.
- * Serves the test fixtures over HTTP. Sonarr/Radarr DELETE /series/:id and /movie/:id are
- * simulated in memory (the item disappears until the mock restarts); nothing touches disk.
- * Every other non-GET method gets 405. A webhook receiver on BASE+5 accepts POST /hook/<anything>
- * and lists what it received at GET /received, for trying notifications.
+ * A fake Plex / Tautulli / Sonarr / Radarr / Seerr stack for trying Evictarr locally without real
+ * servers. Serves the test fixtures over HTTP. Sonarr/Radarr DELETE /series/:id and /movie/:id are
+ * simulated in memory (the item disappears until the mock restarts); nothing touches disk. Seerr
+ * answers POST /api/v1/settings/jobs/availability-sync/run (it only logs it) and changes nothing.
+ * Every other non-GET method gets 405. A webhook receiver on
+ * BASE+5 accepts POST /hook/<anything> and lists what it received at GET /received, for trying
+ * notifications. Seerr is on BASE+6.
  *
  *   pnpm dev:mock        then add the services printed below in Settings -> Services
  */
@@ -11,7 +13,10 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import * as f from '../test/msw/fixtures.js';
 
 const generated = Number(process.env.MOCK_ITEMS ?? 0);
-/** Plex on BASE, Tautulli +1, Sonarr +2, Radarr +3, Radarr 4K +4, webhook +5. e2e uses 7491. */
+/**
+ * Plex on BASE, Tautulli +1, Sonarr +2, Radarr +3, Radarr 4K +4, webhook +5, Seerr +6. e2e uses
+ * 7491.
+ */
 const BASE = Number(process.env.MOCK_PORT_BASE ?? 7481);
 
 /** Optional extra generated movies (MOCK_ITEMS=5000) to try the virtualised table. */
@@ -65,6 +70,8 @@ type Handler = (url: URL, req: IncomingMessage) => unknown;
 
 /** Per-port in-memory item lists that DELETE removes from. */
 const deletes: Record<number, { kind: 'series' | 'movie'; items: unknown[] }> = {};
+/** Per-port POST handlers (Seerr's job runs): [status, body]. */
+const posts: Record<number, (url: URL) => [number, unknown]> = {};
 
 function serve(
   name: string,
@@ -90,8 +97,14 @@ function serve(
       );
       return send(200, {});
     }
+    const post = posts[port];
+    if (req.method === 'POST' && post) {
+      if (!auth(url, req)) return send(401, { error: 'Unauthorized' });
+      const [status, body] = post(url);
+      return send(status, body);
+    }
     if (req.method !== 'GET')
-      return send(405, { error: 'mock stack only supports GET and simulated deletes' });
+      return send(405, { error: 'mock stack only supports GET, simulated deletes and Seerr jobs' });
     if (!auth(url, req)) return send(401, { error: 'Unauthorized' });
     const route = Object.keys(routes).find((r) => new RegExp(`^${r}$`).test(url.pathname));
     if (!route) return send(404, { error: `no mock for ${url.pathname}` });
@@ -199,6 +212,31 @@ arr(BASE + 2, 'Sonarr', 'Sonarr', f.SONARR_KEY, 'series', f.sonarrSeries);
 arr(BASE + 3, 'Radarr', 'Radarr', f.RADARR_KEY, 'movie', [...f.radarrMovies, ...extra.radarr]);
 arr(BASE + 4, 'Radarr 4K', 'Radarr', f.RADARR4K_KEY, 'movie', f.radarr4kMovies);
 
+/** Seerr: requests from the fixtures, and the job run endpoint (nothing in Seerr changes). */
+function seerr(port: number) {
+  posts[port] = (url) => {
+    const m = /^\/api\/v1\/settings\/jobs\/([^/]+)\/run$/.exec(url.pathname);
+    if (m?.[1] !== 'availability-sync') return [404, { message: 'Job not found.' }];
+    console.log('Seerr: availability sync requested');
+    return [200, { id: m[1], name: 'Media Availability Sync', type: 'process', running: false }];
+  };
+  serve(
+    'Seerr',
+    port,
+    // /status is public, like the real one.
+    (u, r) => u.pathname === '/api/v1/status' || r.headers['x-api-key'] === f.SEERR_KEY,
+    {
+      '/api/v1/status': () => ({ version: '2.7.3-mock', commitTag: 'mock' }),
+      '/api/v1/request': (url) => {
+        const all = f.seerrRequests;
+        const results = page(all, url, 'skip', 'take');
+        return { pageInfo: { pages: 1, results: all.length }, results };
+      },
+    },
+  );
+}
+seerr(BASE + 6);
+
 // Webhook receiver for notifications (Discord-style or generic JSON). Keeps the last 100 bodies.
 const received: { path: string; body: unknown; at: string }[] = [];
 createServer((req, res) => {
@@ -230,5 +268,6 @@ Add these in Settings -> Services (or run: pnpm --filter @evictarr/server dev:mo
   Sonarr     http://localhost:${BASE + 2}  key   ${f.SONARR_KEY}
   Radarr     http://localhost:${BASE + 3}  key   ${f.RADARR_KEY}
   Radarr 4K  http://localhost:${BASE + 4}  key   ${f.RADARR4K_KEY}
+  Seerr      http://localhost:${BASE + 6}  key   ${f.SEERR_KEY}
 Notifications (Settings -> Notifications, type Webhook): http://localhost:${BASE + 5}/hook/test
 ${generated ? `Serving ${generated} extra generated movies.` : 'Set MOCK_ITEMS=5000 to add generated movies.'}`);

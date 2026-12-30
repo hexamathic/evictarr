@@ -146,11 +146,14 @@ export async function fetchFreshWatch(db: Db, row: MediaRow): Promise<FreshWatch
  *   Tautulli sees every user, while Plex only sees the token owner's plays, so Plex alone could
  *   miss a play the rules rely on. A setup that never had Tautulli (no Tautulli data) is judged
  *   on Plex alone, as its syncs are.
+ * - `seerr.*` fields need Seerr. Requests are not re-fetched per item (watching never changes
+ *   them), but with Seerr disabled the cached ones may be out of date.
  */
 export function sourceCoverageProblem(input: {
   sources: ReadonlySet<FieldSource>;
   plex: boolean;
   tautulli: boolean;
+  seerr: boolean;
   /** The item has Tautulli watch data in the cache (a play count, even 0, or a date). */
   cachedTautulli: boolean;
 }): string | null {
@@ -163,6 +166,9 @@ export function sourceCoverageProblem(input: {
   }
   if (sources.has('tautulli') && !tautulli) {
     return `The list's rules use Tautulli fields but Tautulli is disabled, ${skipped}`;
+  }
+  if (sources.has('seerr') && !input.seerr) {
+    return `The list's rules use Seerr requests but Seerr is disabled, so they may be out of date; it was skipped`;
   }
   if (sources.has('watch') && !tautulli && input.cachedTautulli) {
     return `The list's rules use watch history, which came from Tautulli at the last sync, but Tautulli is disabled (Plex only sees its own account's plays), ${skipped}`;
@@ -192,6 +198,7 @@ export async function recheckItem(
     sources: ruleSources(listRow.rules),
     plex: enabledServices(db, 'plex').length > 0,
     tautulli: enabledServices(db, 'tautulli').length > 0,
+    seerr: enabledServices(db, 'seerr').length > 0,
     cachedTautulli: row.tautulliPlayCount !== null || row.tautulliLastPlayed !== null,
   });
   if (coverage) return { problem: coverage, updated: false };

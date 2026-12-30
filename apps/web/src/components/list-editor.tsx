@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { useHasSeerr } from '@/hooks/services';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useFacets, usePreview, useSaveList } from '@/hooks/lists';
 import { useSettings } from '@/hooks/settings';
@@ -78,6 +79,7 @@ export function ListEditor({ list }: { list?: ListDto }) {
     setForm((f) => ({ ...f, actionConfig: { ...f.actionConfig, [k]: v } }));
 
   const { data: facets } = useFacets();
+  const hasSeerr = useHasSeerr();
   const { data: settings } = useSettings();
   const [customSchedule, setCustomSchedule] = useState(
     () => form.schedule !== null && !schedulePresets.some((p) => p.value === form.schedule),
@@ -395,7 +397,11 @@ export function ListEditor({ list }: { list?: ListDto }) {
         </CardHeader>
         <CardContent className="flex min-h-0 flex-1 flex-col">
           <div className="flex h-[360px] flex-col">
-            <MediaTable items={preview.data?.items ?? []} empty="Nothing matches." />
+            <MediaTable
+              items={preview.data?.items ?? []}
+              empty="Nothing matches."
+              requests={hasSeerr}
+            />
           </div>
           {preview.data && preview.data.count > preview.data.items.length && (
             <p className="mt-2 text-xs text-muted-foreground">

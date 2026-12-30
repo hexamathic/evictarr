@@ -34,3 +34,17 @@ export async function addFixtureServices(ctx: AppContext) {
     radarr4k: add('radarr', 'Radarr 4K', f.RADARR4K_URL, f.RADARR4K_KEY),
   };
 }
+
+/** Register the MSW fixture Seerr (see seerrHandlers). */
+export async function addFixtureSeerr(ctx: AppContext, options?: { syncAfterDelete?: boolean }) {
+  const { createService } = await import('../src/services/service-repo.js');
+  const f = await import('./msw/fixtures.js');
+  return createService(ctx.db, {
+    type: 'seerr',
+    name: 'Seerr',
+    url: f.SEERR_URL,
+    apiKey: f.SEERR_KEY,
+    enabled: true,
+    options,
+  });
+}

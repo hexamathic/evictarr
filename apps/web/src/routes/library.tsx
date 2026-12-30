@@ -10,12 +10,22 @@ import { PageHeader } from '@/components/page';
 import { SyncButton } from '@/components/sync-button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
+import { useFacets } from '@/hooks/lists';
+import { useHasSeerr } from '@/hooks/services';
+import {
+  ANY_REQUEST,
+  NOT_REQUESTED,
+  requestedByMatches,
+  requesterFilterValue,
+  requesterOf,
+} from '@/lib/requests';
 import { api } from '@/lib/api';
 import { formatBytes } from '@/lib/format';
 
 const search = z.object({
   type: MediaType.optional().catch(undefined),
   status: MatchStatus.optional().catch(undefined),
+  requestedBy: z.string().optional().catch(undefined),
 });
 
 export const Route = createFileRoute('/library')({
@@ -24,9 +34,13 @@ export const Route = createFileRoute('/library')({
 });
 
 function LibraryPage() {
-  const { type, status } = Route.useSearch();
+  const { type, status, requestedBy } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [q, setQ] = useState('');
+  const hasSeerr = useHasSeerr();
+  const { data: facets } = useFacets();
+  const requesters = facets?.values['seerr.requestedBy'] ?? [];
+  const selectedUser = requesterOf(requestedBy);
 
   const {
     data = [],
@@ -44,9 +58,10 @@ function LibraryPage() {
       (m) =>
         (!type || m.type === type) &&
         (!status || m.matchStatus === status) &&
+        (!hasSeerr || requestedByMatches(m, requestedBy)) &&
         (!term || m.title.toLowerCase().includes(term)),
     );
-  }, [data, type, status, q]);
+  }, [data, type, status, requestedBy, hasSeerr, q]);
 
   const totals = useMemo(() => {
     const size = filtered.reduce((s, m) => s + (m.sizeBytes ?? 0), 0);
@@ -112,6 +127,29 @@ function LibraryPage() {
             </option>
           ))}
         </NativeSelect>
+        {hasSeerr && (
+          <NativeSelect
+            aria-label="Requested by"
+            value={requestedBy ?? ''}
+            onChange={(e) =>
+              void navigate({
+                search: (s) => ({ ...s, requestedBy: e.target.value || undefined }),
+              })
+            }
+          >
+            <option value="">Any requester</option>
+            <option value={ANY_REQUEST}>Requested</option>
+            <option value={NOT_REQUESTED}>Not requested</option>
+            {/* Keep a filter from the URL selectable even if that user has no requests now. */}
+            {[...new Set([...requesters, ...(selectedUser !== null ? [selectedUser] : [])])].map(
+              (u) => (
+                <option key={u} value={requesterFilterValue(u)}>
+                  Requested by {u}
+                </option>
+              ),
+            )}
+          </NativeSelect>
+        )}
         {(['unmatched', 'ambiguous'] as const)
           .filter((st) => totals[st] > 0 && status !== st)
           .map((st) => (
@@ -141,7 +179,7 @@ function LibraryPage() {
             and press <span className="text-foreground">Sync now</span>.
           </div>
         ) : (
-          <MediaTable items={filtered} />
+          <MediaTable items={filtered} requests={hasSeerr} />
         )}
       </div>
     </div>

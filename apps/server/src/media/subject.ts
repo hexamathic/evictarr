@@ -11,9 +11,36 @@ const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const bool = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null);
 
+/** A cached Seerr request (see `SeerrRequestFact` in sync/match.ts), read defensively. */
+export interface CachedSeerrRequest {
+  user: string;
+  requestedAt: string;
+  is4k: boolean;
+}
+
+/**
+ * The requests in `facts.seerr`, oldest first, or null when the item has no Seerr data (Seerr
+ * was not configured at the last sync).
+ */
+export function seerrRequestsOf(
+  facts: Record<string, unknown> | null,
+): CachedSeerrRequest[] | null {
+  const seerr = facts?.seerr;
+  if (!seerr || typeof seerr !== 'object') return null;
+  const requests = (seerr as { requests?: unknown }).requests;
+  if (!Array.isArray(requests)) return null;
+  return requests.flatMap((r: unknown) => {
+    const q = (r ?? {}) as Record<string, unknown>;
+    const user = str(q.user);
+    const requestedAt = str(q.requestedAt);
+    return user && requestedAt ? [{ user, requestedAt, is4k: q.is4k === true }] : [];
+  });
+}
+
 /** Flatten a cached media_item into what the rule engine evaluates. */
 export function toRuleSubject(row: Row): RuleSubject {
   const f = row.facts ?? {};
+  const requests = seerrRequestsOf(f);
   return {
     type: row.type,
     title: row.title,
@@ -37,6 +64,12 @@ export function toRuleSubject(row: Row): RuleSubject {
     monitored: bool(f.monitored),
     status: str(f.status),
     rating: num(f.rating),
+    seerrRequested: requests ? requests.length > 0 : null,
+    seerrRequestedBy: requests ? [...new Set(requests.map((r) => r.user))] : null,
+    seerrRequestedAt: requests
+      ? requests.reduce<string | null>((latest, r) => maxIso(latest, r.requestedAt), null)
+      : null,
+    seerrRequestCount: requests ? requests.length : null,
   };
 }
 
@@ -78,6 +111,7 @@ export function toMediaDto(row: Row, ctx: MediaDtoContext): MediaItemDto {
     arrAddedAt: row.arrAddedAt,
     matchStatus: row.matchStatus,
     lastSyncedAt: row.lastSyncedAt,
+    requests: seerrRequestsOf(row.facts),
     links: mediaLinks(row, ctx),
   };
 }

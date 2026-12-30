@@ -297,6 +297,7 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
         // What is left of the budget after earlier lists (sizes reported live may differ).
         limits: { maxItems: budget.items - usedItems, maxBytes: budget.bytes - usedBytes },
         quietRepeats: true,
+        onProgress: beat,
         logDetails: (row) => ({ deleteAt: deleteAtOf.get(row.id) ?? null }),
         finalCheck: (row) => stillDue(db, l, row.id, nowIso),
         precheck: async (row) => {
@@ -314,6 +315,7 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
     }
     usedBytes += result.usedBytes;
     usedItems += result.usedItems;
+    stats.warnings.push(...result.warnings);
     const sizes = new Map(batch.map((d) => [d.mediaItemId, d.sizeBytes]));
     // Counted per item: dry run is re-read per item, so one batch can hold both modes.
     result.results.forEach((r, i) => {

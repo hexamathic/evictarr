@@ -18,6 +18,9 @@ const actionLabels: Record<ActionLogAction, string> = {
   whitelist: 'Whitelisted',
   unwhitelist: 'Whitelist removed',
   reset_timer: 'Timer reset',
+  // Legacy: only 0.3.0-rc.1 wrote these (it removed the title's Seerr entry).
+  seerr_clear: 'Cleared from Seerr',
+  seerr_sync: 'Asked Seerr to check availability',
 };
 
 const columns: ColumnDef<ActionLogDto>[] = [
@@ -55,6 +58,42 @@ const columns: ColumnDef<ActionLogDto>[] = [
             title="The DELETE was sent but Sonarr/Radarr gave no clear answer, so it may have deleted the files. It counts against the deletion limits; the next sync shows whether it is gone."
           >
             Delete sent, result unknown
+          </Badge>
+        );
+      }
+      if (r.action === 'seerr_sync') {
+        return r.success ? (
+          <Badge
+            variant="secondary"
+            title="Seerr was asked to run its availability sync, so deleted titles show as deleted there. Seerr's data is not changed."
+          >
+            {actionLabels[r.action]}
+          </Badge>
+        ) : (
+          <Badge
+            variant="destructive"
+            title="The deletes went through; Seerr's next scheduled availability sync will catch up"
+          >
+            Seerr availability check failed
+          </Badge>
+        );
+      }
+      // Legacy rows from 0.3.0-rc.1.
+      if (r.action === 'seerr_clear') {
+        return r.success ? (
+          <Badge
+            variant="secondary"
+            title="Removed from Seerr after the delete, so it can be requested again"
+          >
+            Cleared from Seerr
+          </Badge>
+        ) : r.details?.skipped === true ? (
+          <Badge variant="outline" title="Nothing was removed from Seerr">
+            Seerr: skipped
+          </Badge>
+        ) : (
+          <Badge variant="destructive" title="The delete itself went through">
+            Seerr clear failed
           </Badge>
         );
       }

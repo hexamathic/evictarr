@@ -3,7 +3,7 @@ import { and, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { MediaFacets, MediaItemDto, MediaQuery } from '@evictarr/shared';
 import { mediaDtoContext } from '../media/context.js';
-import { toMediaDto } from '../media/subject.js';
+import { seerrRequestsOf, toMediaDto } from '../media/subject.js';
 import type { AppContext } from '../context.js';
 import { mediaItem, service } from '../db/schema.js';
 import { PlexClient } from '../integrations/index.js';
@@ -56,6 +56,7 @@ export const mediaRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (ap
       'arr.qualityProfile': new Set(),
       'arr.instance': new Set(),
       'plex.library': new Set(),
+      'seerr.requestedBy': new Set(),
     };
     for (const r of rows) {
       if (r.plexSectionId && r.plexLibraryTitle) {
@@ -71,6 +72,7 @@ export const mediaRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (ap
       for (const g of Array.isArray(f.genres) ? f.genres : []) values['arr.genres']!.add(String(g));
       if (typeof f.qualityProfile === 'string') values['arr.qualityProfile']!.add(f.qualityProfile);
       if (typeof f.arrInstance === 'string') values['arr.instance']!.add(f.arrInstance);
+      for (const q of seerrRequestsOf(f) ?? []) values['seerr.requestedBy']!.add(q.user);
     }
     const instances = db
       .select({ id: service.id, name: service.name, type: service.type })

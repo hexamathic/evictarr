@@ -11,7 +11,7 @@ import { mediaLock } from '../src/jobs/media-lock.js';
 import { server } from './msw/server.js';
 import { allHandlers, requestLog, tautulliHandlers } from './msw/handlers.js';
 import * as f from './msw/fixtures.js';
-import { addFixtureServices, createTestContext } from './helpers.js';
+import { addFixtureSeerr, addFixtureServices, createTestContext } from './helpers.js';
 
 let ctx: AppContext;
 let app: App;
@@ -883,5 +883,79 @@ describe('facets', () => {
     ]);
     expect(res.values['arr.tags']).toEqual(['family', 'keep']);
     expect(res.values['arr.genres']).toContain('Science Fiction');
+    expect(res.values['seerr.requestedBy']).toEqual([]);
+  });
+});
+
+describe('Seerr requests', () => {
+  beforeEach(async () => {
+    await addFixtureSeerr(ctx);
+    await runSync(ctx.db);
+  });
+
+  it('lists requesters in the facets', async () => {
+    const res = (await app.inject('/api/media/facets')).json();
+    expect(res.values['seerr.requestedBy']).toEqual(['Alice', 'Bob', 'carol', 'Dave']);
+  });
+
+  it('puts requests and the Seerr link on media, without the key', async () => {
+    const res = await app.inject('/api/media');
+    expect(res.body).not.toContain(f.SEERR_KEY);
+    const all = res.json() as {
+      title: string;
+      matchStatus: string;
+      requests: unknown[] | null;
+      links: { service: string; url: string }[];
+    }[];
+    const inception = all.find((m) => m.title === 'Inception' && m.matchStatus === 'matched')!;
+    expect(inception.requests).toEqual([
+      { user: 'Alice', requestedAt: '2023-01-05T10:00:00.000Z', is4k: false },
+    ]);
+    expect(inception.links.find((l) => l.service === 'seerr')?.url).toBe(
+      `${f.SEERR_URL}/movie/27205`,
+    );
+    expect(all.find((m) => m.title === 'The Wire')!.requests).toEqual([]);
+  });
+
+  it('previews a list on the latest request date', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/lists/preview',
+      payload: listBody({
+        mediaType: 'series',
+        rules: {
+          kind: 'group',
+          combinator: 'and',
+          children: [
+            { kind: 'condition', field: 'seerr.requestedBy', op: 'contains', value: ['carol'] },
+          ],
+        },
+      }),
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().items.map((m: { title: string }) => m.title)).toEqual(['Breaking Bad']);
+
+    const old = await app.inject({
+      method: 'POST',
+      url: '/api/lists/preview',
+      payload: listBody({
+        rules: {
+          kind: 'group',
+          combinator: 'or',
+          children: [
+            { kind: 'condition', field: 'seerr.requestedAt', op: 'olderThanDays', value: 90 },
+            { kind: 'condition', field: 'seerr.requested', op: 'eq', value: false },
+          ],
+        },
+      }),
+    });
+    expect(old.statusCode, old.body).toBe(200);
+    // Every movie: all requests are years old; The Matrix (declined), Home Video and Dune have none.
+    expect(
+      old
+        .json()
+        .items.map((m: { title: string }) => m.title)
+        .sort(),
+    ).toEqual(['Dune', 'Home Video', 'Inception', 'Inception', 'Tenet', 'The Matrix']);
   });
 });

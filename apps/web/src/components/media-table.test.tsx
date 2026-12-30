@@ -42,6 +42,7 @@ const item = (i: number, over: Partial<MediaItemDto> = {}): MediaItemDto => ({
   arrAddedAt: null,
   matchStatus: 'matched',
   lastSyncedAt: '2026-01-01T00:00:00Z',
+  requests: null,
   links: [],
   ...over,
 });
@@ -84,6 +85,32 @@ describe('MediaTable', () => {
   it('shows Never for unwatched items', () => {
     render(<MediaTable items={[item(1)]} />);
     expect(within(dataRows()[0]!).getAllByText('Never').length).toBeGreaterThan(0);
+  });
+
+  it('shows the "Requested by" column only when asked, sorted by the latest request', async () => {
+    const req = (user: string, requestedAt: string, is4k = false) => ({ user, requestedAt, is4k });
+    const items = [
+      item(1, {
+        requests: [req('Alice', '2023-01-01T00:00:00Z'), req('Bob', '2023-06-01T00:00:00Z', true)],
+      }),
+      item(2, { requests: [] }),
+      item(3, { requests: [req('Carol', '2024-01-01T00:00:00Z')] }),
+      item(4),
+    ];
+    const { unmount } = render(<MediaTable items={items} />);
+    expect(screen.queryByRole('button', { name: /requested by/i })).toBeNull();
+    unmount();
+
+    render(<MediaTable items={items} requests />);
+    const first = dataRows()[0]!.querySelector('[title^="Alice:"]')!;
+    expect(first.textContent).toBe('Alice +1');
+    expect(first.getAttribute('title')).toMatch(/^Alice: .*\nBob \(4K\): /);
+    expect(within(dataRows()[1]!).getByText('Not requested')).toBeTruthy();
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /requested by/i })));
+    // Ascending: oldest latest request first, items without requests last.
+    const order = () => dataRows().map((r) => within(r).getByText(/^Movie \d+$/).textContent);
+    expect(order().slice(0, 2)).toEqual(['Movie 0001', 'Movie 0003']);
   });
 
   it('opens an item in its services from the row menu, and has no menu without links', async () => {

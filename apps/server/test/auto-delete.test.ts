@@ -26,7 +26,7 @@ import { isJobRunning, STALE_AFTER_MS } from '../src/jobs/runner.js';
 import { server } from './msw/server.js';
 import { allHandlers, requestLog } from './msw/handlers.js';
 import * as f from './msw/fixtures.js';
-import { addFixtureServices, createTestContext } from './helpers.js';
+import { addFixtureSeerr, addFixtureServices, createTestContext } from './helpers.js';
 
 let ctx: AppContext;
 let app: App;
@@ -1138,5 +1138,71 @@ describe('auto-delete scheduling', () => {
     const [, stats] = await Promise.all([sync, del]);
     // The plain runSync does not record a job run; the pause check still sees the earlier one.
     expect(stats.paused).toBeNull();
+  });
+});
+
+describe('auto-delete with Seerr rules', () => {
+  const requestedByDave = {
+    kind: 'group',
+    combinator: 'and',
+    children: [{ kind: 'condition', field: 'seerr.requestedBy', op: 'contains', value: ['Dave'] }],
+  };
+
+  it('asks Seerr to sync after the deletes, with a beat before it', async () => {
+    await addFixtureSeerr(ctx);
+    await syncJob();
+    const list = await createList({ rules: requestedByDave });
+    makeDue(list.id);
+    live();
+    const events: string[] = [];
+    server.use(
+      http.delete(`${f.RADARR_URL}/api/v3/movie/:id`, () => {
+        events.push('delete');
+        return new HttpResponse(null, { status: 200 });
+      }),
+      http.post(`${f.SEERR_URL}/api/v1/settings/jobs/:id/run`, () => {
+        events.push('seerr');
+        return HttpResponse.json({ id: 'availability-sync' });
+      }),
+    );
+    const stats = await runAutoDelete(ctx.db, undefined, () => events.push('beat'));
+    expect(stats).toMatchObject({ deleted: 1, warnings: [] });
+    expect(events.slice(events.indexOf('delete'))).toEqual(['delete', 'beat', 'seerr']);
+    expect(jobLogs().find((l) => l.action === 'seerr_sync')).toMatchObject({ success: true });
+  });
+
+  it('a failed Seerr call is only a warning in the run', async () => {
+    const seerr = await addFixtureSeerr(ctx);
+    await syncJob();
+    const list = await createList({ rules: requestedByDave });
+    makeDue(list.id);
+    live();
+    server.use(
+      http.post(`${f.SEERR_URL}/api/v1/settings/jobs/:id/run`, () =>
+        HttpResponse.json({}, { status: 503 }),
+      ),
+    );
+    const stats = await runAutoDelete(ctx.db);
+    expect(stats).toMatchObject({ deleted: 1, skipped: 0 });
+    expect(stats.warnings).toEqual([
+      'Deleted, but asking Seerr to check availability failed: Seerr returned HTTP 503. Its next scheduled availability sync will catch up.',
+    ]);
+    expect(jobLogs().find((l) => l.action === 'seerr_sync')).toMatchObject({
+      success: false,
+      details: expect.objectContaining({ serviceId: seerr.id, error: 'Seerr returned HTTP 503' }),
+    });
+  });
+
+  it('refuses items whose rules use Seerr fields while Seerr is disabled', async () => {
+    const seerr = await addFixtureSeerr(ctx);
+    await syncJob();
+    const list = await createList({ rules: requestedByDave });
+    makeDue(list.id);
+    live();
+    ctx.db.update(service).set({ enabled: false }).where(eq(service.id, seerr.id)).run();
+    const stats = await runAutoDelete(ctx.db);
+    expect(stats).toMatchObject({ deleted: 0, skipped: 1 });
+    expect(deleteRequests()).toHaveLength(0);
+    expect(jobLogs().at(-1)?.details?.error).toMatch(/Seerr requests but Seerr is disabled/);
   });
 });

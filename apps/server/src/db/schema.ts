@@ -8,13 +8,14 @@ const timestamp = (name: string) => text(name);
 
 export const service = sqliteTable('service', {
   id: integer('id').primaryKey({ autoIncrement: true }),
-  type: text('type', { enum: ['sonarr', 'radarr', 'tautulli', 'plex'] }).notNull(),
+  type: text('type', { enum: ['sonarr', 'radarr', 'tautulli', 'plex', 'seerr'] }).notNull(),
   name: text('name').notNull(),
   url: text('url').notNull(),
   /** Address the browser uses for links out, when it differs from `url` (null = use `url`). */
   externalUrl: text('external_url'),
   apiKey: text('api_key').notNull(),
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  /** Service-specific state and options: Plex `machineIdentifier`, Seerr `syncAfterDelete`. */
   settings: text('settings', { mode: 'json' }).$type<Record<string, unknown>>(),
   createdAt: timestamp('created_at').notNull().default(now),
   updatedAt: timestamp('updated_at').notNull().default(now),
@@ -136,6 +137,9 @@ export const actionLog = sqliteTable(
         'whitelist',
         'unwhitelist',
         'reset_timer',
+        // Legacy (0.3.0-rc.1), see ActionLogAction.
+        'seerr_clear',
+        'seerr_sync',
       ],
     }).notNull(),
     /** "user:<name>", "job:auto-delete", ... */

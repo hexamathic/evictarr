@@ -89,6 +89,40 @@ export function addedColumn<T>(get: (row: T) => MediaItemDto): ColumnDef<T> {
   };
 }
 
+const latestRequest = (m: MediaItemDto) =>
+  m.requests?.reduce<string | null>(
+    (latest, r) => (latest === null || r.requestedAt > latest ? r.requestedAt : latest),
+    null,
+  ) ?? null;
+
+/** "Requested by" (Seerr): the first requester and "+N", every request in the tooltip. */
+export function requestsColumn<T>(get: (row: T) => MediaItemDto): ColumnDef<T> {
+  return {
+    id: 'requests',
+    accessorFn: (r) => latestRequest(get(r)),
+    header: 'Requested by',
+    size: 140,
+    // By the latest request, like the seerr.requestedAt rule field.
+    sortingFn: nullsLast((r: T) => latestRequest(get(r))),
+    cell: ({ row }) => {
+      const requests = get(row.original).requests;
+      if (requests === null) return <span className="text-muted-foreground">—</span>;
+      if (requests.length === 0)
+        return <span className="text-muted-foreground">Not requested</span>;
+      const users = [...new Set(requests.map((r) => r.user))];
+      const tooltip = requests
+        .map((r) => `${r.user}${r.is4k ? ' (4K)' : ''}: ${formatDateTime(r.requestedAt)}`)
+        .join('\n');
+      return (
+        <span className="block truncate" title={tooltip}>
+          {users[0]}
+          {users.length > 1 && <span className="text-muted-foreground"> +{users.length - 1}</span>}
+        </span>
+      );
+    },
+  };
+}
+
 /** Per-row "Open in…" menu (links out to the services). */
 export function linksColumn<T>(get: (row: T) => MediaItemDto): ColumnDef<T> {
   return {

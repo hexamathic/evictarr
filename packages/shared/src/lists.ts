@@ -187,6 +187,8 @@ export const ListItemActionResult = z.object({
   succeeded: z.number().int(),
   failed: z.number().int(),
   results: z.array(ActionItemResult),
+  /** Problems after the action that did not change its outcome (e.g. Seerr not cleared). */
+  warnings: z.array(z.string()).optional(),
 });
 export type ListItemActionResult = z.infer<typeof ListItemActionResult>;
 
@@ -202,6 +204,13 @@ export const ActionLogAction = z.enum([
   'whitelist',
   'unwhitelist',
   'reset_timer',
+  /**
+   * Legacy, written only by 0.3.0-rc.1: it removed a deleted title's Seerr media entry. Kept so
+   * those rows (action_log is append-only) still parse and show on Activity.
+   */
+  'seerr_clear',
+  /** After a batch with real deletes, Seerr was asked to run its availability sync. */
+  'seerr_sync',
 ]);
 export type ActionLogAction = z.infer<typeof ActionLogAction>;
 
