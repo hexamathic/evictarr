@@ -41,6 +41,7 @@ import { useJobs } from '@/hooks/jobs';
 import { useHasSeerr } from '@/hooks/services';
 import { useSettings } from '@/hooks/settings';
 import { api } from '@/lib/api';
+import { deletionNote, type AutoState, type DeletionNote } from '@/lib/deletion-note';
 import { formatBytes, formatDateTime, formatRelative } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -84,6 +85,7 @@ function ListDetailPage() {
   /** Auto-delete off: a review list, which shows when items joined rather than deletion dates. */
   const review = list ? !list.actionConfig.autoDelete : false;
   const autoJob = jobs?.find((j) => j.job === 'auto-delete');
+  const maxGb = settings?.['deletion.maxGbPerRun'] ?? null;
   const autoState: AutoState =
     !list?.actionConfig.autoDelete || !list.enabled
       ? 'off'
@@ -119,7 +121,12 @@ function ListDetailPage() {
               size: 190,
               sortingFn: nullsLast((r: ListItemDto) => r.deleteAt),
               // Rendered per cell (like the other columns), so the countdown is current on every render.
-              cell: ({ row }) => countdown(row.original.deleteAt, autoState),
+              cell: ({ row }) => (
+                <DeletionCell
+                  deleteAt={row.original.deleteAt}
+                  note={deletionNote(row.original, autoState, maxGb, Date.now())}
+                />
+              ),
             }
           : {
               id: 'status',
@@ -166,7 +173,7 @@ function ListDetailPage() {
       },
       linksColumn<ListItemDto>((r) => r.media),
     ],
-    [status, review, autoState, hasSeerr],
+    [status, review, autoState, maxGb, hasSeerr],
   );
 
   const report = (r: ListItemActionResult, verb: string) => {
@@ -383,35 +390,26 @@ function ListDetailPage() {
   );
 }
 
-/** How automatic deletion stands for this list. */
-type AutoState = 'off' | 'paused' | 'dry' | 'live';
-
-function countdown(deleteAt: string | null, auto: AutoState) {
-  if (!deleteAt) return <span>—</span>;
-  const overdue = Date.parse(deleteAt) <= Date.now();
-  const when = overdue ? 'due now' : formatRelative(deleteAt);
-  const note =
-    auto === 'off'
-      ? overdue
-        ? 'delete by hand'
-        : null
-      : auto === 'paused'
-        ? 'auto-delete paused'
-        : auto === 'dry'
-          ? overdue
-            ? 'dry run: logged only'
-            : 'auto (dry run)'
-          : overdue
-            ? 'at the next check'
-            : 'auto';
+/** An auto-delete list's "Deletion date" cell; the note is about this item only (decision 67). */
+function DeletionCell({ deleteAt, note }: { deleteAt: string | null; note: DeletionNote | null }) {
+  if (!deleteAt || !note) return <span>—</span>;
+  const date = formatDateTime(deleteAt);
   return (
     <span
-      title={`${formatDateTime(deleteAt)}${auto === 'off' ? '' : ' · deleted automatically'}`}
-      className={cn('flex items-center gap-1.5', overdue && 'text-warning')}
+      title={
+        note.reason
+          ? `${date} · ${note.reason}`
+          : `${date}${note.automatic ? ' · deleted automatically' : ''}`
+      }
+      className={cn('flex items-center gap-1.5', note.overdue && 'text-warning')}
     >
-      {auto !== 'off' && <Timer className="size-3.5 shrink-0" aria-label="Automatic" />}
-      {when}
-      {note && <span className="text-xs text-muted-foreground">· {note}</span>}
+      {note.automatic && <Timer className="size-3.5 shrink-0" aria-label="Automatic" />}
+      {note.when}
+      {note.note && (
+        <span className={cn('text-xs', note.warning ? 'text-warning' : 'text-muted-foreground')}>
+          · {note.note}
+        </span>
+      )}
     </span>
   );
 }
