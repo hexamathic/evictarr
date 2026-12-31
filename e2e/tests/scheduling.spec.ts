@@ -38,7 +38,7 @@ const received = async () =>
  * Deletion dates are days away by design, so make the list's items due in the e2e database
  * itself (e2e/.tmp-config, created fresh for this run by scripts/start-app.mjs).
  */
-function makeDue(listName: string) {
+function makeDue(listName: string, joinedDaysAgo = 10) {
   const require = createRequire(resolve(import.meta.dirname, '../../apps/server/package.json'));
   const Database = require('better-sqlite3');
   const db = new Database(resolve(import.meta.dirname, '../.tmp-config/evictarr.db'));
@@ -47,7 +47,7 @@ function makeDue(listName: string) {
       `UPDATE list_item SET added_at = ?, delete_at = ?
        WHERE status = 'active' AND list_id = (SELECT id FROM list WHERE name = ?)`,
     ).run(
-      new Date(Date.now() - 10 * 86_400_000).toISOString(),
+      new Date(Date.now() - joinedDaysAgo * 86_400_000).toISOString(),
       new Date(Date.now() - 3_600_000).toISOString(),
       listName,
     );
@@ -107,10 +107,18 @@ test('auto-delete in dry run logs what it would delete and deletes nothing', asy
   await expect(page.getByRole('columnheader', { name: 'On list since' })).toHaveCount(0);
   const tenet = page.getByRole('row', { name: /Tenet \(2020\)/ });
   await expect(tenet).toContainText(/in 7 days/);
-  await expect(tenet).toContainText('auto (dry run)');
+  // Not due and nothing in the way: just the date, no note (the banner has the list's state).
+  await expect(tenet.getByLabel('Automatic')).toBeVisible();
+  await expect(tenet.getByTitle(/ · deleted automatically$/)).toHaveText(/^in 7 days$/);
   await tenet.getByLabel('Select row').check();
   await expect(page.getByRole('button', { name: 'Reset timer' })).toBeVisible();
   await page.getByRole('button', { name: 'Clear' }).click();
+
+  // Due, but joined the list less than 7 days ago: held, as the auto-delete job does.
+  makeDue(LIST, 2);
+  await page.reload();
+  await expect(tenet).toContainText('due now');
+  await expect(tenet).toContainText('held until');
 
   makeDue(LIST);
   await page.reload();
