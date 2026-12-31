@@ -82,8 +82,15 @@ describe('toMediaDto: rating', () => {
     ['synced before the source was stored', { rating: 8.8 }, [8.8, null]],
     ['no rating', {}, [null, null]],
     ['no facts', null, [null, null]],
-    ['a string rating and an unknown source', { rating: '8.8', ratingSource: 'rt' }, [null, null]],
-    ['a non-finite rating', { rating: Number.NaN, ratingSource: 42 }, [null, null]],
+    ['an unknown source', { rating: 8.8, ratingSource: 'rt' }, [8.8, null]],
+    ['a non-string source', { rating: 8.8, ratingSource: 42 }, [8.8, null]],
+    ['a string rating with a valid source', { rating: '8.8', ratingSource: 'imdb' }, [null, null]],
+    [
+      'a non-finite rating with a valid source',
+      { rating: NaN, ratingSource: 'tmdb' },
+      [null, null],
+    ],
+    ['a source without a rating', { ratingSource: 'tvdb' }, [null, null]],
   ])('%s', (_name, facts, expected) => {
     expect(rating(facts)).toEqual(expected);
   });

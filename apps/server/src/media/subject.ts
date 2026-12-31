@@ -87,6 +87,7 @@ export function maxCount(a: number | null, b: number | null): number | null {
 
 /** `ctx` comes from `mediaDtoContext(db)`, built once per request. */
 export function toMediaDto(row: Row, ctx: MediaDtoContext): MediaItemDto {
+  const rating = num(row.facts?.rating);
   return {
     id: row.id,
     type: row.type,
@@ -113,8 +114,9 @@ export function toMediaDto(row: Row, ctx: MediaDtoContext): MediaItemDto {
     arrAddedAt: row.arrAddedAt,
     matchStatus: row.matchStatus,
     lastSyncedAt: row.lastSyncedAt,
-    rating: num(row.facts?.rating),
-    ratingSource: ratingSource(row.facts?.ratingSource),
+    rating,
+    // No source without a usable rating, so the UI never labels a missing one.
+    ratingSource: rating !== null ? ratingSource(row.facts?.ratingSource) : null,
     requests: seerrRequestsOf(row.facts),
     links: mediaLinks(row, ctx),
     whitelist: ctx.whitelists.get(row.id) ?? null,
