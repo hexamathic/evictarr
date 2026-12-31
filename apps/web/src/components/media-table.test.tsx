@@ -37,6 +37,30 @@ describe('MediaTable', () => {
     expect(within(dataRows()[0]!).getByText('3.0 GB')).toBeTruthy();
   });
 
+  it('shows the rating with its source, sorted highest first with unrated items last', async () => {
+    render(
+      <MediaTable
+        items={[
+          item(1, { rating: 7, ratingSource: 'tmdb' }),
+          item(2),
+          item(3, { rating: 8.8, ratingSource: 'imdb' }),
+          item(4, { rating: 6.5, ratingSource: null }),
+        ]}
+      />,
+    );
+    expect(within(dataRows()[0]!).getByText('7.0').getAttribute('title')).toBe('TMDb rating');
+    expect(within(dataRows()[1]!).getByText('—').getAttribute('title')).toBe('Rating');
+    expect(within(dataRows()[3]!).getByText('6.5').getAttribute('title')).toBe('Rating');
+    const titles = () => dataRows().map((r) => r.querySelector('.font-medium')!.textContent);
+
+    const sortByRating = () => fireEvent.click(screen.getByRole('button', { name: /rating/i }));
+    await act(async () => sortByRating());
+    expect(titles()).toEqual(['Movie 0003', 'Movie 0001', 'Movie 0004', 'Movie 0002']);
+    expect(within(dataRows()[0]!).getByText('8.8').getAttribute('title')).toBe('IMDb rating');
+    await act(async () => sortByRating());
+    expect(titles()).toEqual(['Movie 0004', 'Movie 0001', 'Movie 0003', 'Movie 0002']);
+  });
+
   it('flags items that cannot be deleted', () => {
     render(
       <MediaTable

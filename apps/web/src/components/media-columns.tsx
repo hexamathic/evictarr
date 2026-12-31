@@ -1,6 +1,6 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { MoreHorizontal, ShieldCheck, ShieldOff, Trash2 } from 'lucide-react';
-import type { MediaItemDto } from '@evictarr/shared';
+import type { MediaItemDto, RatingSource } from '@evictarr/shared';
 import { nullsLast } from '@/components/data-table';
 import { MatchBadge } from '@/components/match-badge';
 import { MediaLinks } from '@/components/media-links';
@@ -87,8 +87,29 @@ export function mediaColumns<T>(
       sortingFn: nullsLast((r: T) => get(r).playCount),
       cell: ({ row }) => get(row.original).playCount ?? '—',
     },
+    {
+      id: 'rating',
+      // Undefined for unrated items so `sortUndefined` keeps them last in both directions
+      // (`nullsLast` alone only does that ascending, and this column sorts descending first).
+      accessorFn: (r) => get(r).rating ?? undefined,
+      header: 'Rating',
+      size: 70,
+      sortDescFirst: true,
+      sortUndefined: 'last',
+      sortingFn: nullsLast((r: T) => get(r).rating),
+      cell: ({ row }) => {
+        const m = get(row.original);
+        return (
+          <span title={m.ratingSource ? `${RATING_SOURCE[m.ratingSource]} rating` : 'Rating'}>
+            {m.rating === null ? '—' : m.rating.toFixed(1)}
+          </span>
+        );
+      },
+    },
   ];
 }
+
+const RATING_SOURCE: Record<RatingSource, string> = { imdb: 'IMDb', tmdb: 'TMDb', tvdb: 'TVDb' };
 
 export function addedColumn<T>(get: (row: T) => MediaItemDto): ColumnDef<T> {
   const added = (m: MediaItemDto) => m.plexAddedAt ?? m.arrAddedAt;
