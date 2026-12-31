@@ -44,6 +44,14 @@ function ListsPage() {
                       <Timer /> Auto-delete
                     </Badge>
                   )}
+                  {!l.actionConfig.autoDelete && (
+                    <Badge
+                      variant="outline"
+                      title="Items collect here for you to delete or whitelist by hand"
+                    >
+                      Review
+                    </Badge>
+                  )}
                   {!l.enabled && <Badge variant="outline">Disabled</Badge>}
                 </div>
               </div>
@@ -54,16 +62,17 @@ function ListsPage() {
                 </span>
               </div>
               <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
-                {l.stats.nextDeleteAt && (
+                {l.actionConfig.autoDelete && l.stats.nextDeleteAt && (
                   <span className="flex items-center gap-1">
                     <Clock className="size-3" /> next due {formatRelative(l.stats.nextDeleteAt)}
                   </span>
                 )}
                 {l.stats.whitelisted > 0 && <span>· {l.stats.whitelisted} whitelisted</span>}
-                <span>
-                  · {l.actionConfig.autoDelete ? 'deleted automatically after' : 'due after'}{' '}
-                  {l.actionConfig.deleteAfterDays} days
-                </span>
+                {l.actionConfig.autoDelete ? (
+                  <span>· deleted automatically after {l.actionConfig.deleteAfterDays} days</span>
+                ) : (
+                  <span>· review list</span>
+                )}
                 {l.actionConfig.stickyItems && <span>· sticky</span>}
               </div>
             </Card>
