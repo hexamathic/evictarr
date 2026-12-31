@@ -338,8 +338,9 @@ function ListDetailPage() {
 
       <div className="flex min-h-0 flex-1 flex-col px-6">
         <DataTable
-          // Sorting starts from initialSorting on mount, so remount when the list's kind changes.
-          key={review ? 'review' : 'auto'}
+          // Sorting starts from initialSorting on mount, so remount when the tab or the list's kind
+          // changes (each has its own columns and default sort).
+          key={`${status}:${review ? 'review' : 'auto'}`}
           data={items}
           columns={columns}
           getRowId={(r) => String(r.id)}
