@@ -84,10 +84,16 @@ test('auto-delete in dry run logs what it would delete and deletes nothing', asy
   await page.getByLabel('Operator').selectOption({ label: '>' });
   await page.getByLabel('Value').fill('10');
 
-  await page.getByLabel('Days until deletion').fill('2');
+  // The days only show with auto-delete on, and turning it on starts at the 7-day minimum.
+  await expect(page.getByLabel('Days until deletion')).toBeHidden();
   await page.getByLabel('Delete automatically when the date passes').click();
-  // Turning auto-delete on starts at the 7-day minimum.
-  await expect(page.getByLabel('Days until deletion')).toHaveValue('7');
+  const days = page.getByLabel('Days until deletion');
+  await expect(days).toHaveValue('7');
+  // Fewer days than the minimum is refused.
+  await days.fill('2');
+  await expect(page.getByText('Automatic deletion needs at least 7 days')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create list' })).toBeDisabled();
+  await days.fill('7');
   await expect(
     page.getByText('Dry run is on: it only records what it would delete.'),
   ).toBeVisible();
@@ -96,9 +102,14 @@ test('auto-delete in dry run logs what it would delete and deletes nothing', asy
   await expect(page.getByRole('heading', { name: LIST })).toBeVisible();
   const banner = page.getByRole('status').filter({ hasText: 'Auto-delete is on' });
   await expect(banner).toContainText('dry run');
+  await expect(page.getByRole('columnheader', { name: 'Deletion date' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'On list since' })).toHaveCount(0);
   const tenet = page.getByRole('row', { name: /Tenet \(2020\)/ });
   await expect(tenet).toContainText(/in 7 days/);
   await expect(tenet).toContainText('auto (dry run)');
+  await tenet.getByLabel('Select row').check();
+  await expect(page.getByRole('button', { name: 'Reset timer' })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear' }).click();
 
   makeDue(LIST);
   await page.reload();

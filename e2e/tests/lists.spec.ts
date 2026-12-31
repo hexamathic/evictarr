@@ -33,6 +33,8 @@ test('build a list with the rule builder and a live preview', async () => {
   await expect(row(inception)).toBeVisible();
   // The Matrix is 7.5 GB.
   await expect(row(/The Matrix/)).toHaveCount(0);
+  // Auto-delete is off by default: a review list has no deletion days to set.
+  await expect(page.getByLabel('Days until deletion')).toBeHidden();
 
   await page.getByRole('button', { name: 'Create list' }).click();
   await expect(page.getByRole('heading', { name: 'Big movies' })).toBeVisible();
@@ -41,6 +43,11 @@ test('build a list with the rule builder and a live preview', async () => {
   // Same media columns as the preview, including when the item was added (not when it joined the list).
   await expect(page.getByRole('columnheader', { name: 'Added' })).toBeVisible();
   await expect(row(/The Matrix/)).toHaveCount(0);
+  // A review list shows when items joined it, not deletion dates.
+  await expect(page.getByRole('columnheader', { name: 'On list since' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Deletion date' })).toHaveCount(0);
+  await expect(page.getByText(/· review list ·/)).toBeVisible();
+  await expect(page.getByText('Select items to delete or whitelist.')).toBeVisible();
 
   // Explain why an item matched.
   await row(inception).getByRole('button', { name: 'Why is this on the list?' }).click();
@@ -66,6 +73,7 @@ test('whitelist an item on every list, then remove it from the whitelist', async
     .first()
     .getByLabel('Select row')
     .check();
+  await expect(page.getByRole('button', { name: 'Reset timer' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Whitelist…' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Every list').check();
