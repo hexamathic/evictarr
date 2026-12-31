@@ -140,6 +140,9 @@ export function normaliseArr(input: ArrInstanceInput): ArrCandidate[] {
   if (input.kind === 'radarr') {
     return input.items.map((m) => {
       const ratings = m.ratings as Record<string, { value?: number } | undefined> | undefined;
+      const imdb = ratings?.imdb?.value;
+      const tmdb = ratings?.tmdb?.value;
+      const rating = imdb ?? tmdb ?? null;
       return {
         ...base,
         arrId: m.id,
@@ -164,7 +167,8 @@ export function normaliseArr(input: ArrInstanceInput): ArrCandidate[] {
             m.qualityProfileId !== undefined
               ? (input.qualityProfiles?.get(m.qualityProfileId) ?? null)
               : null,
-          rating: ratings?.imdb?.value ?? ratings?.tmdb?.value ?? null,
+          rating,
+          ratingSource: imdb != null ? 'imdb' : tmdb != null ? 'tmdb' : null,
           titleSlug: m.titleSlug ?? null,
         },
       } satisfies ArrCandidate;
@@ -195,6 +199,7 @@ export function normaliseArr(input: ArrInstanceInput): ArrCandidate[] {
           ? (input.qualityProfiles?.get(s.qualityProfileId) ?? null)
           : null,
       rating: s.ratings?.value ?? null,
+      ratingSource: typeof s.ratings?.value === 'number' ? 'tvdb' : null,
       episodeFileCount: s.statistics?.episodeFileCount ?? null,
       episodeCount: s.statistics?.episodeCount ?? null,
       titleSlug: s.titleSlug ?? null,

@@ -9,6 +9,7 @@ import * as f from '../../test/msw/fixtures.js';
 import {
   attachSeerrRequests,
   matchMedia,
+  normaliseArr,
   resolveCandidates,
   type ArrCandidate,
   type MatchInput,
@@ -252,6 +253,39 @@ describe('matchMedia', () => {
       }),
     );
     expect(out).toEqual([]);
+  });
+});
+
+describe('normaliseArr ratings', () => {
+  const radarr = (ratings: unknown) =>
+    normaliseArr({
+      serviceId: 10,
+      serviceName: 'Radarr',
+      kind: 'radarr',
+      items: parse(RadarrMovie, [{ ...f.radarrMovies[0], ratings }]),
+    })[0]!.facts;
+  const sonarr = (ratings: unknown) =>
+    normaliseArr({
+      serviceId: 20,
+      serviceName: 'Sonarr',
+      kind: 'sonarr',
+      items: parse(SonarrSeries, [{ ...f.sonarrSeries[0], ratings }]),
+    })[0]!.facts;
+
+  it.each<[string, () => Record<string, unknown>, number | null, string | null]>([
+    [
+      'Radarr prefers IMDb',
+      () => radarr({ imdb: { value: 8.8 }, tmdb: { value: 8.4 } }),
+      8.8,
+      'imdb',
+    ],
+    ['Radarr falls back to TMDb', () => radarr({ tmdb: { value: 8.4 } }), 8.4, 'tmdb'],
+    ['Radarr without either', () => radarr({ rottenTomatoes: { value: 87 } }), null, null],
+    ['Radarr without ratings', () => radarr(undefined), null, null],
+    ['Sonarr with a value', () => sonarr({ votes: 30000, value: 9.5 }), 9.5, 'tvdb'],
+    ['Sonarr without a value', () => sonarr({ votes: 0 }), null, null],
+  ])('%s', (_name, facts, rating, ratingSource) => {
+    expect(facts()).toMatchObject({ rating, ratingSource });
   });
 });
 
