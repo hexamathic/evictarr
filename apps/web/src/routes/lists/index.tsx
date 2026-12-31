@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
+import type { ListDto } from '@evictarr/shared';
 import { Clock, Film, Plus, Timer, Tv } from 'lucide-react';
 import { PageHeader } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
@@ -62,18 +63,12 @@ function ListsPage() {
                 </span>
               </div>
               <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
-                {l.actionConfig.autoDelete && l.stats.nextDeleteAt && (
-                  <span className="flex items-center gap-1">
-                    <Clock className="size-3" /> next due {formatRelative(l.stats.nextDeleteAt)}
+                {footer(l).map((part, i) => (
+                  <span key={i} className="flex items-center gap-1">
+                    {i > 0 && '· '}
+                    {part}
                   </span>
-                )}
-                {l.stats.whitelisted > 0 && <span>· {l.stats.whitelisted} whitelisted</span>}
-                {l.actionConfig.autoDelete ? (
-                  <span>· deleted automatically after {l.actionConfig.deleteAfterDays} days</span>
-                ) : (
-                  <span>· review list</span>
-                )}
-                {l.actionConfig.stickyItems && <span>· sticky</span>}
+                ))}
               </div>
             </Card>
           </Link>
@@ -90,4 +85,24 @@ function ListsPage() {
       </div>
     </div>
   );
+}
+
+/** The card footer's segments, joined with " · " so there is never a leading separator. */
+function footer(l: ListDto): React.ReactNode[] {
+  const parts: React.ReactNode[] = [];
+  if (l.actionConfig.autoDelete && l.stats.nextDeleteAt) {
+    parts.push(
+      <>
+        <Clock className="size-3" /> next due {formatRelative(l.stats.nextDeleteAt)}
+      </>,
+    );
+  }
+  if (l.stats.whitelisted > 0) parts.push(`${l.stats.whitelisted} whitelisted`);
+  parts.push(
+    l.actionConfig.autoDelete
+      ? `deleted automatically after ${l.actionConfig.deleteAfterDays} days`
+      : 'review list',
+  );
+  if (l.actionConfig.stickyItems) parts.push('sticky');
+  return parts;
 }
