@@ -84,11 +84,12 @@ test('auto-delete in dry run logs what it would delete and deletes nothing', asy
   await page.getByLabel('Operator').selectOption({ label: '>' });
   await page.getByLabel('Value').fill('10');
 
-  // The days only show with auto-delete on, and turning it on starts at the 7-day minimum.
+  // The days only show with auto-delete on (raising a stored value below the 7-day minimum is
+  // covered in list-editor.test.tsx; a new list starts at 30).
   await expect(page.getByLabel('Days until deletion')).toBeHidden();
   await page.getByLabel('Delete automatically when the date passes').click();
   const days = page.getByLabel('Days until deletion');
-  await expect(days).toHaveValue('7');
+  await expect(days).toHaveValue('30');
   // Fewer days than the minimum is refused.
   await days.fill('2');
   await expect(page.getByText('Automatic deletion needs at least 7 days')).toBeVisible();
