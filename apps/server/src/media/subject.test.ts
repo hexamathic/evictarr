@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { mediaItem } from '../db/schema.js';
-import { maxCount, toRuleSubject } from './subject.js';
+import type { MediaDtoContext } from './links.js';
+import { maxCount, toMediaDto, toRuleSubject } from './subject.js';
 
 describe('maxCount', () => {
   it.each([
@@ -54,5 +55,36 @@ describe('toRuleSubject: Seerr fields', () => {
     ],
   ])('%s', (_name, facts, expected) => {
     expect(seerrFields(facts)).toEqual(expected);
+  });
+});
+
+describe('toMediaDto: rating', () => {
+  const ctx: MediaDtoContext = { services: new Map(), whitelists: new Map() };
+  const rating = (facts: Record<string, unknown> | null) => {
+    const dto = toMediaDto(
+      {
+        id: 1,
+        type: 'movie',
+        title: 'X',
+        matchStatus: 'matched',
+        arrServiceId: null,
+        facts,
+      } as typeof mediaItem.$inferSelect,
+      ctx,
+    );
+    return [dto.rating, dto.ratingSource];
+  };
+
+  it.each<[string, Record<string, unknown> | null, unknown[]]>([
+    ['IMDb', { rating: 8.8, ratingSource: 'imdb' }, [8.8, 'imdb']],
+    ['TMDb', { rating: 7, ratingSource: 'tmdb' }, [7, 'tmdb']],
+    ['TVDb', { rating: 9.5, ratingSource: 'tvdb' }, [9.5, 'tvdb']],
+    ['synced before the source was stored', { rating: 8.8 }, [8.8, null]],
+    ['no rating', {}, [null, null]],
+    ['no facts', null, [null, null]],
+    ['a string rating and an unknown source', { rating: '8.8', ratingSource: 'rt' }, [null, null]],
+    ['a non-finite rating', { rating: Number.NaN, ratingSource: 42 }, [null, null]],
+  ])('%s', (_name, facts, expected) => {
+    expect(rating(facts)).toEqual(expected);
   });
 });

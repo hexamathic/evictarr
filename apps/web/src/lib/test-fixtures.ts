@@ -26,6 +26,8 @@ export const mediaItem = (i: number, over: Partial<MediaItemDto> = {}): MediaIte
   arrAddedAt: null,
   matchStatus: 'matched',
   lastSyncedAt: '2026-01-01T00:00:00Z',
+  rating: null,
+  ratingSource: null,
   requests: null,
   links: [],
   whitelist: null,
