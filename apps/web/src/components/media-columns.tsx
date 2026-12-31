@@ -93,7 +93,7 @@ export function mediaColumns<T>(
       // (`nullsLast` alone only does that ascending, and this column sorts descending first).
       accessorFn: (r) => get(r).rating ?? undefined,
       header: 'Rating',
-      size: 70,
+      size: 60,
       sortDescFirst: true,
       sortUndefined: 'last',
       sortingFn: nullsLast((r: T) => get(r).rating),
