@@ -81,6 +81,8 @@ function ListDetailPage() {
   const { data: jobs } = useJobs();
   const { data: settings } = useSettings();
   const hasSeerr = useHasSeerr();
+  /** Auto-delete off: a review list, which shows when items joined rather than deletion dates. */
+  const review = list ? !list.actionConfig.autoDelete : false;
   const autoJob = jobs?.find((j) => j.job === 'auto-delete');
   const autoState: AutoState =
     !list?.actionConfig.autoDelete || !list.enabled
@@ -97,41 +99,53 @@ function ListDetailPage() {
       ...mediaColumns<ListItemDto>((r) => r.media),
       addedColumn<ListItemDto>((r) => r.media),
       ...(hasSeerr ? [requestsColumn<ListItemDto>((r) => r.media)] : []),
-      status === 'active'
+      status === 'active' && review
         ? {
-            id: 'deleteAt',
-            accessorFn: (r) => r.deleteAt,
-            header: 'Deletion date',
-            size: 190,
-            sortingFn: nullsLast((r: ListItemDto) => r.deleteAt),
-            // Rendered per cell (like the other columns), so the countdown is current on every render.
-            cell: ({ row }) => countdown(row.original.deleteAt, autoState),
+            id: 'listAddedAt',
+            accessorFn: (r) => r.addedAt,
+            header: 'On list since',
+            size: 140,
+            cell: ({ row }) => (
+              <span title={formatDateTime(row.original.addedAt)}>
+                {formatRelative(row.original.addedAt)}
+              </span>
+            ),
           }
-        : {
-            id: 'status',
-            accessorFn: (r) => r.status,
-            header: 'Status',
-            size: 130,
-            cell: ({ row }) => {
-              const ex = row.original.exclusion;
-              return (
-                <div className="grid gap-0.5">
-                  <Badge variant={statusBadge[row.original.status]} className="w-fit">
-                    {row.original.status}
-                  </Badge>
-                  {ex && (
-                    <span
-                      className="truncate text-xs text-muted-foreground"
-                      title={ex.reason ?? undefined}
-                    >
-                      {ex.global ? 'all lists' : 'this list'}
-                      {ex.expiresAt ? ` · until ${ex.expiresAt.slice(0, 10)}` : ''}
-                    </span>
-                  )}
-                </div>
-              );
+        : status === 'active'
+          ? {
+              id: 'deleteAt',
+              accessorFn: (r) => r.deleteAt,
+              header: 'Deletion date',
+              size: 190,
+              sortingFn: nullsLast((r: ListItemDto) => r.deleteAt),
+              // Rendered per cell (like the other columns), so the countdown is current on every render.
+              cell: ({ row }) => countdown(row.original.deleteAt, autoState),
+            }
+          : {
+              id: 'status',
+              accessorFn: (r) => r.status,
+              header: 'Status',
+              size: 130,
+              cell: ({ row }) => {
+                const ex = row.original.exclusion;
+                return (
+                  <div className="grid gap-0.5">
+                    <Badge variant={statusBadge[row.original.status]} className="w-fit">
+                      {row.original.status}
+                    </Badge>
+                    {ex && (
+                      <span
+                        className="truncate text-xs text-muted-foreground"
+                        title={ex.reason ?? undefined}
+                      >
+                        {ex.global ? 'all lists' : 'this list'}
+                        {ex.expiresAt ? ` · until ${ex.expiresAt.slice(0, 10)}` : ''}
+                      </span>
+                    )}
+                  </div>
+                );
+              },
             },
-          },
       {
         id: 'explain',
         header: '',
@@ -152,7 +166,7 @@ function ListDetailPage() {
       },
       linksColumn<ListItemDto>((r) => r.media),
     ],
-    [status, autoState, hasSeerr],
+    [status, review, autoState, hasSeerr],
   );
 
   const report = (r: ListItemActionResult, verb: string) => {
@@ -171,9 +185,10 @@ function ListDetailPage() {
         title={list.name}
         description={
           <>
-            {list.stats.active.toLocaleString()} items · {formatBytes(list.stats.activeSizeBytes)} ·
-            {list.actionConfig.autoDelete ? 'deleted automatically' : 'due'}{' '}
-            {list.actionConfig.deleteAfterDays} days after joining
+            {list.stats.active.toLocaleString()} items · {formatBytes(list.stats.activeSizeBytes)} ·{' '}
+            {review
+              ? 'review list'
+              : `deleted automatically ${list.actionConfig.deleteAfterDays} days after joining`}
             {list.lastEvaluatedAt && ` · evaluated ${formatRelative(list.lastEvaluatedAt)}`}
             {list.schedule ? ` · on schedule ${list.schedule}` : ' · after every sync'}
           </>
@@ -271,19 +286,21 @@ function ListDetailPage() {
                 <Button size="sm" variant="secondary" onClick={() => setDialog('whitelist')}>
                   <ShieldCheck /> Whitelist…
                 </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={action.isPending}
-                  onClick={() =>
-                    action.mutate(
-                      { action: 'resetTimer', mediaItemIds: selected.map((i) => i.media.id) },
-                      { onSuccess: (r) => report(r, 'Timer reset') },
-                    )
-                  }
-                >
-                  <RotateCcw /> Reset timer
-                </Button>
+                {!review && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={action.isPending}
+                    onClick={() =>
+                      action.mutate(
+                        { action: 'resetTimer', mediaItemIds: selected.map((i) => i.media.id) },
+                        { onSuccess: (r) => report(r, 'Timer reset') },
+                      )
+                    }
+                  >
+                    <RotateCcw /> Reset timer
+                  </Button>
+                )}
               </>
             )}
             {status === 'whitelisted' && (
@@ -311,7 +328,9 @@ function ListDetailPage() {
             {isLoading
               ? 'Loading…'
               : status === 'active'
-                ? 'Select items to delete, whitelist or reset their timer.'
+                ? review
+                  ? 'Select items to delete or whitelist.'
+                  : 'Select items to delete, whitelist or reset their timer.'
                 : `${items.length} item(s)`}
           </span>
         )}
@@ -319,11 +338,15 @@ function ListDetailPage() {
 
       <div className="flex min-h-0 flex-1 flex-col px-6">
         <DataTable
+          // Sorting starts from initialSorting on mount, so remount when the list's kind changes.
+          key={review ? 'review' : 'auto'}
           data={items}
           columns={columns}
           getRowId={(r) => String(r.id)}
           initialSorting={
-            status === 'active' ? [{ id: 'deleteAt', desc: false }] : [{ id: 'title', desc: false }]
+            status !== 'active'
+              ? [{ id: 'title', desc: false }]
+              : [{ id: review ? 'listAddedAt' : 'deleteAt', desc: false }]
           }
           selection={
             status === 'active' || status === 'whitelisted'
