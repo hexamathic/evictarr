@@ -40,7 +40,20 @@ describe('itemsAddedMessage', () => {
       ],
       '2 items added to 2 lists',
       'A: 1 (to review) · B: 1 (to review)',
-      'A · unknown size · due no date',
+      'A · unknown size',
+    ],
+    [
+      'a review list, whose items still have a stored date',
+      [
+        {
+          listName: 'Review',
+          autoDelete: false,
+          items: [{ title: 'X', sizeBytes: GB, deleteAt: '2025-02-01T00:00:00Z' }],
+        },
+      ],
+      '1 item added to "Review"',
+      'Review: 1 (to review)',
+      'Review · 1.0 GB',
     ],
   ])('%s', (_name, groups, title, summary, firstDetail) => {
     const msg = itemsAddedMessage(groups)!;

@@ -42,7 +42,10 @@ export function itemsAddedMessage(groups: AddedGroup[]): Message | null {
     items: nonEmpty.flatMap((g) =>
       g.items.map((i) => ({
         title: i.title,
-        detail: `${g.listName} · ${size(i.sizeBytes)} · ${g.autoDelete ? 'deleted on' : 'due'} ${day(i.deleteAt)}`,
+        // Review lists (auto-delete off) have no deletion date to show (decision 67).
+        detail: g.autoDelete
+          ? `${g.listName} · ${size(i.sizeBytes)} · deleted on ${day(i.deleteAt)}`
+          : `${g.listName} · ${size(i.sizeBytes)}`,
       })),
     ),
     data: {
