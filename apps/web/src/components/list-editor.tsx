@@ -246,28 +246,6 @@ export function ListEditor({ list }: { list?: ListDto }) {
           <CardDescription>What happens to items on this list.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 text-sm">
-          <div className="flex flex-wrap items-center gap-2">
-            <span>Delete items</span>
-            <Input
-              aria-label="Days until deletion"
-              type="number"
-              min={auto ? AUTO_DELETE_MIN_DAYS : 0}
-              max={3650}
-              className="w-20"
-              value={form.actionConfig.deleteAfterDays}
-              onChange={(e) =>
-                setAction('deleteAfterDays', Math.max(0, Number(e.target.value) || 0))
-              }
-              aria-invalid={daysTooShort || undefined}
-            />
-            <span>days after they join the list</span>
-            {daysTooShort && (
-              <span className="basis-full text-xs text-destructive" role="alert">
-                Automatic deletion needs at least {AUTO_DELETE_MIN_DAYS} days, so there is time to
-                notice and whitelist.
-              </span>
-            )}
-          </div>
           <Toggle
             id="auto-delete"
             checked={auto}
@@ -301,10 +279,35 @@ export function ListEditor({ list }: { list?: ListDto }) {
                   )}
                 </>
               ) : (
-                'Off: items stay on the list after their date until you delete or whitelist them.'
+                'Off: this is a review list. Items that match collect here until you delete or whitelist them yourself.'
               )
             }
-          />
+          >
+            {auto && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-foreground">
+                <span>Delete items</span>
+                <Input
+                  aria-label="Days until deletion"
+                  type="number"
+                  min={AUTO_DELETE_MIN_DAYS}
+                  max={3650}
+                  className="w-20"
+                  value={form.actionConfig.deleteAfterDays}
+                  onChange={(e) =>
+                    setAction('deleteAfterDays', Math.max(0, Number(e.target.value) || 0))
+                  }
+                  aria-invalid={daysTooShort || undefined}
+                />
+                <span>days after they join the list</span>
+                {daysTooShort && (
+                  <span className="basis-full text-xs text-destructive" role="alert">
+                    Automatic deletion needs at least {AUTO_DELETE_MIN_DAYS} days, so there is time
+                    to notice and whitelist.
+                  </span>
+                )}
+              </div>
+            )}
+          </Toggle>
           <Toggle
             id="import-exclusion"
             checked={form.actionConfig.addImportExclusion}
@@ -475,6 +478,7 @@ function Toggle({
   label,
   hint,
   disabled,
+  children,
 }: {
   id: string;
   checked: boolean;
@@ -482,6 +486,8 @@ function Toggle({
   label: string;
   hint?: React.ReactNode;
   disabled?: boolean;
+  /** Extra controls shown under the label and hint. */
+  children?: React.ReactNode;
 }) {
   return (
     <div className="flex items-start gap-3">
@@ -497,6 +503,7 @@ function Toggle({
           {label}
         </Label>
         {hint && <div className="mt-1 text-xs text-muted-foreground">{hint}</div>}
+        {children}
       </div>
     </div>
   );
