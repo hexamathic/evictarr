@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type { MediaItemDto } from '@evictarr/shared';
+import { mediaItem as item } from '@/lib/test-fixtures';
 import { MediaTable } from './media-table';
 
 beforeAll(() => {
@@ -16,36 +16,6 @@ beforeAll(() => {
 });
 
 afterEach(cleanup);
-
-const item = (i: number, over: Partial<MediaItemDto> = {}): MediaItemDto => ({
-  id: i,
-  type: 'movie',
-  title: `Movie ${String(i).padStart(4, '0')}`,
-  year: 2000,
-  tmdbId: i,
-  tvdbId: null,
-  imdbId: null,
-  plexRatingKey: String(i),
-  plexLibraryTitle: 'Movies',
-  hasPoster: false,
-  plexAddedAt: null,
-  plexLastViewedAt: null,
-  plexViewCount: null,
-  tautulliLastPlayed: null,
-  tautulliPlayCount: null,
-  lastWatchedAt: null,
-  playCount: 0,
-  arrServiceId: 1,
-  arrServiceName: 'Radarr',
-  arrId: i,
-  sizeBytes: i * 1024 ** 3,
-  arrAddedAt: null,
-  matchStatus: 'matched',
-  lastSyncedAt: '2026-01-01T00:00:00Z',
-  requests: null,
-  links: [],
-  ...over,
-});
 
 const dataRows = () =>
   screen.getAllByRole('row').filter((r) => within(r).queryAllByRole('cell').length > 0);

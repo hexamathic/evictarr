@@ -1,0 +1,33 @@
+import type { MediaItemDto } from '@evictarr/shared';
+
+/** A matched movie with `i` GB on disk; override any field. */
+export const mediaItem = (i: number, over: Partial<MediaItemDto> = {}): MediaItemDto => ({
+  id: i,
+  type: 'movie',
+  title: `Movie ${String(i).padStart(4, '0')}`,
+  year: 2000,
+  tmdbId: i,
+  tvdbId: null,
+  imdbId: null,
+  plexRatingKey: String(i),
+  plexLibraryTitle: 'Movies',
+  hasPoster: false,
+  plexAddedAt: null,
+  plexLastViewedAt: null,
+  plexViewCount: null,
+  tautulliLastPlayed: null,
+  tautulliPlayCount: null,
+  lastWatchedAt: null,
+  playCount: 0,
+  arrServiceId: 1,
+  arrServiceName: 'Radarr',
+  arrId: i,
+  sizeBytes: i * 1024 ** 3,
+  arrAddedAt: null,
+  matchStatus: 'matched',
+  lastSyncedAt: '2026-01-01T00:00:00Z',
+  requests: null,
+  links: [],
+  whitelist: null,
+  ...over,
+});

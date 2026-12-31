@@ -22,6 +22,7 @@ const seerr = svc({ id: 5, type: 'seerr', name: 'Seerr' });
 
 const ctxOf = (...services: LinkService[]): MediaDtoContext => ({
   services: new Map(services.map((s) => [s.id, s])),
+  whitelists: new Map(),
 });
 const all = [sonarr, radarr, plex, tautulli];
 

@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Loader2, ShieldCheck, XCircle } from 'lucide-react';
-import type { ListDto, ListItemActionResult, ListItemDto, Settings } from '@evictarr/shared';
+import type {
+  ListDto,
+  ListItemAction,
+  ListItemActionResult,
+  MediaItemDto,
+  Settings,
+} from '@evictarr/shared';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -14,23 +20,58 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useListAction } from '@/hooks/lists';
+import { useMediaAction } from '@/hooks/media';
 import { api } from '@/lib/api';
 import { formatBytes } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-const deletable = (i: ListItemDto) =>
-  (i.media.matchStatus === 'matched' || i.media.matchStatus === 'arr_only') &&
-  i.media.arrServiceId !== null;
+const deletable = (m: MediaItemDto) =>
+  (m.matchStatus === 'matched' || m.matchStatus === 'arr_only') && m.arrServiceId !== null;
+
+/**
+ * Where an action is started from: a list (its whitelists and defaults apply) or the Library (no
+ * list: whitelists are global, and only global whitelists block a delete).
+ */
+export type ActionTarget = { kind: 'list'; list: ListDto } | { kind: 'library' };
+
+type DialogAction = Extract<ListItemAction, { action: 'delete' | 'whitelist' }>;
+
+/** The list or Library action endpoint for the target, behind one `mutate`. */
+function useTargetAction(target: ActionTarget) {
+  const listAction = useListAction(target.kind === 'list' ? target.list.id : -1);
+  const mediaAction = useMediaAction();
+  const m = target.kind === 'list' ? listAction : mediaAction;
+  return {
+    isPending: m.isPending,
+    error: m.error,
+    mutate: (
+      a: DialogAction,
+      cb: { onSuccess?: (r: ListItemActionResult) => void; onError?: (e: Error) => void },
+    ) => {
+      const opts = {
+        onSuccess: (r: ListItemActionResult) => cb.onSuccess?.(r),
+        onError: cb.onError,
+      };
+      if (target.kind === 'list') listAction.mutate(a, opts);
+      else if (a.action === 'delete') mediaAction.mutate(a, opts);
+      else {
+        // From the Library a whitelist is always global.
+        const { scope: _scope, ...rest } = a;
+        mediaAction.mutate(rest, opts);
+      }
+    },
+  };
+}
 
 export function DeleteDialog({
-  list,
+  target,
   items,
   open,
   onOpenChange,
   onDone,
 }: {
-  list: ListDto;
-  items: ListItemDto[];
+  target: ActionTarget;
+  items: MediaItemDto[];
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onDone: () => void;
@@ -43,13 +84,23 @@ export function DeleteDialog({
     staleTime: 0,
     refetchOnMount: 'always',
   });
-  const [importExclusion, setImportExclusion] = useState(list.actionConfig.addImportExclusion);
+  // Off by default from the Library: there is no list config to take it from.
+  const [importExclusion, setImportExclusion] = useState(
+    target.kind === 'list' ? target.list.actionConfig.addImportExclusion : false,
+  );
   const [result, setResult] = useState<ListItemActionResult | null>(null);
-  const action = useListAction(list.id);
+  const action = useTargetAction(target);
 
   const dryRun = settings?.['deletion.dryRun'] ?? true;
-  const size = items.reduce((s, i) => s + (i.media.sizeBytes ?? 0), 0);
-  const notDeletable = items.filter((i) => !deletable(i)).length;
+  const size = items.reduce((s, m) => s + (m.sizeBytes ?? 0), 0);
+  const notDeletable = items.filter((m) => !deletable(m)).length;
+  // A global whitelist blocks every delete; list whitelists do not block a Library delete.
+  const skipped = (m: MediaItemDto) => !deletable(m) || !!m.whitelist?.global;
+  const globallyWhitelisted = items.filter((m) => m.whitelist?.global).length;
+  const listWhitelisted =
+    target.kind === 'library'
+      ? items.filter((m) => !m.whitelist?.global && (m.whitelist?.lists ?? 0) > 0).length
+      : 0;
   const maxItems = settings?.['deletion.maxItemsPerRun'] ?? 0;
   const maxGb = settings?.['deletion.maxGbPerRun'] ?? 0;
   const overCap = settings ? items.length > maxItems || size > maxGb * 1024 ** 3 : false;
@@ -96,6 +147,18 @@ export function DeleteDialog({
                 will be skipped.
               </div>
             )}
+            {globallyWhitelisted > 0 && (
+              <div className="text-warning">
+                {globallyWhitelisted} selected item(s) are whitelisted on every list and will be
+                skipped.
+              </div>
+            )}
+            {listWhitelisted > 0 && (
+              <div className="text-warning">
+                {listWhitelisted} item(s) are whitelisted on some lists; deleting from the Library
+                ignores list whitelists.
+              </div>
+            )}
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -106,10 +169,10 @@ export function DeleteDialog({
               Add an import exclusion so Sonarr/Radarr won't add them again
             </label>
             <ul className="max-h-40 overflow-auto rounded-md border p-2 text-xs text-muted-foreground">
-              {items.map((i) => (
-                <li key={i.id} className={cn(!deletable(i) && 'line-through')}>
-                  {i.media.title} {i.media.year ? `(${i.media.year})` : ''} ·{' '}
-                  {formatBytes(i.media.sizeBytes)}
+              {items.map((m) => (
+                <li key={m.id} className={cn(skipped(m) && 'line-through')}>
+                  {m.title} {m.year ? `(${m.year})` : ''} · {formatBytes(m.sizeBytes)}
+                  {m.whitelist?.global && deletable(m) && ' · whitelisted, skipped'}
                 </li>
               ))}
             </ul>
@@ -131,7 +194,7 @@ export function DeleteDialog({
                   action.mutate(
                     {
                       action: 'delete',
-                      mediaItemIds: items.map((i) => i.media.id),
+                      mediaItemIds: items.map((m) => m.id),
                       addImportExclusion: importExclusion,
                       expectDryRun: dryRun,
                     },
@@ -175,22 +238,22 @@ export function DeleteDialog({
 }
 
 export function WhitelistDialog({
-  list,
+  target,
   items,
   open,
   onOpenChange,
   onDone,
 }: {
-  list: ListDto;
-  items: ListItemDto[];
+  target: ActionTarget;
+  items: MediaItemDto[];
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onDone: (r: ListItemActionResult) => void;
 }) {
-  const [scope, setScope] = useState<'list' | 'global'>('list');
+  const [scope, setScope] = useState<'list' | 'global'>(target.kind === 'list' ? 'list' : 'global');
   const [until, setUntil] = useState('');
   const [reason, setReason] = useState('');
-  const action = useListAction(list.id);
+  const action = useTargetAction(target);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -201,7 +264,7 @@ export function WhitelistDialog({
             action.mutate(
               {
                 action: 'whitelist',
-                mediaItemIds: items.map((i) => i.media.id),
+                mediaItemIds: items.map((m) => m.id),
                 scope,
                 expiresAt: until ? new Date(`${until}T23:59:59`).toISOString() : null,
                 reason: reason || undefined,
@@ -223,29 +286,33 @@ export function WhitelistDialog({
               Whitelisted items stay visible but are never deleted.
             </DialogDescription>
           </DialogHeader>
-          <fieldset className="grid gap-2 text-sm">
-            <legend className="mb-1 font-medium">Applies to</legend>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="scope"
-                className="accent-[var(--primary)]"
-                checked={scope === 'list'}
-                onChange={() => setScope('list')}
-              />
-              Only "{list.name}"
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="scope"
-                className="accent-[var(--primary)]"
-                checked={scope === 'global'}
-                onChange={() => setScope('global')}
-              />
-              Every list
-            </label>
-          </fieldset>
+          {target.kind === 'library' ? (
+            <p className="text-sm">Applies to every list.</p>
+          ) : (
+            <fieldset className="grid gap-2 text-sm">
+              <legend className="mb-1 font-medium">Applies to</legend>
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="scope"
+                  className="accent-[var(--primary)]"
+                  checked={scope === 'list'}
+                  onChange={() => setScope('list')}
+                />
+                Only "{target.list.name}"
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="scope"
+                  className="accent-[var(--primary)]"
+                  checked={scope === 'global'}
+                  onChange={() => setScope('global')}
+                />
+                Every list
+              </label>
+            </fieldset>
+          )}
           <div className="grid gap-2">
             <Label htmlFor="wl-until">Until (optional)</Label>
             <Input

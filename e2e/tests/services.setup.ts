@@ -61,7 +61,8 @@ setup('connect the mock services and sync the library', async ({ page }) => {
   await page.getByRole('link', { name: 'Library' }).click();
   await page.getByRole('button', { name: 'Sync now' }).click();
   await expect(
-    page.getByRole('row', { name: /^Inception \(2010\) Movie · Movies · Radarr / }),
+    // Library rows start with their selection checkbox.
+    page.getByRole('row', { name: /^Select row Inception \(2010\) Movie · Movies · Radarr / }),
   ).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('row', { name: /Breaking Bad/ })).toBeVisible();
 

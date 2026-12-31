@@ -1,4 +1,4 @@
-import type { MediaLink, ServiceDto } from '@evictarr/shared';
+import type { MediaLink, MediaWhitelistDto, ServiceDto } from '@evictarr/shared';
 import type { mediaItem } from '../db/schema.js';
 
 type Row = typeof mediaItem.$inferSelect;
@@ -18,6 +18,8 @@ export type LinkService = Pick<
 /** Built once per request and shared by every item turned into a DTO. */
 export interface MediaDtoContext {
   services: Map<number, LinkService>;
+  /** Unexpired whitelist entries by media item id (items without any are absent). */
+  whitelists: Map<number, MediaWhitelistDto>;
 }
 
 /** Plex Web on plex.tv: works from anywhere, while the connection URL is often internal-only. */

@@ -1,7 +1,17 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { and, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { MediaFacets, MediaItemDto, MediaQuery } from '@evictarr/shared';
+import {
+  ListItemActionResult,
+  MediaFacets,
+  MediaItemAction,
+  MediaItemDto,
+  MediaQuery,
+} from '@evictarr/shared';
+import { deleteMediaItems } from '../actions/delete.js';
+import { unwhitelistItems, whitelistItems } from '../actions/whitelist.js';
+import { notifyManualDeletes } from '../notifications/events.js';
+import { ACTOR } from './actor.js';
 import { mediaDtoContext } from '../media/context.js';
 import { seerrRequestsOf, toMediaDto } from '../media/subject.js';
 import type { AppContext } from '../context.js';
@@ -40,6 +50,58 @@ export const mediaRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (ap
         .all();
       const dtoCtx = mediaDtoContext(db);
       return rows.map((r) => toMediaDto(r, dtoCtx));
+    },
+  );
+
+  /**
+   * Actions from the Library, not tied to a list. A delete goes through `deleteMediaItems` with
+   * no list, so only global whitelists block it; whitelisting is global and unwhitelisting lifts
+   * global entries only (decision 66).
+   */
+  app.post(
+    '/media/actions',
+    { schema: { body: MediaItemAction, response: { 200: ListItemActionResult } } },
+    async (req) => {
+      const body = req.body;
+      switch (body.action) {
+        case 'delete': {
+          const { outcomes, ...result } = await deleteMediaItems(db, {
+            mediaItemIds: body.mediaItemIds,
+            listId: null,
+            actor: ACTOR,
+            addImportExclusion: body.addImportExclusion,
+            expectDryRun: body.expectDryRun,
+          });
+          req.log.info(
+            {
+              listId: null,
+              dryRun: result.dryRun,
+              succeeded: result.succeeded,
+              failed: result.failed,
+            },
+            'delete requested',
+          );
+          void notifyManualDeletes(db, { results: result.results, outcomes }, null).then((errors) =>
+            errors.forEach((e) => req.log.warn(e)),
+          );
+          return result;
+        }
+        case 'whitelist':
+          return whitelistItems(db, {
+            listId: null,
+            scope: 'global',
+            mediaItemIds: body.mediaItemIds,
+            expiresAt: body.expiresAt,
+            reason: body.reason,
+            actor: ACTOR,
+          });
+        case 'unwhitelist':
+          return unwhitelistItems(db, {
+            listId: null,
+            mediaItemIds: body.mediaItemIds,
+            actor: ACTOR,
+          });
+      }
     },
   );
 

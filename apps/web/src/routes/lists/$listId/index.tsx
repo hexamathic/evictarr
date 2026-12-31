@@ -336,8 +336,8 @@ function ListDetailPage() {
 
       {dialog === 'delete' && (
         <DeleteDialog
-          list={list}
-          items={selected}
+          target={{ kind: 'list', list }}
+          items={selected.map((i) => i.media)}
           open
           onOpenChange={(o) => !o && setDialog(null)}
           onDone={() => setSelection({})}
@@ -345,8 +345,8 @@ function ListDetailPage() {
       )}
       {dialog === 'whitelist' && (
         <WhitelistDialog
-          list={list}
-          items={selected}
+          target={{ kind: 'list', list }}
+          items={selected.map((i) => i.media)}
           open
           onOpenChange={(o) => !o && setDialog(null)}
           onDone={(r) => report(r, 'Whitelisted')}

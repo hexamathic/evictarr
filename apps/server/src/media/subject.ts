@@ -113,6 +113,7 @@ export function toMediaDto(row: Row, ctx: MediaDtoContext): MediaItemDto {
     lastSyncedAt: row.lastSyncedAt,
     requests: seerrRequestsOf(row.facts),
     links: mediaLinks(row, ctx),
+    whitelist: ctx.whitelists.get(row.id) ?? null,
   };
 }
 
