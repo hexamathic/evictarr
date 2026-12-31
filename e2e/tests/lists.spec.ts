@@ -65,6 +65,15 @@ test('build a list with the rule builder and a live preview', async () => {
     /^https:\/\/app\.plex\.tv\/desktop#!\/server\/abc123machine\/details\?key=%2Flibrary%2Fmetadata%2F\d+$/,
   );
   await page.keyboard.press('Escape');
+
+  // On the overview, a review list says what it is and shows no deletion dates.
+  await page.goto('/lists');
+  const card = page.getByRole('link', { name: /Big movies/ });
+  await expect(card.getByText('Review', { exact: true })).toBeVisible();
+  await expect(card).toContainText('review list');
+  await expect(card).not.toContainText('next due');
+  await expect(card).not.toContainText('due after');
+  await expect(card).not.toContainText(/·\s*review list/);
 });
 
 test('whitelist an item on every list, then remove it from the whitelist', async () => {
