@@ -39,7 +39,7 @@ export function rowsToPrune(rows: SnapshotRow[], now: Date): number[] {
 }
 
 export type SnapshotResult =
-  { recorded: number; pruned: number } | { skipped: 'recent' | 'no-media-disks' };
+  { recorded: number; pruned: number } | { skipped: 'recent' | 'no-disks' };
 
 /**
  * Record the usage of every media or pinned disk (other disks are never stored), at most once per
