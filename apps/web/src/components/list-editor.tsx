@@ -21,7 +21,7 @@ import { NativeSelect } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useHasSeerr } from '@/hooks/services';
 import { useDebounced } from '@/hooks/use-debounced';
-import { useFacets, usePreview, useSaveList } from '@/hooks/lists';
+import { useFacets, useLists, usePreview, useSaveList } from '@/hooks/lists';
 import { useSettings } from '@/hooks/settings';
 import { formatBytes } from '@/lib/format';
 import { ruleTemplates, withIds } from '@/lib/rules';
@@ -79,6 +79,7 @@ export function ListEditor({ list }: { list?: ListDto }) {
     setForm((f) => ({ ...f, actionConfig: { ...f.actionConfig, [k]: v } }));
 
   const { data: facets } = useFacets();
+  const { data: allLists } = useLists();
   const hasSeerr = useHasSeerr();
   const { data: settings } = useSettings();
   const [customSchedule, setCustomSchedule] = useState(
@@ -227,6 +228,9 @@ export function ListEditor({ list }: { list?: ListDto }) {
             value={form.rules}
             onChange={(r) => set('rules', r)}
             suggestions={facets?.values}
+            lists={allLists}
+            selfId={list?.id}
+            mediaType={form.mediaType}
           />
           {ruleErrors.length > 0 && (
             <ul className="grid gap-1 text-sm text-destructive" role="alert">
@@ -378,11 +382,17 @@ export function ListEditor({ list }: { list?: ListDto }) {
               )}
             </CardTitle>
             <CardDescription>
-              {!ruleCheck.success
-                ? 'Fix the rules above to see a preview.'
-                : preview.data
-                  ? `${preview.data.count.toLocaleString()} of ${preview.data.evaluated.toLocaleString()} items match · ${formatBytes(preview.data.totalSizeBytes)}`
-                  : 'Evaluating…'}
+              {!ruleCheck.success ? (
+                'Fix the rules above to see a preview.'
+              ) : preview.error ? (
+                <span className="text-destructive" role="alert">
+                  {preview.error.message}
+                </span>
+              ) : preview.data ? (
+                `${preview.data.count.toLocaleString()} of ${preview.data.evaluated.toLocaleString()} items match · ${formatBytes(preview.data.totalSizeBytes)}`
+              ) : (
+                'Evaluating…'
+              )}
             </CardDescription>
           </div>
           {preview.data && (preview.data.notDeletable > 0 || preview.data.whitelisted > 0) && (
@@ -393,7 +403,7 @@ export function ListEditor({ list }: { list?: ListDto }) {
                 </div>
               )}
               {preview.data.whitelisted > 0 && (
-                <div>{preview.data.whitelisted} whitelisted globally</div>
+                <div>{preview.data.whitelisted} already whitelisted</div>
               )}
             </div>
           )}

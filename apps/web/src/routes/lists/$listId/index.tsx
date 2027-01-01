@@ -143,9 +143,21 @@ function ListDetailPage() {
                     {ex && (
                       <span
                         className="truncate text-xs text-muted-foreground"
-                        title={ex.reason ?? undefined}
+                        title={
+                          [
+                            ex.viaList &&
+                              `Whitelisted on "${ex.viaList.name}", which this list's rules use`,
+                            ex.reason,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ') || undefined
+                        }
                       >
-                        {ex.global ? 'all lists' : 'this list'}
+                        {ex.global
+                          ? 'all lists'
+                          : ex.viaList
+                            ? `Whitelisted on ${ex.viaList.name}`
+                            : 'this list'}
                         {ex.expiresAt ? ` · until ${ex.expiresAt.slice(0, 10)}` : ''}
                       </span>
                     )}
@@ -181,6 +193,10 @@ function ListDetailPage() {
     if (r.failed) toast.error(`${verb}: ${r.succeeded} done, ${r.failed} failed`);
     else toast.success(`${verb}: ${r.succeeded} item(s)`);
     for (const w of r.warnings ?? []) toast.warning(w);
+    // E.g. still whitelisted on a list this one's rules use (decision 69).
+    const notes = r.results.filter((x) => x.ok && x.message.includes('still whitelisted'));
+    for (const x of notes.slice(0, 3)) toast.warning(`${x.title}: ${x.message}`);
+    if (notes.length > 3) toast.warning(`${notes.length - 3} more stay whitelisted the same way`);
   };
 
   if (error) return <p className="p-6 text-destructive">{error.message}</p>;
@@ -230,7 +246,11 @@ function ListDetailPage() {
               className="text-destructive"
               onClick={() => {
                 if (!confirm(`Delete the list "${list.name}"? Media is not affected.`)) return;
-                removeList.mutate(id, { onSuccess: () => void navigate({ to: '/lists' }) });
+                removeList.mutate(id, {
+                  onSuccess: () => void navigate({ to: '/lists' }),
+                  // E.g. 409: other lists use this one in their rules.
+                  onError: (err) => toast.error(err.message),
+                });
               }}
             >
               <Trash2 /> Delete list
@@ -315,7 +335,7 @@ function ListDetailPage() {
                 size="sm"
                 variant="secondary"
                 disabled={action.isPending}
-                title="Removes this list's whitelist entries and any global ones"
+                title="Removes this list's whitelist entries and any global ones (entries on lists this one's rules use stay)"
                 onClick={() =>
                   action.mutate(
                     { action: 'unwhitelist', mediaItemIds: selected.map((i) => i.media.id) },
