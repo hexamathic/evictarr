@@ -24,6 +24,17 @@ export const ArrRatings = z
   })
   .optional();
 
+export const ArrDiskSpace = z.looseObject({
+  path: z.string(),
+  label: z.string().nullish(),
+  freeSpace: z.number(),
+  totalSpace: z.number(),
+});
+export type ArrDiskSpace = z.infer<typeof ArrDiskSpace>;
+
+export const ArrRootFolder = z.looseObject({ path: z.string() });
+export type ArrRootFolder = z.infer<typeof ArrRootFolder>;
+
 /** Shared base for Sonarr (v3/v4) and Radarr (v3+) `/api/v3` clients. Read-only. */
 export abstract class ArrClient {
   protected readonly http: HttpClient;
@@ -47,5 +58,14 @@ export abstract class ArrClient {
 
   getQualityProfiles() {
     return this.http.getJson('/qualityprofile', z.array(ArrQualityProfile));
+  }
+
+  /** Mounts the instance can see, with free and total space. */
+  getDiskSpace() {
+    return this.http.getJson('/diskspace', z.array(ArrDiskSpace));
+  }
+
+  getRootFolders() {
+    return this.http.getJson('/rootfolder', z.array(ArrRootFolder));
   }
 }
