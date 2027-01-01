@@ -128,6 +128,16 @@ describe('mergeDisks', () => {
       [{ path: '/', isMedia: false, rootFolders: [] }],
     ],
     [
+      'a mount with an empty path is ignored and holds no root folder',
+      [input(sonarr, [disk('', 100, 50), disk('  ', 100, 50), disk('/data', 50, 20)], ['/tv'])],
+      [{ path: '/data', isMedia: false, rootFolders: [] }],
+    ],
+    [
+      'a root folder with an empty path is ignored',
+      [input(sonarr, [disk('/', 50, 20)], ['', '  '])],
+      [{ path: '/', isMedia: false, rootFolders: [] }],
+    ],
+    [
       'sorted media first, then by path',
       [
         input(
