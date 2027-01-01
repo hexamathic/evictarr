@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { mergeDisks, mountFor, normalisePath, type DiskService, type ServiceDisks } from './merge.js';
+import {
+  mergeDisks,
+  mountFor,
+  normalisePath,
+  type DiskService,
+  type ServiceDisks,
+} from './merge.js';
 
 const GB = 1024 ** 3;
 const sonarr: DiskService = { id: 1, name: 'Sonarr', type: 'sonarr' };

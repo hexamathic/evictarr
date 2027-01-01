@@ -200,3 +200,21 @@ export const user = sqliteTable('user', {
   passwordHash: text('password_hash').notNull(),
   createdAt: timestamp('created_at').notNull().default(now),
 });
+
+/**
+ * Hourly usage of media disks (see disks/history.ts). Rows older than 30 days are thinned to one
+ * per disk per UTC day. Not a log: nothing here records a change made by Evictarr.
+ */
+export const diskSnapshot = sqliteTable(
+  'disk_snapshot',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    takenAt: timestamp('taken_at').notNull(),
+    /** `${path}|${totalBytes}`, as in DiskDto. */
+    diskKey: text('disk_key').notNull(),
+    path: text('path').notNull(),
+    totalBytes: integer('total_bytes').notNull(),
+    freeBytes: integer('free_bytes').notNull(),
+  },
+  (t) => [index('disk_snapshot_key_taken_idx').on(t.diskKey, t.takenAt)],
+);
