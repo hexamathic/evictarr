@@ -2,13 +2,21 @@ import type { DisksResponse, DiskServiceError } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { IntegrationError, RadarrClient, SonarrClient } from '../integrations/index.js';
 import { enabledServices, type ServiceRow } from '../services/service-repo.js';
+import { getSetting } from '../settings.js';
 import { mergeDisks, type ServiceDisks } from './merge.js';
 
 export const DISK_USAGE_TTL_MS = 60_000;
 
+/** What the instances answered. Pins are applied per request, so a pin shows at once. */
+interface Fetched {
+  inputs: ServiceDisks[];
+  errors: DiskServiceError[];
+  fetchedAt: string;
+}
+
 interface CacheEntry {
   at: number;
-  result: Promise<DisksResponse>;
+  result: Promise<Fetched>;
 }
 
 /** Per database, so each test context (and the app) has its own. */
@@ -33,7 +41,7 @@ async function fetchService(s: ServiceRow): Promise<ServiceDisks> {
   };
 }
 
-async function fetchDiskUsage(db: Db): Promise<DisksResponse> {
+async function fetchDiskUsage(db: Db): Promise<Fetched> {
   const services = [...enabledServices(db, 'sonarr'), ...enabledServices(db, 'radarr')];
   const settled = await Promise.allSettled(services.map(fetchService));
   const inputs: ServiceDisks[] = [];
@@ -52,18 +60,10 @@ async function fetchDiskUsage(db: Db): Promise<DisksResponse> {
             : 'Unexpected error reading disks',
       });
   });
-  return { disks: mergeDisks(inputs), errors, fetchedAt: new Date().toISOString() };
+  return { inputs, errors, fetchedAt: new Date().toISOString() };
 }
 
-/**
- * Disks seen by every enabled Sonarr/Radarr instance, merged (see merge.ts). A failing instance
- * becomes an entry in `errors`; the others are still shown. Answers are cached for `maxAgeMs`,
- * and concurrent callers share one fetch.
- */
-export function getDiskUsage(
-  db: Db,
-  { maxAgeMs = DISK_USAGE_TTL_MS }: { maxAgeMs?: number } = {},
-): Promise<DisksResponse> {
+function fetchCached(db: Db, maxAgeMs: number): Promise<Fetched> {
   const hit = cache.get(db);
   if (hit && Date.now() - hit.at < maxAgeMs) return hit.result;
   const result = fetchDiskUsage(db);
@@ -74,4 +74,22 @@ export function getDiskUsage(
     if (cache.get(db) === entry) cache.delete(db);
   });
   return result;
+}
+
+/**
+ * Disks seen by every enabled Sonarr/Radarr instance, grouped into physical disks (see merge.ts),
+ * with `pinned` from the `disks.pinned` setting. A failing instance becomes an entry in `errors`;
+ * the others are still shown. The instances' answers are cached for `maxAgeMs`, and concurrent
+ * callers share one fetch.
+ */
+export async function getDiskUsage(
+  db: Db,
+  { maxAgeMs = DISK_USAGE_TTL_MS }: { maxAgeMs?: number } = {},
+): Promise<DisksResponse> {
+  const { inputs, errors, fetchedAt } = await fetchCached(db, maxAgeMs);
+  const { disks, unplacedRootFolders } = mergeDisks(
+    inputs,
+    new Set(getSetting(db, 'disks.pinned')),
+  );
+  return { disks, unplacedRootFolders, errors, fetchedAt };
 }

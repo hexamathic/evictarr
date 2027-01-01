@@ -42,7 +42,7 @@ export type SnapshotResult =
   { recorded: number; pruned: number } | { skipped: 'recent' | 'no-media-disks' };
 
 /**
- * Record the usage of every media disk (other mounts are never stored), at most once per
+ * Record the usage of every media or pinned disk (other disks are never stored), at most once per
  * `SNAPSHOT_MIN_GAP_MS`, then thin old rows. Not a job: no job_run row, nothing in action_log.
  */
 export async function recordDiskSnapshot(db: Db, now = new Date()): Promise<SnapshotResult> {
@@ -56,8 +56,8 @@ export async function recordDiskSnapshot(db: Db, now = new Date()): Promise<Snap
     return { skipped: 'recent' };
   }
   const { disks } = await getDiskUsage(db);
-  const media = disks.filter((d) => d.isMedia);
-  if (media.length === 0) return { skipped: 'no-media-disks' };
+  const media = disks.filter((d) => d.isMedia || d.pinned);
+  if (media.length === 0) return { skipped: 'no-disks' };
 
   const takenAt = now.toISOString();
   return db.transaction((tx) => {
@@ -66,7 +66,8 @@ export async function recordDiskSnapshot(db: Db, now = new Date()): Promise<Snap
         media.map((d) => ({
           takenAt,
           diskKey: d.key,
-          path: d.path,
+          // The column keeps the display name.
+          path: d.name,
           totalBytes: d.totalBytes,
           freeBytes: d.freeBytes,
         })),
@@ -99,10 +100,10 @@ export function diskHistory(db: Db, days: number, now = new Date()): DiskHistory
     .all();
   const byDisk = new Map<string, DiskHistoryResponse[number]>();
   for (const r of rows) {
-    const entry = byDisk.get(r.diskKey) ?? { key: r.diskKey, path: r.path, points: [] };
-    entry.path = r.path;
+    const entry = byDisk.get(r.diskKey) ?? { key: r.diskKey, name: r.path, points: [] };
+    entry.name = r.path;
     entry.points.push({ at: r.takenAt, totalBytes: r.totalBytes, freeBytes: r.freeBytes });
     byDisk.set(r.diskKey, entry);
   }
-  return [...byDisk.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  return [...byDisk.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
