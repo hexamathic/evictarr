@@ -133,7 +133,7 @@ export const ListPreviewResult = z.object({
   totalSizeBytes: z.number(),
   /** Matches that cannot be deleted (not matched to exactly one Sonarr/Radarr item). */
   notDeletable: z.number().int(),
-  /** Already whitelisted (globally). */
+  /** Already whitelisted (globally, or on a list the rules refer to). */
   whitelisted: z.number().int(),
   /** First matches, largest first. */
   items: z.array(MediaItemDto),

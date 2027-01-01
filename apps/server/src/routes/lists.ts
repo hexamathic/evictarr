@@ -3,6 +3,10 @@ import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   explain,
+  listRefIssues,
+  referencedListIds,
+  type MediaType,
+  type RuleTree,
   ListDto,
   ListEvaluationResult,
   ListInput,
@@ -19,6 +23,7 @@ import { exclusion, listItem, mediaItem } from '../db/schema.js';
 import { deleteMediaItems } from '../actions/delete.js';
 import { resetTimers, unwhitelistItems, whitelistItems } from '../actions/whitelist.js';
 import { evaluateList, previewList } from '../lists/evaluate-list.js';
+import { listResolver, referencingLists, resolverOf } from '../lists/refs.js';
 import {
   allLists,
   createList,
@@ -38,6 +43,30 @@ const IdParams = z.object({ id: z.coerce.number().int() });
 
 class InvalidScheduleError extends Error {
   readonly statusCode = 400;
+}
+
+class InvalidListRefError extends Error {
+  readonly statusCode = 400;
+}
+
+class ListReferencedError extends Error {
+  readonly statusCode = 409;
+}
+
+const quoted = (rows: { name: string }[]) => rows.map((r) => `"${r.name}"`).join(', ');
+
+/** "In list" conditions must point at existing lists of the same type, without loops (decision 69). */
+function checkListRefs(
+  db: AppContext['db'],
+  def: { mediaType: MediaType; rules: RuleTree },
+  selfId?: number,
+) {
+  const issues = listRefIssues(def.rules, {
+    selfId,
+    mediaType: def.mediaType,
+    resolve: listResolver(db),
+  });
+  if (issues.length) throw new InvalidListRefError(issues.join('; '));
 }
 
 /** Lists are evaluated on a cron schedule checked by the scheduler tick (see jobs/scheduler.ts). */
@@ -70,6 +99,7 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
     { schema: { body: ListInput, response: { 201: ListDto } } },
     async (req, reply) => {
       checkSchedule(req.body.schedule);
+      checkListRefs(db, req.body);
       const row = createList(db, req.body);
       if (row.enabled) evaluateList(db, row);
       return reply.code(201).send(dto(row.id));
@@ -81,13 +111,34 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
     { schema: { params: IdParams, body: ListInput, response: { 200: ListDto } } },
     async (req) => {
       checkSchedule(req.body.schedule);
+      const current = getList(db, req.params.id);
+      checkListRefs(db, req.body, current.id);
+      if (req.body.mediaType !== current.mediaType) {
+        const users = referencingLists(allLists(db), current.id);
+        if (users.length) {
+          throw new ListReferencedError(
+            `The media type cannot change while other lists use this one in their rules: ${quoted(users)}`,
+          );
+        }
+      }
       const row = updateList(db, req.params.id, req.body);
       if (row.enabled) evaluateList(db, row);
+      // Lists that use this one in their rules ("in list") change with it.
+      const all = allLists(db);
+      const resolve = resolverOf(all);
+      for (const l of referencingLists(all, row.id))
+        if (l.enabled) evaluateList(db, l, undefined, resolve);
       return dto(row.id);
     },
   );
 
   app.delete('/lists/:id', { schema: { params: IdParams } }, async (req, reply) => {
+    const users = referencingLists(allLists(db), getList(db, req.params.id).id);
+    if (users.length) {
+      throw new ListReferencedError(
+        `This list is used in the rules of ${quoted(users)}; remove it from there first`,
+      );
+    }
     deleteList(db, req.params.id);
     return reply.code(204).send();
   });
@@ -96,7 +147,10 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
   app.post(
     '/lists/preview',
     { schema: { body: ListPreviewInput, response: { 200: ListPreviewResult } } },
-    async (req) => previewList(db, req.body),
+    async (req) => {
+      checkListRefs(db, req.body);
+      return previewList(db, req.body);
+    },
   );
 
   app.post(
@@ -131,6 +185,10 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
         )
         .all();
       const ids = rows.filter((r) => r.item.status === 'whitelisted').map((r) => r.media.id);
+      // Entries on lists this list's rules refer to apply here too (decision 69).
+      const resolve = listResolver(db);
+      const listIds = [l.id, ...referencedListIds(l.rules, resolve)];
+      const now = new Date().toISOString();
       const exclusions = ids.length
         ? db
             .select()
@@ -138,22 +196,26 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
             .where(
               and(
                 inArray(exclusion.mediaItemId, ids),
-                or(isNull(exclusion.listId), eq(exclusion.listId, l.id)),
+                or(isNull(exclusion.listId), inArray(exclusion.listId, listIds)),
               ),
             )
             .all()
+            // An expired entry on a referenced list no longer applies (this list's own and
+            // global ones are shown as before).
+            .filter(
+              (e) =>
+                e.listId === null || e.listId === l.id || e.expiresAt === null || e.expiresAt > now,
+            )
         : [];
-      // Several exclusions can cover one item (global and this list): show the one that lasts
-      // longest, preferring global on a tie.
+      // Several exclusions can cover one item (global, this list, referenced lists): show the
+      // one that lasts longest, preferring global, then this list, on a tie.
       const lasts = (e: (typeof exclusions)[number]) => e.expiresAt ?? '9999';
+      const rank = (e: (typeof exclusions)[number]) =>
+        e.listId === null ? 2 : e.listId === l.id ? 1 : 0;
       const exByMedia = new Map<number, (typeof exclusions)[number]>();
       for (const e of exclusions) {
         const cur = exByMedia.get(e.mediaItemId);
-        if (
-          !cur ||
-          lasts(e) > lasts(cur) ||
-          (lasts(e) === lasts(cur) && e.listId === null && cur.listId !== null)
-        )
+        if (!cur || lasts(e) > lasts(cur) || (lasts(e) === lasts(cur) && rank(e) > rank(cur)))
           exByMedia.set(e.mediaItemId, e);
       }
       const dtoCtx = mediaDtoContext(db);
@@ -166,7 +228,15 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
           addedAt: item.addedAt,
           deleteAt: item.deleteAt,
           exclusion: ex
-            ? { global: ex.listId === null, reason: ex.reason, expiresAt: ex.expiresAt }
+            ? {
+                global: ex.listId === null,
+                reason: ex.reason,
+                expiresAt: ex.expiresAt,
+                viaList:
+                  ex.listId !== null && ex.listId !== l.id
+                    ? { id: ex.listId, name: resolve(ex.listId)?.name ?? `#${ex.listId}` }
+                    : null,
+              }
             : null,
           media: toMediaDto(media, dtoCtx),
         };
@@ -182,7 +252,11 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
       const l = getList(db, req.params.id);
       const m = db.select().from(mediaItem).where(eq(mediaItem.id, req.params.mediaItemId)).get();
       if (!m) throw new NotFoundError('Item not found');
-      return explain(l.rules, toRuleSubject(m));
+      return explain(l.rules, toRuleSubject(m), Date.now(), {
+        resolve: listResolver(db),
+        mediaType: l.mediaType,
+        listId: l.id,
+      });
     },
   );
 

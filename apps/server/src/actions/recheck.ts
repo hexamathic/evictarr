@@ -1,10 +1,11 @@
 import { eq } from 'drizzle-orm';
-import { evaluate, ruleSources, type FieldSource } from '@evictarr/shared';
+import { evaluate, listRefIssues, ruleSources, type FieldSource } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { mediaItem, type list } from '../db/schema.js';
 import { IntegrationError, PlexClient, TautulliClient } from '../integrations/index.js';
 import { unixToIso } from '../integrations/http.js';
 import { inListScope } from '../lists/evaluate-list.js';
+import { listResolver } from '../lists/refs.js';
 import { toRuleSubject } from '../media/subject.js';
 import { enabledServices } from '../services/service-repo.js';
 
@@ -186,7 +187,9 @@ export interface RecheckOutcome {
 /**
  * The fresh re-check before an automatic delete: fetch the item's watch data now, store it in
  * the cache if it changed (so the list's next evaluation sees it too), and evaluate the list's
- * rules against the updated item.
+ * rules against the updated item. "In list" conditions are evaluated with the referenced lists'
+ * current scope and rules (read now), and their fields count for the source coverage; a broken
+ * reference (missing list, other media type, loop, too deep) refuses the item (decision 69).
  */
 export async function recheckItem(
   db: Db,
@@ -194,8 +197,20 @@ export async function recheckItem(
   row: MediaRow,
   now = Date.now(),
 ): Promise<RecheckOutcome> {
+  const resolve = listResolver(db);
+  const [refIssue] = listRefIssues(listRow.rules, {
+    selfId: listRow.id,
+    mediaType: listRow.mediaType,
+    resolve,
+  });
+  if (refIssue) {
+    return {
+      problem: `The list's rules refer to other lists that cannot be used (${refIssue}), so it was skipped`,
+      updated: false,
+    };
+  }
   const coverage = sourceCoverageProblem({
-    sources: ruleSources(listRow.rules),
+    sources: ruleSources(listRow.rules, resolve),
     plex: enabledServices(db, 'plex').length > 0,
     tautulli: enabledServices(db, 'tautulli').length > 0,
     seerr: enabledServices(db, 'seerr').length > 0,
@@ -215,7 +230,8 @@ export async function recheckItem(
   if (!inListScope(listRow, current)) {
     return { problem: 'No longer within the list’s libraries or instances', updated };
   }
-  if (!evaluate(listRow.rules, toRuleSubject(current), now)) {
+  const opts = { resolve, mediaType: listRow.mediaType, listId: listRow.id };
+  if (!evaluate(listRow.rules, toRuleSubject(current), now, opts)) {
     return {
       problem: updated
         ? 'No longer matches the list rules with fresh Tautulli/Plex data (watched since the last sync)'
