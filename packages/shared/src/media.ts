@@ -37,6 +37,10 @@ export const MediaWhitelistDto = z.object({
 });
 export type MediaWhitelistDto = z.infer<typeof MediaWhitelistDto>;
 
+/** Where `MediaItemDto.rating` comes from: Radarr's IMDb or TMDb rating, Sonarr's (TVDb). */
+export const RatingSource = z.enum(['imdb', 'tmdb', 'tvdb']);
+export type RatingSource = z.infer<typeof RatingSource>;
+
 export const MediaItemDto = z.object({
   id: z.number().int(),
   type: MediaType,
@@ -64,6 +68,10 @@ export const MediaItemDto = z.object({
   arrAddedAt: z.string().nullable(),
   matchStatus: MatchStatus,
   lastSyncedAt: z.string(),
+  /** The Sonarr/Radarr rating (the `arr.rating` rule field), null when it has none. */
+  rating: z.number().nullable(),
+  /** Where `rating` comes from; null without a rating, or for rows synced before it was stored. */
+  ratingSource: RatingSource.nullable(),
   /**
    * Seerr requests, oldest first (declined and failed ones left out); empty if never requested,
    * null when the last sync had no Seerr.

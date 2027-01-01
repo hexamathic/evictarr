@@ -1,4 +1,4 @@
-import type { MediaItemDto, RuleSubject } from '@evictarr/shared';
+import type { MediaItemDto, RatingSource, RuleSubject } from '@evictarr/shared';
 import type { mediaItem } from '../db/schema.js';
 import { mediaLinks, type MediaDtoContext } from './links.js';
 
@@ -10,6 +10,8 @@ const strings = (v: unknown): string[] =>
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const bool = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null);
+const ratingSource = (v: unknown): RatingSource | null =>
+  v === 'imdb' || v === 'tmdb' || v === 'tvdb' ? v : null;
 
 /** A cached Seerr request (see `SeerrRequestFact` in sync/match.ts), read defensively. */
 export interface CachedSeerrRequest {
@@ -85,6 +87,7 @@ export function maxCount(a: number | null, b: number | null): number | null {
 
 /** `ctx` comes from `mediaDtoContext(db)`, built once per request. */
 export function toMediaDto(row: Row, ctx: MediaDtoContext): MediaItemDto {
+  const rating = num(row.facts?.rating);
   return {
     id: row.id,
     type: row.type,
@@ -111,6 +114,9 @@ export function toMediaDto(row: Row, ctx: MediaDtoContext): MediaItemDto {
     arrAddedAt: row.arrAddedAt,
     matchStatus: row.matchStatus,
     lastSyncedAt: row.lastSyncedAt,
+    rating,
+    // No source without a usable rating, so the UI never labels a missing one.
+    ratingSource: rating !== null ? ratingSource(row.facts?.ratingSource) : null,
     requests: seerrRequestsOf(row.facts),
     links: mediaLinks(row, ctx),
     whitelist: ctx.whitelists.get(row.id) ?? null,

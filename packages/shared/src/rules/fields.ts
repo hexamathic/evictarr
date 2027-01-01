@@ -203,7 +203,8 @@ export const fields = [
     label: 'Rating',
     source: 'arr',
     type: 'number',
-    description: 'IMDb rating for movies (TMDb if missing), TVDb rating for series.',
+    description:
+      'IMDb rating for movies (TMDb if missing), TVDb rating for series. A 0 from Sonarr/Radarr counts as no rating.',
     get: (s) => s.rating,
   },
   {

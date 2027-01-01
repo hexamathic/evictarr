@@ -61,6 +61,13 @@ test('whitelist a row from the Library, see the badge, then remove it', async ()
   await expect(row(/The Matrix/).first()).toContainText('Whitelist removed');
 });
 
+test('the Library shows ratings with their source', async () => {
+  await page.goto('/library');
+  // The 4K copy of Inception has no rating in Radarr; the HD one has IMDb's.
+  await expect(row(/Inception/).getByTitle('IMDb rating')).toHaveText('8.8');
+  await expect(row(/Breaking Bad/).getByTitle('TVDb rating')).toHaveText('9.5');
+});
+
 test('a filter change clears the selection', async () => {
   await page.goto('/library');
   await row(matrix).getByLabel('Select row').check();
