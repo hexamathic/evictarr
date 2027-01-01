@@ -346,6 +346,33 @@ describe('mergeDisks', () => {
     expect(out.unplacedRootFolders).toEqual(unplaced);
   });
 
+  it.each([
+    ['/a fuller', 1 * TB, 3 * TB],
+    ['/b fuller', 3 * TB, 1 * TB],
+  ])('same size, same name: each disk keeps its key whatever the free space (%s)', (_n, a, b) => {
+    const { disks } = mergeDisks([
+      input(sonarr, [mount('/a', 4 * TB, a, 'nas'), mount('/b', 4 * TB, b, 'nas')]),
+    ]);
+    expect(Object.fromEntries(disks.map((d) => [d.paths.join(','), d.key]))).toEqual({
+      '/a': `disk:${4 * TB}:nas`,
+      '/b': `disk:${4 * TB}:nas:2`,
+    });
+  });
+
+  it.each([
+    ['Sonarr fuller', 1 * TB, 3 * TB],
+    ['Radarr fuller', 3 * TB, 1 * TB],
+  ])('same size, name and paths: the services keep the keys apart (%s)', (_n, a, b) => {
+    const { disks } = mergeDisks([
+      input(sonarr, [mount('/data', 4 * TB, a)]),
+      input(radarr, [mount('/data', 4 * TB, b)]),
+    ]);
+    expect(Object.fromEntries(disks.map((d) => [d.services[0]!.name, d.key]))).toEqual({
+      Sonarr: `disk:${4 * TB}:/data`,
+      Radarr: `disk:${4 * TB}:/data:2`,
+    });
+  });
+
   it('marks pinned disks', () => {
     const { disks } = mergeDisks(
       [input(sonarr, [mount('/a', 1 * TB, 1 * GB), mount('/b', 2 * TB, 1 * GB)])],

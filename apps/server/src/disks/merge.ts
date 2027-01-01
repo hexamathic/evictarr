@@ -229,8 +229,18 @@ export function mergeDisks(
 
   const sizeCount = new Map<number, number>();
   for (const d of built) sizeCount.set(d.totalBytes, (sizeCount.get(d.totalBytes) ?? 0) + 1);
+  // Suffixes follow a stable order, not free space: two same-size, same-name disks must keep
+  // their keys (and with them pins and history) when their free space crosses over.
+  const text = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const stable = [...built].sort(
+    (a, b) =>
+      a.totalBytes - b.totalBytes ||
+      text(a.name, b.name) ||
+      text(a.paths.join('\0'), b.paths.join('\0')) ||
+      text(a.services.map((x) => x.id).join(','), b.services.map((x) => x.id).join(',')),
+  );
   const used = new Set<string>();
-  const disks: DiskDto[] = built.map((d) => {
+  const disks: DiskDto[] = stable.map((d) => {
     let key =
       sizeCount.get(d.totalBytes)! > 1 ? `disk:${d.totalBytes}:${d.name}` : `disk:${d.totalBytes}`;
     for (let n = 2; used.has(key); n++) key = `disk:${d.totalBytes}:${d.name}:${n}`;
