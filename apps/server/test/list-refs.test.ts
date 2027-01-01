@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { buildApp, type App } from '../src/app.js';
 import type { AppContext } from '../src/context.js';
-import { exclusion, list, mediaItem, service } from '../src/db/schema.js';
+import { actionLog, exclusion, list, listItem, mediaItem, service } from '../src/db/schema.js';
+import { setSettings } from '../src/settings.js';
+import { runAutoDelete } from '../src/jobs/auto-delete.js';
 import { runSync } from '../src/sync/sync-job.js';
 import { deleteMediaItems } from '../src/actions/delete.js';
 import { recheckItem } from '../src/actions/recheck.js';
@@ -348,5 +350,79 @@ describe('save-time checks', () => {
     expect(res.statusCode).toBe(409);
     expect(res.json().message).toMatch(/other lists use this one in their rules: "Uses A"/);
     expect(listRow(a.id).mediaType).toBe('movie');
+  });
+});
+
+describe('auto-delete through list references', () => {
+  const DAY = 86_400_000;
+  const makeDue = (listId: number) =>
+    ctx.db
+      .update(listItem)
+      .set({
+        addedAt: new Date(Date.now() - 10 * DAY).toISOString(),
+        deleteAt: new Date(Date.now() - 3600_000).toISOString(),
+      })
+      .where(and(eq(listItem.listId, listId), eq(listItem.status, 'active')))
+      .run();
+  const auto = { actionConfig: { autoDelete: true, deleteAfterDays: 7 } };
+  const deletes = () => requestLog.filter((r) => r.method === 'DELETE');
+  const errorFor = (mediaItemId: number) =>
+    ctx.db
+      .select()
+      .from(actionLog)
+      .all()
+      .find((l) => l.mediaItemId === mediaItemId && !l.success)?.details?.error;
+
+  beforeEach(async () => {
+    // A successful sync job, so auto-delete is not paused.
+    await ctx.scheduler.trigger('sync', 'manual', { force: false });
+    requestLog.length = 0;
+  });
+
+  it('refuses "not in" a Plex-scoped list while Plex is disabled', async () => {
+    // With Plex disabled, a sync leaves items without a Plex section: every item looks outside
+    // "Kids", and "not in Kids" would match the Kids movies themselves.
+    ctx.db.update(service).set({ enabled: false }).where(eq(service.type, 'plex')).run();
+    await ctx.scheduler.trigger('sync', 'manual', { force: false });
+    expect(media('Inception').plexSectionId).toBeNull();
+    const kids = await createList('Kids', group(titleIs('Inception')), {
+      scope: { plexSectionIds: ['1'] },
+    });
+    const old = { kind: 'condition', field: 'arr.added', op: 'olderThanDays', value: 180 };
+    const leaving = await createList('Leaving', group(old, notInList(kids.id)), auto);
+    expect(await titles(leaving.id)).toContain('Inception');
+    makeDue(leaving.id);
+    setSettings(ctx.db, { 'deletion.dryRun': false });
+    requestLog.length = 0;
+    const stats = await runAutoDelete(ctx.db);
+    expect(stats.deleted).toBe(0);
+    expect(deletes()).toHaveLength(0);
+    expect(errorFor(media('Inception').id)).toBe(
+      'A list the rules refer to is limited to Plex libraries but Plex is disabled, so it cannot be re-checked; it was skipped',
+    );
+  });
+
+  it('refuses when a referenced list is edited during the run', async () => {
+    const keep = await createList('Keep', group(titleIs('Inception')));
+    const leaving = await createList('Leaving', group(titleIs('Tenet'), notInList(keep.id)), {
+      actionConfig: { autoDelete: true, deleteAfterDays: 7, stickyItems: true },
+    });
+    expect(await titles(leaving.id)).toEqual(['Tenet']);
+    makeDue(leaving.id);
+    setSettings(ctx.db, { 'deletion.dryRun': false });
+    // Radarr's identity check before the DELETE: "Keep" now includes Tenet.
+    server.use(
+      http.get(`${f.RADARR_URL}/api/v3/movie/:id`, async () => {
+        await put(keep.id, 'Keep', anyOf(titleIs('Inception'), titleIs('Tenet')));
+        return undefined;
+      }),
+    );
+    requestLog.length = 0;
+    const stats = await runAutoDelete(ctx.db);
+    expect(stats.deleted).toBe(0);
+    expect(deletes()).toHaveLength(0);
+    expect(errorFor(media('Tenet').id)).toBe(
+      "A list this list's rules use was edited during the run",
+    );
   });
 });

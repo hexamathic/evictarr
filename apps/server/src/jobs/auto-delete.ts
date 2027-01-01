@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, inArray, lte, ne, sql } from 'drizzle-orm';
-import { AUTO_DELETE_MIN_DAYS, type SyncStats } from '@evictarr/shared';
+import { AUTO_DELETE_MIN_DAYS, referencedListIds, type SyncStats } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { actionLog, list, listItem, mediaItem } from '../db/schema.js';
 import {
@@ -10,6 +10,7 @@ import {
 } from '../actions/delete.js';
 import { recheckItem } from '../actions/recheck.js';
 import { evaluateList } from '../lists/evaluate-list.js';
+import { listResolver } from '../lists/refs.js';
 import { isDeletable } from '../media/subject.js';
 import type { EvaluationWithAdded } from '../notifications/events.js';
 import { getSettings } from '../settings.js';
@@ -137,7 +138,8 @@ export function autoDeleteLists(db: Db): ListRow[] {
  *   refer to, decision 69);
  * - per item, right before deleting: a fresh Tautulli/Plex re-check against the list's rules
  *   (with the referenced lists' scope and rules as they are then), and whitelists, list
- *   membership and the deletion date read again.
+ *   membership and the deletion date read again; an edit to the list, or to a list its rules
+ *   refer to, since its batch started refuses the item.
  */
 export async function runAutoDelete(
   db: Db,
@@ -289,6 +291,7 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
   }
   const runBatch = async (l: ListRow, batch: typeof sel.selected, retry: typeof sel.selected) => {
     const deleteAtOf = new Map(batch.map((d) => [d.mediaItemId, d.deleteAt]));
+    const refs = referencedVersions(db, l);
     let result;
     try {
       result = await deleteMediaItemsLocked(db, {
@@ -301,7 +304,7 @@ async function autoDeleteLocked(db: Db, now: number, beat: () => void): Promise<
         quietRepeats: true,
         onProgress: beat,
         logDetails: (row) => ({ deleteAt: deleteAtOf.get(row.id) ?? null }),
-        finalCheck: (row) => stillDue(db, l, row.id, nowIso),
+        finalCheck: (row) => stillDue(db, l, refs, row.id, nowIso),
         precheck: async (row) => {
           beat();
           const outcome = await recheckItem(db, l, row, now);
@@ -407,16 +410,44 @@ function alreadyReported(
 }
 
 /**
- * Read right before each delete: the list still exists unchanged with auto-delete on (the
- * re-check used the rules as they were when the run started), and the item is still active on it
- * and due (a timer reset or edit in the meantime moves it out of this run).
+ * `updatedAt` of every list the list's rules refer to ("in list", recursively), when its batch
+ * starts; null for a referenced list that does not exist.
  */
-function stillDue(db: Db, started: ListRow, mediaItemId: number, nowIso: string): string | null {
+function referencedVersions(db: Db, l: ListRow): Map<number, string | null> {
+  const resolve = listResolver(db);
+  const out = new Map<number, string | null>();
+  for (const id of referencedListIds(l.rules, resolve)) {
+    const r = db.select({ updatedAt: list.updatedAt }).from(list).where(eq(list.id, id)).get();
+    out.set(id, r?.updatedAt ?? null);
+  }
+  return out;
+}
+
+/**
+ * Read right before each delete: the list still exists unchanged with auto-delete on (the
+ * re-check used the rules as they were when the run started), no list its rules refer to was
+ * edited or removed since its batch started (the re-check read their rules before awaiting Plex,
+ * Tautulli and Sonarr/Radarr, decision 69), and the item is still active on it and due (a timer
+ * reset or edit in the meantime moves it out of this run).
+ */
+function stillDue(
+  db: Db,
+  started: ListRow,
+  refs: Map<number, string | null>,
+  mediaItemId: number,
+  nowIso: string,
+): string | null {
   const l = db.select().from(list).where(eq(list.id, started.id)).get();
   if (!l || !l.enabled || !l.actionConfig.autoDelete) {
     return 'Auto-delete was turned off for this list during the run';
   }
   if (l.updatedAt !== started.updatedAt) return 'The list was edited during the run';
+  for (const [id, updatedAt] of refs) {
+    const r = db.select({ updatedAt: list.updatedAt }).from(list).where(eq(list.id, id)).get();
+    if ((r?.updatedAt ?? null) !== updatedAt) {
+      return "A list this list's rules use was edited during the run";
+    }
+  }
   const it = db
     .select({ deleteAt: listItem.deleteAt, status: listItem.status })
     .from(listItem)
