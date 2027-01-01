@@ -1,13 +1,19 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import type { DisksResponse } from '@evictarr/shared';
+import { JobName, type DisksResponse } from '@evictarr/shared';
 import { buildApp, type App } from '../src/app.js';
 import type { AppContext } from '../src/context.js';
 import { diskSnapshot, jobRun } from '../src/db/schema.js';
 import { clearDiskUsageCache } from '../src/disks/disk-usage.js';
 import { recordDiskSnapshot } from '../src/disks/history.js';
 import { server } from './msw/server.js';
-import { radarr4kHandlers, radarrHandlers, requestLog, sonarrHandlers } from './msw/handlers.js';
+import {
+  allHandlers,
+  radarr4kHandlers,
+  radarrHandlers,
+  requestLog,
+  sonarrHandlers,
+} from './msw/handlers.js';
 import * as f from './msw/fixtures.js';
 import { addFixtureServices, createTestContext } from './helpers.js';
 
@@ -202,11 +208,19 @@ describe('disk snapshots', () => {
     ).toEqual([old[1]]);
   });
 
-  it('runs from the scheduler tick without a job_run row', async () => {
+  it('a scheduler tick has recorded the snapshot when it resolves, without a job_run row', async () => {
+    // The sync the tick starts needs Plex and Tautulli too.
+    server.use(...allHandlers());
     clearDiskUsageCache(ctx.db);
-    await ctx.scheduler.snapshotDisks();
-    expect(rows()).toHaveLength(2);
-    expect(ctx.db.select().from(jobRun).all()).toEqual([]);
+    await ctx.scheduler.tick();
+    expect(rows().map((r) => r.path)).toEqual(['/data', '/data4k']);
+    // Only the real jobs (the sync and what follows it) wrote job_run rows.
+    const jobs = ctx.db
+      .select()
+      .from(jobRun)
+      .all()
+      .map((r) => r.job);
+    expect(jobs.every((j) => (JobName.options as string[]).includes(j))).toBe(true);
   });
 
   it('a failing snapshot from the scheduler is swallowed', async () => {

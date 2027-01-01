@@ -208,13 +208,15 @@ export class Scheduler {
 
   async tick(trigger: JobTrigger = 'schedule') {
     // Alongside the jobs, not behind them: a long sync must not delay the hourly snapshot.
-    void this.snapshotDisks();
+    // Awaited at the end, so a tick is over when it resolves (it never rejects).
+    const snapshot = this.snapshotDisks();
     for (const job of Object.keys(jobs) as JobName[]) {
       if (!this.isDue(job) || isJobRunning(this.db, job)) continue;
       await this.trigger(job, trigger).catch((err) =>
         this.log?.error({ err, job }, 'job failed to start'),
       );
     }
+    await snapshot;
   }
 
   /**
