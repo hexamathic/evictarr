@@ -11,6 +11,7 @@ function arrHandlers(
   apiKey: string,
   appName: 'Sonarr' | 'Radarr',
   items: unknown[],
+  disks: { diskspace: unknown[]; rootfolder: unknown[] },
 ): HttpHandler[] {
   const api = `${baseUrl}/api/v3`;
   const guard = (request: Request) => {
@@ -53,6 +54,12 @@ function arrHandlers(
     http.get(`${api}/qualityprofile`, ({ request }) =>
       guard(request) ? HttpResponse.json(f.arrQualityProfiles) : unauthorized(),
     ),
+    http.get(`${api}/diskspace`, ({ request }) =>
+      guard(request) ? HttpResponse.json(disks.diskspace) : unauthorized(),
+    ),
+    http.get(`${api}/rootfolder`, ({ request }) =>
+      guard(request) ? HttpResponse.json(disks.rootfolder) : unauthorized(),
+    ),
   ];
 }
 
@@ -60,16 +67,18 @@ export const sonarrHandlers = (
   url = f.SONARR_URL,
   key = f.SONARR_KEY,
   series: unknown[] = f.sonarrSeries,
-) => arrHandlers(url, key, 'Sonarr', series);
+  disks = f.arrDisks.sonarr,
+) => arrHandlers(url, key, 'Sonarr', series, disks);
 
 export const radarrHandlers = (
   url = f.RADARR_URL,
   key = f.RADARR_KEY,
   movies: unknown[] = f.radarrMovies,
-) => arrHandlers(url, key, 'Radarr', movies);
+  disks = f.arrDisks.radarr,
+) => arrHandlers(url, key, 'Radarr', movies, disks);
 
 export const radarr4kHandlers = () =>
-  radarrHandlers(f.RADARR4K_URL, f.RADARR4K_KEY, f.radarr4kMovies);
+  radarrHandlers(f.RADARR4K_URL, f.RADARR4K_KEY, f.radarr4kMovies, f.arrDisks.radarr4k);
 
 export function tautulliHandlers(
   url = f.TAUTULLI_URL,

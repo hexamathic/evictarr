@@ -192,6 +192,7 @@ function arr(
   key: string,
   kind: 'series' | 'movie',
   initial: unknown[],
+  disks: { diskspace: unknown[]; rootfolder: unknown[] },
 ) {
   const items = structuredClone(initial);
   deletes[port] = { kind, items };
@@ -205,12 +206,30 @@ function arr(
       items.find((i) => (i as { id: number }).id === Number(url.pathname.split('/').pop())) ?? null,
     '/api/v3/tag': () => f.arrTags,
     '/api/v3/qualityprofile': () => f.arrQualityProfiles,
+    '/api/v3/diskspace': () => disks.diskspace,
+    '/api/v3/rootfolder': () => disks.rootfolder,
   });
 }
 
-arr(BASE + 2, 'Sonarr', 'Sonarr', f.SONARR_KEY, 'series', f.sonarrSeries);
-arr(BASE + 3, 'Radarr', 'Radarr', f.RADARR_KEY, 'movie', [...f.radarrMovies, ...extra.radarr]);
-arr(BASE + 4, 'Radarr 4K', 'Radarr', f.RADARR4K_KEY, 'movie', f.radarr4kMovies);
+arr(BASE + 2, 'Sonarr', 'Sonarr', f.SONARR_KEY, 'series', f.sonarrSeries, f.arrDisks.sonarr);
+arr(
+  BASE + 3,
+  'Radarr',
+  'Radarr',
+  f.RADARR_KEY,
+  'movie',
+  [...f.radarrMovies, ...extra.radarr],
+  f.arrDisks.radarr,
+);
+arr(
+  BASE + 4,
+  'Radarr 4K',
+  'Radarr',
+  f.RADARR4K_KEY,
+  'movie',
+  f.radarr4kMovies,
+  f.arrDisks.radarr4k,
+);
 
 /** Seerr: requests from the fixtures, and the job run endpoint (nothing in Seerr changes). */
 function seerr(port: number) {

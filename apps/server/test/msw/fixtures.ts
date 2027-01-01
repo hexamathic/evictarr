@@ -383,6 +383,44 @@ export const arrQualityProfiles = [
   { id: 4, name: 'Ultra-HD' },
 ];
 
+const TB = 1000 ** 4;
+const GB = 1000 ** 3;
+/** Small container mounts every instance reports; never media disks. */
+const junkMounts = (free: number) => [
+  { path: '/', label: 'overlay', freeSpace: free, totalSpace: 240 * GB },
+  { path: '/config', label: 'config', freeSpace: free, totalSpace: 240 * GB },
+  { path: '/etc/hosts', label: null, freeSpace: free, totalSpace: 240 * GB },
+  { path: '/proc', label: 'proc', freeSpace: 0, totalSpace: 0 },
+];
+/**
+ * `/api/v3/diskspace` and `/api/v3/rootfolder` per instance: Sonarr and Radarr share `/data`
+ * (Radarr read it a moment later, with a little less free space), Radarr 4K has its own, nearly
+ * full `/data4k`.
+ */
+export const arrDisks = {
+  sonarr: {
+    diskspace: [
+      ...junkMounts(120 * GB),
+      { path: '/data', label: 'tank', freeSpace: 2.4 * TB, totalSpace: 8 * TB },
+    ],
+    rootfolder: [{ id: 1, path: '/data/tv/', accessible: true, freeSpace: 2.4 * TB }],
+  },
+  radarr: {
+    diskspace: [
+      ...junkMounts(118 * GB),
+      { path: '/data/', label: 'tank', freeSpace: 2.35 * TB, totalSpace: 8 * TB },
+    ],
+    rootfolder: [{ id: 1, path: '/data/movies', accessible: true, freeSpace: 2.35 * TB }],
+  },
+  radarr4k: {
+    diskspace: [
+      ...junkMounts(118 * GB),
+      { path: '/data4k', label: null, freeSpace: 0.9 * TB, totalSpace: 12 * TB },
+    ],
+    rootfolder: [{ id: 1, path: '/data4k/movies', accessible: true, freeSpace: 0.9 * TB }],
+  },
+};
+
 /**
  * Seerr users as the request API returns them. The email and token prove that only names are
  * ever kept.
