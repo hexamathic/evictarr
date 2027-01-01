@@ -135,14 +135,22 @@ const earliest = (...dates: (string | undefined)[]): string | null => {
 const mapLabels = (ids: number[] | undefined, names?: Map<number, string>) =>
   (ids ?? []).map((id) => names?.get(id) ?? String(id));
 
+/**
+ * A rating value, or null when there is none. Sonarr/Radarr send 0 for "no rating" (their
+ * `Ratings` is never null), and IMDb, TMDb and TVDb have no real 0, so only a value > 0 counts.
+ * Votes are not a signal: other sources have real values with 0 votes.
+ */
+const usableRating = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
+
 export function normaliseArr(input: ArrInstanceInput): ArrCandidate[] {
   const base = { serviceId: input.serviceId, serviceName: input.serviceName };
   if (input.kind === 'radarr') {
     return input.items.map((m) => {
       const ratings = m.ratings as Record<string, { value?: number } | undefined> | undefined;
-      const imdb = ratings?.imdb?.value;
-      const tmdb = ratings?.tmdb?.value;
-      const rating = imdb ?? tmdb ?? null;
+      const imdb = usableRating(ratings?.imdb?.value);
+      const tmdb = usableRating(ratings?.tmdb?.value);
+      const rating = imdb ?? tmdb;
       return {
         ...base,
         arrId: m.id,
@@ -168,7 +176,7 @@ export function normaliseArr(input: ArrInstanceInput): ArrCandidate[] {
               ? (input.qualityProfiles?.get(m.qualityProfileId) ?? null)
               : null,
           rating,
-          ratingSource: imdb != null ? 'imdb' : tmdb != null ? 'tmdb' : null,
+          ratingSource: imdb !== null ? 'imdb' : tmdb !== null ? 'tmdb' : null,
           titleSlug: m.titleSlug ?? null,
         },
       } satisfies ArrCandidate;
@@ -198,8 +206,8 @@ export function normaliseArr(input: ArrInstanceInput): ArrCandidate[] {
         s.qualityProfileId !== undefined
           ? (input.qualityProfiles?.get(s.qualityProfileId) ?? null)
           : null,
-      rating: s.ratings?.value ?? null,
-      ratingSource: typeof s.ratings?.value === 'number' ? 'tvdb' : null,
+      rating: usableRating(s.ratings?.value),
+      ratingSource: usableRating(s.ratings?.value) !== null ? 'tvdb' : null,
       episodeFileCount: s.statistics?.episodeFileCount ?? null,
       episodeCount: s.statistics?.episodeCount ?? null,
       titleSlug: s.titleSlug ?? null,

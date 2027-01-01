@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { evaluateCondition, type Operator } from '@evictarr/shared';
+import type { mediaItem } from '../db/schema.js';
+import { toRuleSubject } from '../media/subject.js';
 import { PlexMetadata } from '../integrations/plex/client.js';
 import { RadarrMovie } from '../integrations/radarr/client.js';
 import { SeerrRequest } from '../integrations/seerr/client.js';
@@ -284,8 +287,37 @@ describe('normaliseArr ratings', () => {
     ['Radarr without ratings', () => radarr(undefined), null, null],
     ['Sonarr with a value', () => sonarr({ votes: 30000, value: 9.5 }), 9.5, 'tvdb'],
     ['Sonarr without a value', () => sonarr({ votes: 0 }), null, null],
+    // Sonarr/Radarr send 0 for "no rating".
+    ['Sonarr unrated (0)', () => sonarr({ votes: 0, value: 0 }), null, null],
+    ['Radarr new on TMDb (0)', () => radarr({ tmdb: { votes: 0, value: 0 } }), null, null],
+    [
+      'Radarr IMDb 0 falls back to TMDb',
+      () => radarr({ imdb: { value: 0 }, tmdb: { value: 7.1 } }),
+      7.1,
+      'tmdb',
+    ],
+    [
+      'Radarr IMDb and TMDb 0',
+      () => radarr({ imdb: { value: 0 }, tmdb: { value: 0 } }),
+      null,
+      null,
+    ],
   ])('%s', (_name, facts, rating, ratingSource) => {
     expect(facts()).toMatchObject({ rating, ratingSource });
+  });
+
+  it('an unrated series is empty for arr.rating rules, not below 5', () => {
+    const subject = toRuleSubject({
+      type: 'series',
+      title: 'New Show',
+      matchStatus: 'matched',
+      facts: sonarr({ votes: 0, value: 0 }),
+    } as typeof mediaItem.$inferSelect);
+    const check = (op: Operator, value?: number) =>
+      evaluateCondition({ kind: 'condition', field: 'arr.rating', op, value }, subject, Date.now())
+        .result;
+    expect(check('isEmpty')).toBe(true);
+    expect(check('lt', 5)).toBe(false);
   });
 });
 
