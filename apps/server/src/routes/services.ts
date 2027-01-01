@@ -9,6 +9,7 @@ import {
 } from '@evictarr/shared';
 import type { AppContext } from '../context.js';
 import { PlexClient, testConnection } from '../integrations/index.js';
+import { clearDiskUsageCache } from '../disks/disk-usage.js';
 import {
   canReuseStoredKey,
   createService,
@@ -58,6 +59,7 @@ export const serviceRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (
     { schema: { body: ServiceInput, response: { 201: ServiceDto } } },
     async (req, reply) => {
       const row = await rememberPlexIdentity(db, createService(db, req.body));
+      clearDiskUsageCache(db);
       return reply.code(201).send(toServiceDto(row));
     },
   );
@@ -65,12 +67,16 @@ export const serviceRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (
   app.put(
     '/services/:id',
     { schema: { params: IdParams, body: ServiceUpdate, response: { 200: ServiceDto } } },
-    async (req) =>
-      toServiceDto(await rememberPlexIdentity(db, updateService(db, req.params.id, req.body))),
+    async (req) => {
+      const row = updateService(db, req.params.id, req.body);
+      clearDiskUsageCache(db);
+      return toServiceDto(await rememberPlexIdentity(db, row));
+    },
   );
 
   app.delete('/services/:id', { schema: { params: IdParams } }, async (req, reply) => {
     deleteService(db, req.params.id);
+    clearDiskUsageCache(db);
     return reply.code(204).send();
   });
 
