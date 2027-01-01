@@ -125,7 +125,7 @@ describe('mergeDisks', () => {
     [
       'a root folder on an ignored mount does not fall through to a smaller one',
       [input(sonarr, [disk('/', 50, 20), disk('/data', 0, 0)], ['/data/tv'])],
-      [{ path: '/', isMedia: true }],
+      [{ path: '/', isMedia: false, rootFolders: [] }],
     ],
     [
       'sorted media first, then by path',

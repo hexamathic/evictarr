@@ -43,15 +43,15 @@ export const diskKey = (path: string, totalBytes: number) => `${path}|${totalByt
  * Merge the mounts seen by several instances into one list of disks. The same disk is the same
  * path with the same total size; when instances disagree on free space, the lowest wins (the
  * cautious reading). A disk holding a root folder of any instance is a media disk. Mounts with no
- * size are dropped. Media disks first, then by path.
+ * size are dropped (after root folders were matched to them). Media disks first, then by path.
  */
 export function mergeDisks(inputs: ServiceDisks[]): DiskDto[] {
   const disks = new Map<string, DiskDto>();
   for (const { service, diskSpace, rootFolders } of inputs) {
-    const entries = diskSpace
-      .filter((d) => d.totalSpace > 0)
-      .map((d) => ({ ...d, path: normalisePath(d.path) }));
-    const mounts = entries.map((d) => d.path);
+    const all = diskSpace.map((d) => ({ ...d, path: normalisePath(d.path) }));
+    // Root folders are matched against every mount, sizeless ones included: a root folder on a
+    // stale mount must not fall through to the one above it (often the OS disk).
+    const mounts = all.map((d) => d.path);
     const foldersByMount = new Map<string, string[]>();
     for (const rf of rootFolders) {
       const folder = normalisePath(rf.path);
@@ -59,7 +59,7 @@ export function mergeDisks(inputs: ServiceDisks[]): DiskDto[] {
       if (mount === null) continue;
       foldersByMount.set(mount, [...(foldersByMount.get(mount) ?? []), folder]);
     }
-    for (const d of entries) {
+    for (const d of all.filter((e) => e.totalSpace > 0)) {
       const key = diskKey(d.path, d.totalSpace);
       const folders = foldersByMount.get(d.path) ?? [];
       const disk = disks.get(key) ?? {
