@@ -133,9 +133,11 @@ export function autoDeleteLists(db: Db): ListRow[] {
  * - the media lock held for the whole run (no sync or manual delete in between, decision 29);
  * - the pause checks above;
  * - the caps as a budget across all lists per rolling 24 hours; the rest waits (decision 34);
- * - each list's own listId, so its whitelist entries count;
- * - per item, right before deleting: a fresh Tautulli/Plex re-check against the list's rules,
- *   and whitelists, list membership and the deletion date read again.
+ * - each list's own listId, so its whitelist entries count (and those of the lists its rules
+ *   refer to, decision 69);
+ * - per item, right before deleting: a fresh Tautulli/Plex re-check against the list's rules
+ *   (with the referenced lists' scope and rules as they are then), and whitelists, list
+ *   membership and the deletion date read again.
  */
 export async function runAutoDelete(
   db: Db,
