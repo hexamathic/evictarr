@@ -43,6 +43,12 @@ export interface RuleSubject {
   /** The latest request. */
   seerrRequestedAt: string | null;
   seerrRequestCount: number | null;
+  /**
+   * Where the item lives, for the scope check of a referenced list ("in list", decision 69).
+   * Not rule fields.
+   */
+  plexSectionId: string | null;
+  arrServiceId: number | null;
 }
 
 export type FieldValue = string | number | boolean | string[] | null;

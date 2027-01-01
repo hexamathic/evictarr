@@ -111,6 +111,8 @@ export const ListItemDto = z.object({
       global: z.boolean(),
       reason: z.string().nullable(),
       expiresAt: z.string().nullable(),
+      /** Set when the entry is on a list this list's rules refer to ("in list", decision 69). */
+      viaList: z.object({ id: z.number().int(), name: z.string() }).nullable(),
     })
     .nullable(),
   media: MediaItemDto,

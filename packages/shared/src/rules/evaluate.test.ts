@@ -6,6 +6,8 @@ import { operatorsByType, type Operator } from './operators.js';
 import {
   RuleTree,
   ruleSources,
+  type ListResolver,
+  type ReferencedList,
   type RuleCondition,
   type RuleGroup,
   type RuleNode,
@@ -41,6 +43,8 @@ const subject = (over: Partial<RuleSubject> = {}): RuleSubject => ({
   seerrRequestedBy: ['Alice', 'Bob'],
   seerrRequestedAt: daysAgo(120),
   seerrRequestCount: 2,
+  plexSectionId: '1',
+  arrServiceId: 10,
   ...over,
 });
 
@@ -325,5 +329,141 @@ describe('ruleSources', () => {
     ['unknown field ignored', group(cond('nope.field'), cond('plex.addedAt')), ['plex']],
   ])('%s', (_case, tree, expected) => {
     expect([...ruleSources(tree)].sort()).toEqual([...expected].sort());
+  });
+});
+
+describe('list references', () => {
+  const group = (combinator: 'and' | 'or', ...children: RuleNode[]): RuleGroup => ({
+    kind: 'group',
+    combinator,
+    children,
+  });
+  const ref = (listId: number, op: 'inList' | 'notInList' = 'inList'): RuleNode => ({
+    kind: 'list',
+    op,
+    listId,
+  });
+  const unwatched = cond('watch.lastWatched', 'olderThanDays', 180); // true for subject()
+  const recent = cond('watch.lastWatched', 'withinDays', 30); // false for subject()
+  const lists: ReferencedList[] = [
+    { id: 1, name: 'Unwatched', mediaType: 'movie', scope: {}, rules: group('and', unwatched) },
+    { id: 2, name: 'Recent', mediaType: 'movie', scope: {}, rules: group('and', recent) },
+    {
+      id: 3,
+      name: 'Other library',
+      mediaType: 'movie',
+      scope: { plexSectionIds: ['9'] },
+      rules: group('and', unwatched),
+    },
+    {
+      id: 4,
+      name: 'Other instance',
+      mediaType: 'movie',
+      scope: { arrServiceIds: [11] },
+      rules: group('and', unwatched),
+    },
+    { id: 5, name: 'Shows', mediaType: 'series', scope: {}, rules: group('and', unwatched) },
+    { id: 6, name: 'Nested', mediaType: 'movie', scope: {}, rules: group('and', ref(1)) },
+    { id: 7, name: 'Loop A', mediaType: 'movie', scope: {}, rules: group('and', ref(8)) },
+    { id: 8, name: 'Loop B', mediaType: 'movie', scope: {}, rules: group('and', ref(7)) },
+    {
+      id: 9,
+      name: 'Loop B (not in)',
+      mediaType: 'movie',
+      scope: {},
+      rules: group('and', ref(10, 'notInList')),
+    },
+    {
+      id: 10,
+      name: 'Loop A (not in)',
+      mediaType: 'movie',
+      scope: {},
+      rules: group('and', ref(9, 'notInList')),
+    },
+  ];
+  const resolve: ListResolver = (id) => lists.find((l) => l.id === id);
+  const run = (tree: RuleGroup, opts = {}) => evaluate(tree, subject(), NOW, { resolve, ...opts });
+
+  it.each<[string, RuleGroup, boolean]>([
+    ['in a matching list', group('and', ref(1)), true],
+    ['not in a matching list', group('and', ref(1, 'notInList')), false],
+    ['in a list that does not match', group('and', ref(2)), false],
+    ['not in a list that does not match', group('and', ref(2, 'notInList')), true],
+    ['outside the referenced list’s libraries', group('and', ref(3)), false],
+    ['not in: outside the libraries counts as not in', group('and', ref(3, 'notInList')), true],
+    ['outside the referenced list’s instances', group('and', ref(4)), false],
+    ['other media type: false', group('and', ref(5)), false],
+    ['other media type: not in is false too', group('and', ref(5, 'notInList')), false],
+    ['missing list: false', group('and', ref(99)), false],
+    ['missing list: not in is false too', group('and', ref(99, 'notInList')), false],
+    ['nested reference', group('and', ref(6)), true],
+    ['nested reference, not in', group('and', ref(6, 'notInList')), false],
+    ['loop: false', group('and', ref(7)), false],
+    ['loop with not in: false', group('and', ref(9)), false],
+    ['or of two lists', group('or', ref(2), ref(1)), true],
+    ['and with not in', group('and', ref(1), ref(2, 'notInList')), true],
+  ])('%s', (_name, tree, expected) => {
+    expect(run(tree)).toBe(expected);
+  });
+
+  it('is false without a resolver', () => {
+    expect(evaluate(group('and', ref(1)), subject(), NOW)).toBe(false);
+    expect(evaluate(group('and', ref(2, 'notInList')), subject(), NOW)).toBe(false);
+  });
+
+  it('treats a reference back to the list being evaluated as a loop', () => {
+    // List 1 itself referring to 1.
+    expect(run(group('and', ref(1)), { listId: 1 })).toBe(false);
+  });
+
+  it('is false for a referenced list of another type than the evaluated list', () => {
+    expect(run(group('and', ref(1)), { mediaType: 'series' })).toBe(false);
+  });
+
+  it('explains a reference with the nested rules', () => {
+    const e = explain(group('and', ref(6)), subject(), NOW, { resolve });
+    expect(e).toMatchObject({
+      kind: 'group',
+      result: true,
+      children: [
+        {
+          kind: 'list',
+          listId: 6,
+          op: 'inList',
+          name: 'Nested',
+          problem: null,
+          inScope: true,
+          result: true,
+          rules: {
+            kind: 'group',
+            children: [{ kind: 'list', listId: 1, name: 'Unwatched', result: true }],
+          },
+        },
+      ],
+    });
+  });
+
+  it.each<[string, RuleNode, Record<string, unknown>]>([
+    ['missing', ref(99), { name: null, problem: 'The list does not exist', result: false }],
+    ['type', ref(5), { name: 'Shows', problem: '"Shows" is a series list', result: false }],
+    [
+      'out of scope',
+      ref(3, 'notInList'),
+      { name: 'Other library', problem: null, inScope: false, result: true },
+    ],
+  ])('explains a reference: %s', (_name, node, expected) => {
+    const e = explain(group('and', node), subject(), NOW, { resolve });
+    expect(e.kind === 'group' && e.children[0]).toMatchObject({ kind: 'list', ...expected });
+  });
+
+  it('explains a loop at the reference that leads into it', () => {
+    // 7 → 8 → 7.
+    const e = explain(group('and', ref(7)), subject(), NOW, { resolve });
+    expect(e.kind === 'group' && e.children[0]).toMatchObject({
+      kind: 'list',
+      listId: 7,
+      result: false,
+      problem: 'A list it refers to is broken ("Loop A": The list references form a loop)',
+    });
   });
 });
