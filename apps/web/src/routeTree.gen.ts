@@ -8,135 +8,135 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { Route as rootRouteImport } from './routes/__root';
-import { Route as IndexRouteImport } from './routes/index';
-import { Route as ActivityRouteImport } from './routes/activity';
-import { Route as LibraryRouteImport } from './routes/library';
-import { Route as ListsIndexRouteImport } from './routes/lists/index';
-import { Route as ListsNewRouteImport } from './routes/lists/new';
-import { Route as SettingsIndexRouteImport } from './routes/settings/index';
-import { Route as SettingsGeneralRouteImport } from './routes/settings/general';
-import { Route as SettingsNotificationsRouteImport } from './routes/settings/notifications';
-import { Route as SettingsServicesRouteImport } from './routes/settings/services';
-import { Route as SystemDisksRouteImport } from './routes/system/disks';
-import { Route as SystemTasksRouteImport } from './routes/system/tasks';
-import { Route as ListsListIdIndexRouteImport } from './routes/lists/$listId/index';
-import { Route as ListsListIdEditRouteImport } from './routes/lists/$listId/edit';
+import { Route as rootRouteImport } from './routes/__root'
+import { Route as IndexRouteImport } from './routes/index'
+import { Route as ActivityRouteImport } from './routes/activity'
+import { Route as LibraryRouteImport } from './routes/library'
+import { Route as ListsIndexRouteImport } from './routes/lists/index'
+import { Route as ListsNewRouteImport } from './routes/lists/new'
+import { Route as SettingsIndexRouteImport } from './routes/settings/index'
+import { Route as SettingsGeneralRouteImport } from './routes/settings/general'
+import { Route as SettingsNotificationsRouteImport } from './routes/settings/notifications'
+import { Route as SettingsServicesRouteImport } from './routes/settings/services'
+import { Route as SystemDisksRouteImport } from './routes/system/disks'
+import { Route as SystemTasksRouteImport } from './routes/system/tasks'
+import { Route as ListsListIdIndexRouteImport } from './routes/lists/$listId/index'
+import { Route as ListsListIdEditRouteImport } from './routes/lists/$listId/edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const ActivityRoute = ActivityRouteImport.update({
   id: '/activity',
   path: '/activity',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const LibraryRoute = LibraryRouteImport.update({
   id: '/library',
   path: '/library',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const ListsIndexRoute = ListsIndexRouteImport.update({
   id: '/lists/',
   path: '/lists/',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const ListsNewRoute = ListsNewRouteImport.update({
   id: '/lists/new',
   path: '/lists/new',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
   id: '/settings/',
   path: '/settings/',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const SettingsGeneralRoute = SettingsGeneralRouteImport.update({
   id: '/settings/general',
   path: '/settings/general',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const SettingsNotificationsRoute = SettingsNotificationsRouteImport.update({
   id: '/settings/notifications',
   path: '/settings/notifications',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const SettingsServicesRoute = SettingsServicesRouteImport.update({
   id: '/settings/services',
   path: '/settings/services',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const SystemDisksRoute = SystemDisksRouteImport.update({
   id: '/system/disks',
   path: '/system/disks',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const SystemTasksRoute = SystemTasksRouteImport.update({
   id: '/system/tasks',
   path: '/system/tasks',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const ListsListIdIndexRoute = ListsListIdIndexRouteImport.update({
   id: '/lists/$listId/',
   path: '/lists/$listId/',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const ListsListIdEditRoute = ListsListIdEditRouteImport.update({
   id: '/lists/$listId/edit',
   path: '/lists/$listId/edit',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute;
-  '/activity': typeof ActivityRoute;
-  '/library': typeof LibraryRoute;
-  '/lists/new': typeof ListsNewRoute;
-  '/settings/general': typeof SettingsGeneralRoute;
-  '/settings/notifications': typeof SettingsNotificationsRoute;
-  '/settings/services': typeof SettingsServicesRoute;
-  '/system/disks': typeof SystemDisksRoute;
-  '/system/tasks': typeof SystemTasksRoute;
-  '/lists/': typeof ListsIndexRoute;
-  '/settings/': typeof SettingsIndexRoute;
-  '/lists/$listId/edit': typeof ListsListIdEditRoute;
-  '/lists/$listId/': typeof ListsListIdIndexRoute;
+  '/': typeof IndexRoute
+  '/activity': typeof ActivityRoute
+  '/library': typeof LibraryRoute
+  '/lists/new': typeof ListsNewRoute
+  '/settings/general': typeof SettingsGeneralRoute
+  '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/services': typeof SettingsServicesRoute
+  '/system/disks': typeof SystemDisksRoute
+  '/system/tasks': typeof SystemTasksRoute
+  '/lists/': typeof ListsIndexRoute
+  '/settings/': typeof SettingsIndexRoute
+  '/lists/$listId/edit': typeof ListsListIdEditRoute
+  '/lists/$listId/': typeof ListsListIdIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute;
-  '/activity': typeof ActivityRoute;
-  '/library': typeof LibraryRoute;
-  '/lists/new': typeof ListsNewRoute;
-  '/settings/general': typeof SettingsGeneralRoute;
-  '/settings/notifications': typeof SettingsNotificationsRoute;
-  '/settings/services': typeof SettingsServicesRoute;
-  '/system/disks': typeof SystemDisksRoute;
-  '/system/tasks': typeof SystemTasksRoute;
-  '/lists': typeof ListsIndexRoute;
-  '/settings': typeof SettingsIndexRoute;
-  '/lists/$listId/edit': typeof ListsListIdEditRoute;
-  '/lists/$listId': typeof ListsListIdIndexRoute;
+  '/': typeof IndexRoute
+  '/activity': typeof ActivityRoute
+  '/library': typeof LibraryRoute
+  '/lists/new': typeof ListsNewRoute
+  '/settings/general': typeof SettingsGeneralRoute
+  '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/services': typeof SettingsServicesRoute
+  '/system/disks': typeof SystemDisksRoute
+  '/system/tasks': typeof SystemTasksRoute
+  '/lists': typeof ListsIndexRoute
+  '/settings': typeof SettingsIndexRoute
+  '/lists/$listId/edit': typeof ListsListIdEditRoute
+  '/lists/$listId': typeof ListsListIdIndexRoute
 }
 export interface FileRoutesById {
-  __root__: typeof rootRouteImport;
-  '/': typeof IndexRoute;
-  '/activity': typeof ActivityRoute;
-  '/library': typeof LibraryRoute;
-  '/lists/new': typeof ListsNewRoute;
-  '/settings/general': typeof SettingsGeneralRoute;
-  '/settings/notifications': typeof SettingsNotificationsRoute;
-  '/settings/services': typeof SettingsServicesRoute;
-  '/system/disks': typeof SystemDisksRoute;
-  '/system/tasks': typeof SystemTasksRoute;
-  '/lists/': typeof ListsIndexRoute;
-  '/settings/': typeof SettingsIndexRoute;
-  '/lists/$listId/edit': typeof ListsListIdEditRoute;
-  '/lists/$listId/': typeof ListsListIdIndexRoute;
+  __root__: typeof rootRouteImport
+  '/': typeof IndexRoute
+  '/activity': typeof ActivityRoute
+  '/library': typeof LibraryRoute
+  '/lists/new': typeof ListsNewRoute
+  '/settings/general': typeof SettingsGeneralRoute
+  '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/services': typeof SettingsServicesRoute
+  '/system/disks': typeof SystemDisksRoute
+  '/system/tasks': typeof SystemTasksRoute
+  '/lists/': typeof ListsIndexRoute
+  '/settings/': typeof SettingsIndexRoute
+  '/lists/$listId/edit': typeof ListsListIdEditRoute
+  '/lists/$listId/': typeof ListsListIdIndexRoute
 }
 export interface FileRouteTypes {
-  fileRoutesByFullPath: FileRoutesByFullPath;
+  fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/activity'
@@ -150,8 +150,8 @@ export interface FileRouteTypes {
     | '/lists/'
     | '/settings/'
     | '/lists/$listId/edit'
-    | '/lists/$listId/';
-  fileRoutesByTo: FileRoutesByTo;
+    | '/lists/$listId/'
+  fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/activity'
@@ -165,7 +165,7 @@ export interface FileRouteTypes {
     | '/lists'
     | '/settings'
     | '/lists/$listId/edit'
-    | '/lists/$listId';
+    | '/lists/$listId'
   id:
     | '__root__'
     | '/'
@@ -180,118 +180,118 @@ export interface FileRouteTypes {
     | '/lists/'
     | '/settings/'
     | '/lists/$listId/edit'
-    | '/lists/$listId/';
-  fileRoutesById: FileRoutesById;
+    | '/lists/$listId/'
+  fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute;
-  ActivityRoute: typeof ActivityRoute;
-  LibraryRoute: typeof LibraryRoute;
-  ListsNewRoute: typeof ListsNewRoute;
-  SettingsGeneralRoute: typeof SettingsGeneralRoute;
-  SettingsNotificationsRoute: typeof SettingsNotificationsRoute;
-  SettingsServicesRoute: typeof SettingsServicesRoute;
-  SystemDisksRoute: typeof SystemDisksRoute;
-  SystemTasksRoute: typeof SystemTasksRoute;
-  ListsIndexRoute: typeof ListsIndexRoute;
-  SettingsIndexRoute: typeof SettingsIndexRoute;
-  ListsListIdEditRoute: typeof ListsListIdEditRoute;
-  ListsListIdIndexRoute: typeof ListsListIdIndexRoute;
+  IndexRoute: typeof IndexRoute
+  ActivityRoute: typeof ActivityRoute
+  LibraryRoute: typeof LibraryRoute
+  ListsNewRoute: typeof ListsNewRoute
+  SettingsGeneralRoute: typeof SettingsGeneralRoute
+  SettingsNotificationsRoute: typeof SettingsNotificationsRoute
+  SettingsServicesRoute: typeof SettingsServicesRoute
+  SystemDisksRoute: typeof SystemDisksRoute
+  SystemTasksRoute: typeof SystemTasksRoute
+  ListsIndexRoute: typeof ListsIndexRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
+  ListsListIdEditRoute: typeof ListsListIdEditRoute
+  ListsListIdIndexRoute: typeof ListsListIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
     '/': {
-      id: '/';
-      path: '/';
-      fullPath: '/';
-      preLoaderRoute: typeof IndexRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/activity': {
-      id: '/activity';
-      path: '/activity';
-      fullPath: '/activity';
-      preLoaderRoute: typeof ActivityRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/activity'
+      path: '/activity'
+      fullPath: '/activity'
+      preLoaderRoute: typeof ActivityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/library': {
-      id: '/library';
-      path: '/library';
-      fullPath: '/library';
-      preLoaderRoute: typeof LibraryRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/library'
+      path: '/library'
+      fullPath: '/library'
+      preLoaderRoute: typeof LibraryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lists/': {
-      id: '/lists/';
-      path: '/lists';
-      fullPath: '/lists/';
-      preLoaderRoute: typeof ListsIndexRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/lists/'
+      path: '/lists'
+      fullPath: '/lists/'
+      preLoaderRoute: typeof ListsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lists/new': {
-      id: '/lists/new';
-      path: '/lists/new';
-      fullPath: '/lists/new';
-      preLoaderRoute: typeof ListsNewRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/lists/new'
+      path: '/lists/new'
+      fullPath: '/lists/new'
+      preLoaderRoute: typeof ListsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/': {
-      id: '/settings/';
-      path: '/settings';
-      fullPath: '/settings/';
-      preLoaderRoute: typeof SettingsIndexRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/general': {
-      id: '/settings/general';
-      path: '/settings/general';
-      fullPath: '/settings/general';
-      preLoaderRoute: typeof SettingsGeneralRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/settings/general'
+      path: '/settings/general'
+      fullPath: '/settings/general'
+      preLoaderRoute: typeof SettingsGeneralRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/notifications': {
-      id: '/settings/notifications';
-      path: '/settings/notifications';
-      fullPath: '/settings/notifications';
-      preLoaderRoute: typeof SettingsNotificationsRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/settings/notifications'
+      path: '/settings/notifications'
+      fullPath: '/settings/notifications'
+      preLoaderRoute: typeof SettingsNotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/services': {
-      id: '/settings/services';
-      path: '/settings/services';
-      fullPath: '/settings/services';
-      preLoaderRoute: typeof SettingsServicesRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/settings/services'
+      path: '/settings/services'
+      fullPath: '/settings/services'
+      preLoaderRoute: typeof SettingsServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/system/disks': {
-      id: '/system/disks';
-      path: '/system/disks';
-      fullPath: '/system/disks';
-      preLoaderRoute: typeof SystemDisksRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/system/disks'
+      path: '/system/disks'
+      fullPath: '/system/disks'
+      preLoaderRoute: typeof SystemDisksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/system/tasks': {
-      id: '/system/tasks';
-      path: '/system/tasks';
-      fullPath: '/system/tasks';
-      preLoaderRoute: typeof SystemTasksRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/system/tasks'
+      path: '/system/tasks'
+      fullPath: '/system/tasks'
+      preLoaderRoute: typeof SystemTasksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lists/$listId/': {
-      id: '/lists/$listId/';
-      path: '/lists/$listId';
-      fullPath: '/lists/$listId/';
-      preLoaderRoute: typeof ListsListIdIndexRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/lists/$listId/'
+      path: '/lists/$listId'
+      fullPath: '/lists/$listId/'
+      preLoaderRoute: typeof ListsListIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lists/$listId/edit': {
-      id: '/lists/$listId/edit';
-      path: '/lists/$listId/edit';
-      fullPath: '/lists/$listId/edit';
-      preLoaderRoute: typeof ListsListIdEditRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+      id: '/lists/$listId/edit'
+      path: '/lists/$listId/edit'
+      fullPath: '/lists/$listId/edit'
+      preLoaderRoute: typeof ListsListIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -309,7 +309,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsIndexRoute: SettingsIndexRoute,
   ListsListIdEditRoute: ListsListIdEditRoute,
   ListsListIdIndexRoute: ListsListIdIndexRoute,
-};
+}
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
-  ._addFileTypes<FileRouteTypes>();
+  ._addFileTypes<FileRouteTypes>()
