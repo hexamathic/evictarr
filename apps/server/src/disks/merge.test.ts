@@ -76,8 +76,17 @@ describe('sameDisk', () => {
     ['identical', 100 * GB, 50 * GB, 100 * GB, 50 * GB, true],
     ['free within 1 GiB on a small disk', 50 * GB, 20 * GB, 50 * GB, 20 * GB + 0.9 * GiB, true],
     ['free 1.1 GiB apart on a small disk', 50 * GB, 20 * GB, 50 * GB, 20 * GB + 1.1 * GiB, false],
-    ['free within 1% on a big disk', 10 * TB, 2 * TB, 10 * TB, 2 * TB + 90 * GB, true],
-    ['free over 1% apart on a big disk', 10 * TB, 2 * TB, 10 * TB, 2 * TB + 110 * GB, false],
+    ['free within 0.1% on a big disk', 5 * TB, 2 * TB, 5 * TB, 2 * TB + 4.5 * GB, true],
+    ['free over 0.1% apart on a big disk', 5 * TB, 2 * TB, 5 * TB, 2 * TB + 5.5 * GB, false],
+    [
+      'free within the 10 GiB cap on a huge disk',
+      45 * TB,
+      2 * TB,
+      45 * TB,
+      2 * TB + 10 * GiB,
+      true,
+    ],
+    ['free over the 10 GiB cap on a huge disk', 45 * TB, 2 * TB, 45 * TB, 2 * TB + 11 * GiB, false],
     ['different totals', 10 * TB, 2 * TB, 10 * TB + 1, 2 * TB, false],
   ])('%s', (_name, ta, fa, tb, fb, expected) =>
     expect(sameDisk({ total: ta, free: fa }, { total: tb, free: fb })).toBe(expected),
@@ -161,6 +170,37 @@ describe('mergeDisks', () => {
       [
         { key: `disk:${4 * TB}:/a`, name: '/a' },
         { key: `disk:${4 * TB}:/b`, name: '/b' },
+      ],
+    ],
+    [
+      'a free-only root folder 300 GB away from a 45 TB disk is not placed there',
+      [input(radarr, [mount('/movies', 45 * TB, 2.6 * TB)], [rf('/movies', 2.9 * TB)])],
+      [{ name: '/movies', isMedia: false }],
+      [{ path: '/movies', service: radarr, freeBytes: 2.9 * TB }],
+    ],
+    [
+      'the exact match wins when a big disk is also close',
+      [
+        input(
+          radarr,
+          [mount('/nas', 45 * TB, 700 * GB), mount('/ssd', 2 * TB, 500 * GB)],
+          [rf('/films', 500 * GB)],
+        ),
+      ],
+      [
+        { name: '/ssd', isMedia: true, rootFolders: ['/films'] },
+        { name: '/nas', isMedia: false },
+      ],
+    ],
+    [
+      'two 20 TB disks 150 GB apart stay two disks',
+      [
+        input(sonarr, [mount('/a', 20 * TB, 3 * TB)]),
+        input(radarr, [mount('/b', 20 * TB, 3.15 * TB)]),
+      ],
+      [
+        { key: `disk:${20 * TB}:/a`, services: [sonarr] },
+        { key: `disk:${20 * TB}:/b`, services: [radarr] },
       ],
     ],
     [

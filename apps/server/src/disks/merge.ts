@@ -17,8 +17,14 @@ export interface DiskGrouping {
 
 const GiB = 1024 ** 3;
 
-/** How far apart two free-space readings of one disk may be: they are not taken at once. */
-export const freeTolerance = (totalBytes: number) => Math.max(GiB, totalBytes * 0.01);
+/**
+ * How far apart two free-space readings of one disk may be: 0.1 % of the total, at least 1 GiB
+ * and at most 10 GiB. The readings come from one parallel fetch, so they are seconds apart; a
+ * wider margin (1 % is 450 GB on 45 TB) would merge separate same-size drives and place root
+ * folders on the wrong disk.
+ */
+export const freeTolerance = (totalBytes: number) =>
+  Math.min(10 * GiB, Math.max(GiB, totalBytes * 0.001));
 
 /** Same disk: the same total size exactly, and free space within `freeTolerance`. */
 export function sameDisk(
