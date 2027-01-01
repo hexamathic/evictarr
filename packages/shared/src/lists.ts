@@ -120,6 +120,8 @@ export const ListItemDto = z.object({
 export type ListItemDto = z.infer<typeof ListItemDto>;
 
 export const ListPreviewInput = z.object({
+  /** The stored list being edited, if any: a reference back to it is a loop. */
+  id: z.number().int().positive().optional(),
   mediaType: MediaType,
   scope: ListScope.default({ plexSectionIds: [], arrServiceIds: [] }),
   rules: RuleTree,

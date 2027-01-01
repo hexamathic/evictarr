@@ -91,7 +91,12 @@ export function excludedIds(
 
 const PREVIEW_LIMIT = 500;
 
-export function previewList(db: Db, def: ListDefinition, now = Date.now()): ListPreviewResult {
+/** `def.id`: the stored list being edited, if any, so a reference back to it is a loop. */
+export function previewList(
+  db: Db,
+  def: ListDefinition & { id?: number },
+  now = Date.now(),
+): ListPreviewResult {
   const resolve = listResolver(db);
   const { inScope, matching } = matchingItems(db, def, now, resolve);
   // Global whitelists, and those of the lists the rules refer to (they would apply once saved).

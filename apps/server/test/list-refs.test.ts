@@ -298,6 +298,38 @@ describe('save-time checks', () => {
     expect(loop.json().message).toMatch(/loop: "A" refers back to itself \(through "B"\)/);
   });
 
+  it('rejects an edit down the chain that makes a list using it chain too deep', async () => {
+    // A → B → C → D is three references deep: fine.
+    const d = await createList('D', group(titleIs('Tenet')));
+    const c = await createList('C', group(inList(d.id)));
+    const b = await createList('B', group(inList(c.id)));
+    await createList('A', group(inList(b.id)));
+    const e = await createList('E', group(titleIs('Tenet')));
+    // D → E would make A chain four deep.
+    const res = await put(d.id, 'D', group(inList(e.id)));
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).toMatch(/^"A": List references can chain at most 3 lists deep/);
+    expect(listRow(d.id).rules).toEqual(group(titleIs('Tenet')));
+  });
+
+  it('a preview of an edited list knows its id, so a loop back to it is rejected', async () => {
+    const b = await createList('B', group(titleIs('Tenet')));
+    const a = await createList('A', group(inList(b.id)));
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/lists/preview',
+      payload: { id: b.id, mediaType: 'movie', rules: group(inList(a.id)) },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).toMatch(/loop: "B" refers back to itself \(through "A"\)/);
+    const self = await app.inject({
+      method: 'POST',
+      url: '/api/lists/preview',
+      payload: { id: b.id, mediaType: 'movie', rules: group(inList(b.id)) },
+    });
+    expect(self.statusCode).toBe(400);
+  });
+
   it('refuses to delete a list other lists use, naming them', async () => {
     const a = await createList('A', group(titleIs('Tenet')));
     await createList('Uses A', group(inList(a.id)));

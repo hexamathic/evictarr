@@ -1,4 +1,4 @@
-import { referencedListIds, type ListResolver } from '@evictarr/shared';
+import { listRefIssues, referencedListIds, type ListResolver } from '@evictarr/shared';
 import type { DbOrTx } from '../db/client.js';
 import { list } from '../db/schema.js';
 
@@ -31,4 +31,23 @@ export function whitelistListIds(db: DbOrTx, listId: number): number[] {
 export function referencingLists(rows: ListRow[], listId: number): ListRow[] {
   const resolve = resolverOf(rows);
   return rows.filter((r) => r.id !== listId && referencedListIds(r.rules, resolve).has(listId));
+}
+
+/**
+ * What saving `saved` (its new definition) would break in the lists that use it, directly or
+ * through other lists: each one's references are checked again with the saved list's new rules
+ * (a reference added down the chain can make a list further up chain too deep or loop). Each
+ * message names the list it is about. Pure.
+ */
+export function referencingIssues(
+  rows: ListRow[],
+  saved: Pick<ListRow, 'id' | 'name' | 'mediaType' | 'scope' | 'rules'>,
+): string[] {
+  const overlaid = rows.map((r) => (r.id === saved.id ? { ...r, ...saved } : r));
+  const resolve = resolverOf(overlaid);
+  return referencingLists(overlaid, saved.id).flatMap((r) =>
+    listRefIssues(r.rules, { selfId: r.id, mediaType: r.mediaType, resolve }).map(
+      (m) => `"${r.name}": ${m}`,
+    ),
+  );
 }

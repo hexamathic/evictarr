@@ -23,7 +23,7 @@ import { exclusion, listItem, mediaItem } from '../db/schema.js';
 import { deleteMediaItems } from '../actions/delete.js';
 import { resetTimers, unwhitelistItems, whitelistItems } from '../actions/whitelist.js';
 import { evaluateList, previewList } from '../lists/evaluate-list.js';
-import { listResolver, referencingLists, resolverOf } from '../lists/refs.js';
+import { listResolver, referencingIssues, referencingLists, resolverOf } from '../lists/refs.js';
 import {
   allLists,
   createList,
@@ -121,6 +121,9 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
           );
         }
       }
+      // The lists that use this one must still be valid with its new rules (depth, loops).
+      const broken = referencingIssues(allLists(db), { id: current.id, ...req.body });
+      if (broken.length) throw new InvalidListRefError(broken.join('; '));
       const row = updateList(db, req.params.id, req.body);
       if (row.enabled) evaluateList(db, row);
       // Lists that use this one in their rules ("in list") change with it.
@@ -148,7 +151,8 @@ export const listRoutes: FastifyPluginAsyncZod<{ ctx: AppContext }> = async (app
     '/lists/preview',
     { schema: { body: ListPreviewInput, response: { 200: ListPreviewResult } } },
     async (req) => {
-      checkListRefs(db, req.body);
+      // `id`: the list being edited, so a reference back to it is a loop here too.
+      checkListRefs(db, req.body, req.body.id);
       return previewList(db, req.body);
     },
   );
