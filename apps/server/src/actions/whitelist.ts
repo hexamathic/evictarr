@@ -1,8 +1,9 @@
-import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm';
 import type { ActionItemResult, ListItemActionResult } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { exclusion, list, listItem, mediaItem } from '../db/schema.js';
 import { evaluateList } from '../lists/evaluate-list.js';
+import { referencingLists, resolverOf, whitelistListIds } from '../lists/refs.js';
 import { logAction } from './log.js';
 
 const DAY_MS = 86_400_000;
@@ -24,9 +25,21 @@ const summary = (action: string, results: ActionItemResult[]): ListItemActionRes
 });
 
 /**
+ * Re-evaluate the enabled lists whose rules refer to `listId` (recursively), so a whitelist
+ * change on it shows on them at once (decision 69).
+ */
+function reevaluateReferencing(db: Db, listId: number) {
+  const all = db.select().from(list).all();
+  const resolve = resolverOf(all);
+  for (const l of referencingLists(all, listId))
+    if (l.enabled) evaluateList(db, l, undefined, resolve);
+}
+
+/**
  * Whitelist items for one list or globally (all lists), optionally until a date.
  * Replaces an existing whitelist entry with the same scope. `listId` is the list the action was
- * started from, or null from the Library, which only whitelists globally.
+ * started from, or null from the Library, which only whitelists globally. A whitelist on one
+ * list also applies to the lists whose rules refer to it ("in list"), which are re-evaluated.
  */
 export function whitelistItems(
   db: Db,
@@ -84,6 +97,7 @@ export function whitelistItems(
       });
     }
   });
+  if (targetListId !== null) reevaluateReferencing(db, targetListId);
   return summary(
     'whitelist',
     media.map((m) => ({
@@ -98,7 +112,9 @@ export function whitelistItems(
 /**
  * Lift the whitelist entries that apply to this list: its own and any global one (which also
  * affects other lists). With a null `listId` (the Library) only global entries are lifted, and
- * list-specific ones stay. Affected lists are re-evaluated so items return or drop off at once.
+ * list-specific ones stay. Entries on lists this list's rules refer to stay too (the item stays
+ * whitelisted here, and the message says where). Affected lists, including those referring to
+ * this one, are re-evaluated so items return or drop off at once.
  */
 export function unwhitelistItems(
   db: Db,
@@ -138,15 +154,50 @@ export function unwhitelistItems(
       ? []
       : db.select().from(list).where(eq(list.id, req.listId)).all();
   for (const l of lists) evaluateList(db, l);
+  if (!touchedGlobal && req.listId !== null) reevaluateReferencing(db, req.listId);
+  const stillVia = req.listId === null ? new Map() : referencedWhitelists(db, req.listId, media);
   return summary(
     'unwhitelist',
-    media.map((m) => ({
-      mediaItemId: m.id,
-      title: m.title,
-      ok: true,
-      message: 'Whitelist removed',
-    })),
+    media.map((m) => {
+      const via = stillVia.get(m.id);
+      return {
+        mediaItemId: m.id,
+        title: m.title,
+        ok: true,
+        message: via
+          ? `Whitelist removed here, but it is still whitelisted on "${via}", which this list's rules refer to`
+          : 'Whitelist removed',
+      };
+    }),
   );
+}
+
+/**
+ * For each item, the name of a list this list's rules refer to (recursively) where it is still
+ * whitelisted (unexpired), if any.
+ */
+function referencedWhitelists(db: Db, listId: number, media: { id: number }[]) {
+  const out = new Map<number, string>();
+  const others = whitelistListIds(db, listId).filter((id) => id !== listId);
+  if (others.length === 0 || media.length === 0) return out;
+  const now = new Date().toISOString();
+  const rows = db
+    .select({ mediaItemId: exclusion.mediaItemId, name: list.name })
+    .from(exclusion)
+    .innerJoin(list, eq(list.id, exclusion.listId))
+    .where(
+      and(
+        inArray(
+          exclusion.mediaItemId,
+          media.map((m) => m.id),
+        ),
+        inArray(exclusion.listId, others),
+        or(isNull(exclusion.expiresAt), gt(exclusion.expiresAt, now)),
+      ),
+    )
+    .all();
+  for (const r of rows) if (!out.has(r.mediaItemId)) out.set(r.mediaItemId, r.name);
+  return out;
 }
 
 /** Restart the deletion countdown of active items on a list. */

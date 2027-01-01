@@ -19,14 +19,14 @@ Local data lives in `.dev-config/` (gitignored); set `EVICTARR_CONFIG_DIR` to ch
 
 ## Layout
 
-- `packages/shared`: zod schemas and DTO types used by both server and web (imported as TS source); `rules/` holds the field registry (`fields.ts`, add new rule fields there), operators, the rule tree schema and the pure evaluator
+- `packages/shared`: zod schemas and DTO types used by both server and web (imported as TS source); `rules/` holds the field registry (`fields.ts`, add new rule fields there), operators, the rule tree schema (incl. "in list" references to other lists: `listRefIssues`, `referencedListIds`) and the pure evaluator
 - `apps/server/src`
   - `app.ts` Fastify (zod type provider), `/api` routes and SPA serving with history fallback; `index.ts` entrypoint
   - `db/` Drizzle schema and client (migrations run on start, default settings seeded); `drizzle/` SQL migrations
   - `integrations/` typed clients (`http.ts` fetch wrapper; `sonarr`, `radarr`, `tautulli`, `plex`, `seerr` for Overseerr/Jellyseerr/Seerr requests); `testConnection()`
   - `sync/` `match.ts` (pure matching logic, incl. Seerr requests into `facts.seerr`), `sync-job.ts` (fetch + upsert), `shrink.ts`, `guids.ts`, `paths.ts`
   - `jobs/` `runner.ts` (job_run + DB lock + heartbeat), `scheduler.ts` (croner tick: sync, auto-delete after each sync and hourly, scheduled lists), `media-lock.ts` (syncs and deletes never overlap), `auto-delete.ts` (the job: pause checks, rolling 24 h budget from `budget.ts`, per-list batches)
-  - `lists/` `diff.ts` (pure list membership diff), `evaluate-list.ts` (evaluate, preview, exclusions), `list-repo.ts`, `timers.ts` (deletion dates after edits, 7-day auto-delete floor), `schedule.ts` (per-list cron)
+  - `lists/` `diff.ts` (pure list membership diff), `evaluate-list.ts` (evaluate, preview, exclusions), `refs.ts` (list resolver for "in list" rules, referencing lists, whitelist list ids), `list-repo.ts`, `timers.ts` (deletion dates after edits, 7-day auto-delete floor), `schedule.ts` (per-list cron)
   - `actions/` `delete.ts` (the only delete path: dry run, caps, per-item whitelist/membership checks, identity check, `delete_attempt` row before every DELETE, action_log), `seerr-sync.ts` (once per batch with a real `deleted` outcome, asks Seerr to run its availability sync, logged as `seerr_sync`, failures are warnings; Seerr's data is never changed), `recheck.ts` (fresh Tautulli/Plex re-check before automatic deletes), `whitelist.ts` (per list, or global with `listId: null`), `log.ts`
   - `notifications/` Discord/webhook targets (URLs are secrets, masked like keys), pure message `format.ts`, `events.ts` hooks
   - `media/subject.ts` maps a media_item row to the rule subject and the API DTO; `links.ts` (pure) builds its links out to Sonarr/Radarr, Plex and Tautulli from a per-request `MediaDtoContext` (`context.ts`, no secrets)

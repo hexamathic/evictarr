@@ -111,6 +111,8 @@ export const ListItemDto = z.object({
       global: z.boolean(),
       reason: z.string().nullable(),
       expiresAt: z.string().nullable(),
+      /** Set when the entry is on a list this list's rules refer to ("in list", decision 69). */
+      viaList: z.object({ id: z.number().int(), name: z.string() }).nullable(),
     })
     .nullable(),
   media: MediaItemDto,
@@ -118,6 +120,8 @@ export const ListItemDto = z.object({
 export type ListItemDto = z.infer<typeof ListItemDto>;
 
 export const ListPreviewInput = z.object({
+  /** The stored list being edited, if any: a reference back to it is a loop. */
+  id: z.number().int().positive().optional(),
   mediaType: MediaType,
   scope: ListScope.default({ plexSectionIds: [], arrServiceIds: [] }),
   rules: RuleTree,
@@ -131,7 +135,7 @@ export const ListPreviewResult = z.object({
   totalSizeBytes: z.number(),
   /** Matches that cannot be deleted (not matched to exactly one Sonarr/Radarr item). */
   notDeletable: z.number().int(),
-  /** Already whitelisted (globally). */
+  /** Already whitelisted (globally, or on a list the rules refer to). */
   whitelisted: z.number().int(),
   /** First matches, largest first. */
   items: z.array(MediaItemDto),

@@ -72,6 +72,8 @@ export function toRuleSubject(row: Row): RuleSubject {
       ? requests.reduce<string | null>((latest, r) => maxIso(latest, r.requestedAt), null)
       : null,
     seerrRequestCount: requests ? requests.length : null,
+    plexSectionId: row.plexSectionId,
+    arrServiceId: row.arrServiceId,
   };
 }
 

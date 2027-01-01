@@ -7,6 +7,7 @@ import { mediaLock } from '../jobs/media-lock.js';
 import { lastSyncCutoff } from '../sync/sync-job.js';
 import { isDeletable } from '../media/subject.js';
 import { getSettings } from '../settings.js';
+import { whitelistListIds } from '../lists/refs.js';
 import { logAction, logUnknownItem } from './log.js';
 import { askSeerrToSync } from './seerr-sync.js';
 
@@ -464,7 +465,10 @@ function unresolvedDeleteProblem(db: Db, mediaItemId: number): string | null {
     : null;
 }
 
-/** An unexpired whitelist entry for the item, global or (when listId is set) for that list. */
+/**
+ * An unexpired whitelist entry for the item, global or (when listId is set) for that list or any
+ * list its current rules refer to, recursively ("in list", decision 69). Read fresh each call.
+ */
 function isWhitelisted(db: Db, mediaItemId: number, listId: number | null): boolean {
   const now = new Date().toISOString();
   return !!db
@@ -475,7 +479,7 @@ function isWhitelisted(db: Db, mediaItemId: number, listId: number | null): bool
         eq(exclusion.mediaItemId, mediaItemId),
         listId === null
           ? isNull(exclusion.listId)
-          : or(isNull(exclusion.listId), eq(exclusion.listId, listId)),
+          : or(isNull(exclusion.listId), inArray(exclusion.listId, whitelistListIds(db, listId))),
         or(isNull(exclusion.expiresAt), gt(exclusion.expiresAt, now)),
       ),
     )

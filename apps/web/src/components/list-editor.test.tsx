@@ -22,8 +22,10 @@ globalThis.ResizeObserver ??= class {
 };
 
 let saved: { method: string; url: string; body: { actionConfig: ListActionConfig } }[] = [];
+let storedLists: unknown[] = [];
 beforeEach(() => {
   saved = [];
+  storedLists = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -42,6 +44,7 @@ beforeEach(() => {
         saved.push({ method: init.method, url, body: JSON.parse(String(init.body)) });
         return json(reviewList);
       }
+      if (url === '/api/lists') return json(storedLists);
       if (url === '/api/settings') return json(defaultSettings);
       if (url === '/api/media/facets') return json({ libraries: [], instances: [], values: {} });
       return json([]);
@@ -99,5 +102,19 @@ describe('ListEditor actions', () => {
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0]!.method).toBe('PUT');
     expect(saved[0]!.body.actionConfig).toMatchObject({ autoDelete: false, deleteAfterDays: 2 });
+  });
+});
+
+describe('ListEditor list conditions', () => {
+  it('offers other lists of the same media type, not the list itself', async () => {
+    storedLists = [
+      reviewList,
+      { ...reviewList, id: 4, name: 'Unwatched' },
+      { ...reviewList, id: 5, name: 'Shows', mediaType: 'series' },
+    ];
+    renderEditor(reviewList);
+    fireEvent.click((await screen.findAllByRole('button', { name: /^List$/ }))[0]!);
+    const picker = await screen.findByLabelText<HTMLSelectElement>('List');
+    expect([...picker.options].map((o) => o.textContent)).toEqual(['Unwatched']);
   });
 });

@@ -45,6 +45,33 @@ export function ExplainView({ explanation }: { explanation: Explanation }) {
       </div>
     );
   }
+  if (explanation.kind === 'list') {
+    const name = explanation.name ? `"${explanation.name}"` : `#${explanation.listId}`;
+    return (
+      <div className="grid gap-2">
+        <div className="flex items-start gap-2 text-sm font-medium">
+          <ResultIcon ok={explanation.result} />
+          <div>
+            <div>{explanation.op === 'inList' ? `In list ${name}` : `Not in list ${name}`}</div>
+            {explanation.problem ? (
+              <div className="text-xs font-normal text-destructive">{explanation.problem}</div>
+            ) : (
+              !explanation.inScope && (
+                <div className="text-xs font-normal text-muted-foreground">
+                  outside its libraries/instances
+                </div>
+              )
+            )}
+          </div>
+        </div>
+        {explanation.rules && (
+          <div className="ml-2 grid gap-2 border-l pl-4">
+            <ExplainView explanation={explanation.rules} />
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="grid gap-2">
       <div className="flex items-center gap-2 text-sm font-medium">

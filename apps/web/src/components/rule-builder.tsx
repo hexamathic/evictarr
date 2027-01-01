@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { FolderPlus, Plus, Trash2, X } from 'lucide-react';
+import { FolderPlus, ListPlus, Plus, Trash2, X } from 'lucide-react';
 import {
   fieldSourceLabels,
   fields,
@@ -8,6 +8,8 @@ import {
   operatorsByType,
   operatorsFor,
   type FieldSource,
+  type ListRefNode,
+  type MediaType,
   type Operator,
   type RuleCondition,
   type RuleGroup,
@@ -16,19 +18,48 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
-import { defaultValue, GB, newCondition, newGroup } from '@/lib/rules';
+import { defaultValue, GB, newCondition, newGroup, newListRef } from '@/lib/rules';
 import { cn } from '@/lib/utils';
+
+export interface ListOption {
+  id: number;
+  name: string;
+  mediaType: MediaType;
+}
 
 export interface RuleBuilderProps {
   value: RuleGroup;
   onChange: (v: RuleGroup) => void;
   /** Known values per field id, for suggestions (tags, genres, libraries...). */
   suggestions?: Record<string, string[]>;
+  /** Stored lists, for "is in list" conditions. */
+  lists?: ListOption[];
+  /** The list being edited, which cannot refer to itself. */
+  selfId?: number;
+  /** Media type of the list being edited; only lists of the same type can be referred to. */
+  mediaType?: MediaType;
 }
 
-export function RuleBuilder({ value, onChange, suggestions = {} }: RuleBuilderProps) {
+export function RuleBuilder({
+  value,
+  onChange,
+  suggestions = {},
+  lists = [],
+  selfId,
+  mediaType,
+}: RuleBuilderProps) {
+  const choices = lists.filter(
+    (l) => l.id !== selfId && (mediaType === undefined || l.mediaType === mediaType),
+  );
   return (
-    <GroupEditor group={value} onChange={(g) => onChange(g)} depth={1} suggestions={suggestions} />
+    <GroupEditor
+      group={value}
+      onChange={(g) => onChange(g)}
+      depth={1}
+      suggestions={suggestions}
+      lists={choices}
+      allLists={lists}
+    />
   );
 }
 
@@ -38,12 +69,18 @@ function GroupEditor({
   onRemove,
   depth,
   suggestions,
+  lists,
+  allLists,
 }: {
   group: RuleGroup;
   onChange: (g: RuleGroup) => void;
   onRemove?: () => void;
   depth: number;
   suggestions: Record<string, string[]>;
+  /** Lists that can be picked. */
+  lists: ListOption[];
+  /** Every list, to name one a stored reference points at even if it can no longer be picked. */
+  allLists: ListOption[];
 }) {
   const setChild = (i: number, node: RuleNode) =>
     onChange({ ...group, children: group.children.map((c, j) => (j === i ? node : c)) });
@@ -107,8 +144,18 @@ function GroupEditor({
                 group={child}
                 depth={depth + 1}
                 suggestions={suggestions}
+                lists={lists}
+                allLists={allLists}
                 onChange={(g) => setChild(i, g)}
                 onRemove={() => removeChild(i)}
+              />
+            ) : child.kind === 'list' ? (
+              <ListRefEditor
+                node={child}
+                lists={lists}
+                allLists={allLists}
+                onChange={(n) => setChild(i, n)}
+                onRemove={group.children.length > 1 || onRemove ? () => removeChild(i) : undefined}
               />
             ) : (
               <ConditionEditor
@@ -151,7 +198,87 @@ function GroupEditor({
             <FolderPlus /> Group
           </Button>
         )}
+        {lists.length > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            title="Match what another list's rules match (or don't)"
+            onClick={() =>
+              onChange({ ...group, children: [...group.children, newListRef(lists[0]!.id)] })
+            }
+          >
+            <ListPlus /> List
+          </Button>
+        )}
       </div>
+    </div>
+  );
+}
+
+/** "Is (not) in list X": the other list's libraries, instances and rules, evaluated inline. */
+function ListRefEditor({
+  node,
+  lists,
+  allLists,
+  onChange,
+  onRemove,
+}: {
+  node: ListRefNode;
+  lists: ListOption[];
+  allLists: ListOption[];
+  onChange: (n: ListRefNode) => void;
+  onRemove?: () => void;
+}) {
+  // A stored reference that can no longer be picked (other type, itself, gone) stays visible,
+  // so the server's error about it makes sense.
+  const current = lists.some((l) => l.id === node.listId)
+    ? null
+    : (allLists.find((l) => l.id === node.listId) ?? { id: node.listId, name: `#${node.listId}` });
+  return (
+    <div
+      className="flex flex-wrap items-center gap-2 rounded-md border border-border/60 bg-background/40 p-2"
+      data-testid="rule-list-ref"
+    >
+      <NativeSelect
+        aria-label="List operator"
+        value={node.op}
+        onChange={(e) => onChange({ ...node, op: e.target.value as ListRefNode['op'] })}
+      >
+        <option value="inList">is in list</option>
+        <option value="notInList">is not in list</option>
+      </NativeSelect>
+      <NativeSelect
+        aria-label="List"
+        value={String(node.listId)}
+        onChange={(e) => onChange({ ...node, listId: Number(e.target.value) })}
+        className="w-56"
+      >
+        {current && <option value={String(current.id)}>{current.name} (not available)</option>}
+        {lists.map((l) => (
+          <option key={l.id} value={String(l.id)}>
+            {l.name}
+          </option>
+        ))}
+      </NativeSelect>
+      <span
+        className="hidden text-xs text-muted-foreground xl:inline"
+        title="Uses that list's libraries, instances and rules, even while it is disabled. An item whitelisted there is whitelisted here too."
+      >
+        ⓘ
+      </span>
+      {onRemove && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="ml-auto size-8 text-muted-foreground"
+          aria-label="Remove condition"
+          onClick={onRemove}
+        >
+          <X />
+        </Button>
+      )}
     </div>
   );
 }

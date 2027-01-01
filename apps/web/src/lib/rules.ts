@@ -3,6 +3,7 @@ import {
   operatorsByType,
   operatorsFor,
   type FieldType,
+  type ListRefNode,
   type Operator,
   type RuleCondition,
   type RuleGroup,
@@ -45,9 +46,14 @@ export function newGroup(combinator: 'and' | 'or' = 'and'): RuleGroup {
   return { kind: 'group', id: nodeId(), combinator, children: [newCondition()] };
 }
 
+/** An "is in list" condition (decision 69). */
+export function newListRef(listId: number): ListRefNode {
+  return { kind: 'list', id: nodeId(), op: 'inList', listId };
+}
+
 /** Give every node an id (stored trees may not have them). */
 export function withIds<T extends RuleNode>(node: T): T {
-  if (node.kind === 'condition') return { ...node, id: node.id ?? nodeId() };
+  if (node.kind !== 'group') return { ...node, id: node.id ?? nodeId() };
   return { ...node, id: node.id ?? nodeId(), children: node.children.map(withIds) } as T;
 }
 

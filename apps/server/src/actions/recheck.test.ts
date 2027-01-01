@@ -123,3 +123,26 @@ describe('sourceCoverageProblem: Seerr', () => {
     else expect(got).toMatch(problem);
   });
 });
+
+describe('sourceCoverageProblem: referenced lists limited to Plex libraries', () => {
+  const base = {
+    sources: new Set<FieldSource>(['arr']),
+    tautulli: true,
+    seerr: true,
+    cachedTautulli: false,
+  };
+  it.each([
+    ['Plex on', true, true, null],
+    [
+      'Plex off',
+      true,
+      false,
+      /A list the rules refer to is limited to Plex libraries but Plex is disabled/,
+    ],
+    ['no Plex scope, Plex off', false, false, null],
+  ])('%s', (_name, refersToPlexScope, plex, problem) => {
+    const got = sourceCoverageProblem({ ...base, plex, refersToPlexScope });
+    if (problem === null) expect(got).toBeNull();
+    else expect(got).toMatch(problem);
+  });
+});
