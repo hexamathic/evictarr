@@ -18,6 +18,7 @@ import * as f from './msw/fixtures.js';
 import { addFixtureServices, createTestContext } from './helpers.js';
 
 const TB = 1000 ** 4;
+const GB = 1000 ** 3;
 
 let app: App;
 let ctx: AppContext;
@@ -37,36 +38,106 @@ const getDisks = async () => {
 };
 
 describe('GET /api/disks', () => {
-  it('merges disks across instances and puts media disks first', async () => {
+  it('groups readings into physical disks and places root folders by their own figures', async () => {
     const { json } = await getDisks();
     expect(json.errors).toEqual([]);
-    const media = json.disks.filter((d) => d.isMedia);
-    expect(media).toEqual([
+    expect(json.unplacedRootFolders).toEqual([]);
+    const sonarr = { id: services.sonarr.id, name: 'Sonarr', type: 'sonarr' };
+    const radarr = { id: services.radarr.id, name: 'Radarr', type: 'radarr' };
+    const radarr4k = { id: services.radarr4k.id, name: 'Radarr 4K', type: 'radarr' };
+    expect(json.disks).toEqual([
       expect.objectContaining({
-        path: '/data',
-        label: 'tank',
-        totalBytes: 8 * TB,
-        // The lower of Sonarr's and Radarr's readings.
-        freeBytes: 2.35 * TB,
-        rootFolders: ['/data/movies', '/data/tv'],
-        services: [
-          { id: services.sonarr.id, name: 'Sonarr', type: 'sonarr' },
-          { id: services.radarr.id, name: 'Radarr', type: 'radarr' },
-        ],
-      }),
-      expect.objectContaining({
-        path: '/data4k',
+        key: `disk:${12 * TB}`,
+        name: '/data4k',
+        isMedia: true,
         rootFolders: ['/data4k/movies'],
-        services: [{ id: services.radarr4k.id, name: 'Radarr 4K', type: 'radarr' }],
+        services: [radarr4k],
+      }),
+      // Sonarr's /diskspace never mentions the shares: its root folders are placed by their
+      // own free and total space.
+      expect.objectContaining({
+        key: `disk:${45 * TB}`,
+        name: '/movies',
+        paths: ['/movies'],
+        totalBytes: 45 * TB,
+        freeBytes: 2.59 * TB,
+        isMedia: true,
+        pinned: false,
+        rootFolders: ['/movies', '/tv'],
+        services: [sonarr, radarr],
+      }),
+      expect.objectContaining({
+        key: `disk:${9.9 * TB}`,
+        name: '/movies-flash',
+        rootFolders: ['/movies-flash', '/tv-flash'],
+        isMedia: true,
+        services: [sonarr, radarr],
+      }),
+      // One system disk, however many paths it is seen at; /proc (no size) is dropped.
+      expect.objectContaining({
+        key: `disk:${915 * GB}`,
+        name: '/',
+        paths: ['/', '/config', '/downloads'],
+        isMedia: false,
+        rootFolders: [],
+        services: [sonarr, radarr, radarr4k],
       }),
     ]);
-    expect(json.disks.slice(0, 2).every((d) => d.isMedia)).toBe(true);
-    // Junk mounts are shown as other mounts; zero-size ones are dropped.
-    expect(json.disks.filter((d) => !d.isMedia).map((d) => d.path)).toEqual([
-      '/',
-      '/config',
-      '/etc/hosts',
+  });
+
+  it('marks pinned disks from the setting, at once despite the cache', async () => {
+    await getDisks();
+    const put = await app.inject({
+      method: 'PUT',
+      url: '/api/settings',
+      payload: { 'disks.pinned': [`disk:${915 * GB}`] },
+    });
+    expect(put.statusCode).toBe(200);
+    const calls = requestLog.length;
+    const { json } = await getDisks();
+    expect(requestLog).toHaveLength(calls);
+    expect(json.disks.filter((d) => d.pinned).map((d) => d.name)).toEqual(['/']);
+  });
+
+  it('saving another setting keeps the pins', async () => {
+    const pinned = [`disk:${915 * GB}`];
+    await app.inject({ method: 'PUT', url: '/api/settings', payload: { 'disks.pinned': pinned } });
+    await app.inject({
+      method: 'PUT',
+      url: '/api/settings',
+      payload: { 'sync.intervalHours': 12 },
+    });
+    const settings = (await app.inject('/api/settings')).json();
+    expect(settings['disks.pinned']).toEqual(pinned);
+  });
+
+  it.each([[Array.from({ length: 51 }, (_, i) => `disk:${i}`)], [['']], ['disk:1']])(
+    'rejects invalid pins %#',
+    async (pins) => {
+      const res = await app.inject({
+        method: 'PUT',
+        url: '/api/settings',
+        payload: { 'disks.pinned': pins },
+      });
+      expect(res.statusCode).toBe(400);
+    },
+  );
+
+  it('reports root folders no disk matches', async () => {
+    server.use(
+      http.get(`${f.RADARR4K_URL}/api/v3/rootfolder`, () =>
+        HttpResponse.json([{ id: 1, path: '/gone', accessible: false, freeSpace: null }]),
+      ),
+    );
+    const { json } = await getDisks();
+    expect(json.unplacedRootFolders).toEqual([
+      {
+        path: '/gone',
+        service: { id: services.radarr4k.id, name: 'Radarr 4K', type: 'radarr' },
+        freeBytes: null,
+      },
     ]);
+    expect(json.disks.find((d) => d.name === '/data4k')?.isMedia).toBe(false);
   });
 
   it('only reads (GET /diskspace and /rootfolder)', async () => {
@@ -95,8 +166,8 @@ describe('GET /api/disks', () => {
     expect(json.errors).toEqual([
       expect.objectContaining({ serviceId: services.radarr4k.id, serviceName: 'Radarr 4K' }),
     ]);
-    expect(json.disks.map((d) => d.path)).toContain('/data');
-    expect(json.disks.map((d) => d.path)).not.toContain('/data4k');
+    expect(json.disks.map((d) => d.name)).toContain('/movies');
+    expect(json.disks.map((d) => d.name)).not.toContain('/data4k');
     expect(body).not.toContain(f.RADARR4K_KEY);
   });
 
@@ -134,14 +205,14 @@ describe('GET /api/disks', () => {
     });
     const { json } = await getDisks();
     expect(requestLog.length).toBeGreaterThan(first);
-    expect(json.disks.map((d) => d.path)).not.toContain('/data4k');
+    expect(json.disks.map((d) => d.name)).not.toContain('/data4k');
   });
 
   it('forgets the answer when a service is deleted', async () => {
     await getDisks();
     await app.inject({ method: 'DELETE', url: `/api/services/${services.radarr4k.id}` });
     const { json } = await getDisks();
-    expect(json.disks.map((d) => d.path)).not.toContain('/data4k');
+    expect(json.disks.map((d) => d.name)).not.toContain('/data4k');
   });
 });
 
@@ -151,12 +222,12 @@ describe('disk snapshots', () => {
 
   it('records media disks only, and writes no job_run', async () => {
     const result = await recordDiskSnapshot(ctx.db, at('2027-01-01T10:00:00Z'));
-    expect(result).toEqual({ recorded: 2, pruned: 0 });
-    expect(rows().map((r) => r.path)).toEqual(['/data', '/data4k']);
-    expect(rows()[0]).toMatchObject({
-      diskKey: `/data|${8 * TB}`,
-      totalBytes: 8 * TB,
-      freeBytes: 2.35 * TB,
+    expect(result).toEqual({ recorded: 3, pruned: 0 });
+    expect(rows().map((r) => r.path)).toEqual(['/data4k', '/movies', '/movies-flash']);
+    expect(rows()[1]).toMatchObject({
+      diskKey: `disk:${45 * TB}`,
+      totalBytes: 45 * TB,
+      freeBytes: 2.59 * TB,
       takenAt: '2027-01-01T10:00:00.000Z',
     });
     expect(ctx.db.select().from(jobRun).all()).toEqual([]);
@@ -168,18 +239,30 @@ describe('disk snapshots', () => {
       skipped: 'recent',
     });
     expect(await recordDiskSnapshot(ctx.db, at('2027-01-01T10:55:00Z'))).toMatchObject({
-      recorded: 2,
+      recorded: 3,
     });
-    expect(rows()).toHaveLength(4);
+    expect(rows()).toHaveLength(6);
   });
 
-  it('records nothing without media disks', async () => {
+  it('records pinned disks too', async () => {
+    await app.inject({
+      method: 'PUT',
+      url: '/api/settings',
+      payload: { 'disks.pinned': [`disk:${915 * GB}`] },
+    });
+    expect(await recordDiskSnapshot(ctx.db, at('2027-01-01T10:00:00Z'))).toMatchObject({
+      recorded: 4,
+    });
+    expect(rows().map((r) => r.path)).toContain('/');
+  });
+
+  it('records nothing without media or pinned disks', async () => {
     server.use(
       http.get(`${f.SONARR_URL}/api/v3/rootfolder`, () => HttpResponse.json([])),
       http.get(`${f.RADARR_URL}/api/v3/rootfolder`, () => HttpResponse.json([])),
       http.get(`${f.RADARR4K_URL}/api/v3/rootfolder`, () => HttpResponse.json([])),
     );
-    expect(await recordDiskSnapshot(ctx.db)).toEqual({ skipped: 'no-media-disks' });
+    expect(await recordDiskSnapshot(ctx.db)).toEqual({ skipped: 'no-disks' });
     expect(rows()).toEqual([]);
   });
 
@@ -198,7 +281,7 @@ describe('disk snapshots', () => {
       )
       .run();
     expect(await recordDiskSnapshot(ctx.db, at('2027-01-01T10:00:00Z'))).toEqual({
-      recorded: 2,
+      recorded: 3,
       pruned: 1,
     });
     expect(
@@ -213,7 +296,7 @@ describe('disk snapshots', () => {
     server.use(...allHandlers());
     clearDiskUsageCache(ctx.db);
     await ctx.scheduler.tick();
-    expect(rows().map((r) => r.path)).toEqual(['/data', '/data4k']);
+    expect(rows().map((r) => r.path)).toEqual(['/data4k', '/movies', '/movies-flash']);
     // Only the real jobs (the sync and what follows it) wrote job_run rows.
     const jobs = ctx.db
       .select()
@@ -237,7 +320,11 @@ describe('GET /api/disks/history', () => {
     const res = await app.inject('/api/disks/history');
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.map((d: { path: string }) => d.path)).toEqual(['/data', '/data4k']);
+    expect(body.map((d: { name: string }) => d.name)).toEqual([
+      '/data4k',
+      '/movies',
+      '/movies-flash',
+    ]);
     expect(body[0].points).toHaveLength(2);
     expect(Date.parse(body[0].points[0].at)).toBeLessThan(Date.parse(body[0].points[1].at));
   });
