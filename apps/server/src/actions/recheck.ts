@@ -1,5 +1,11 @@
 import { eq } from 'drizzle-orm';
-import { evaluate, listRefIssues, ruleSources, type FieldSource } from '@evictarr/shared';
+import {
+  evaluate,
+  listRefIssues,
+  referencedListIds,
+  ruleSources,
+  type FieldSource,
+} from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { mediaItem, type list } from '../db/schema.js';
 import { IntegrationError, PlexClient, TautulliClient } from '../integrations/index.js';
@@ -149,6 +155,9 @@ export async function fetchFreshWatch(db: Db, row: MediaRow): Promise<FreshWatch
  *   on Plex alone, as its syncs are.
  * - `seerr.*` fields need Seerr. Requests are not re-fetched per item (watching never changes
  *   them), but with Seerr disabled the cached ones may be out of date.
+ * - a list the rules refer to ("in list", recursively) that is limited to Plex libraries needs
+ *   Plex: with Plex disabled, a sync leaves every item without a Plex section, so the item looks
+ *   outside that list, and "not in list" would match everything in it (decision 69).
  */
 export function sourceCoverageProblem(input: {
   sources: ReadonlySet<FieldSource>;
@@ -157,9 +166,14 @@ export function sourceCoverageProblem(input: {
   seerr: boolean;
   /** The item has Tautulli watch data in the cache (a play count, even 0, or a date). */
   cachedTautulli: boolean;
+  /** A list the rules refer to (recursively) is limited to Plex libraries. */
+  refersToPlexScope?: boolean;
 }): string | null {
   const { sources, plex, tautulli } = input;
   const skipped = 'so it cannot be re-checked with fresh data; it was skipped';
+  if (input.refersToPlexScope && !plex) {
+    return `A list the rules refer to is limited to Plex libraries but Plex is disabled, so it cannot be re-checked; it was skipped`;
+  }
   if (sources.has('plex') && !plex)
     return `The list's rules use Plex fields but Plex is disabled, ${skipped}`;
   if ((sources.has('tautulli') || sources.has('watch')) && !plex) {
@@ -215,6 +229,9 @@ export async function recheckItem(
     tautulli: enabledServices(db, 'tautulli').length > 0,
     seerr: enabledServices(db, 'seerr').length > 0,
     cachedTautulli: row.tautulliPlayCount !== null || row.tautulliLastPlayed !== null,
+    refersToPlexScope: [...referencedListIds(listRow.rules, resolve)].some(
+      (id) => (resolve(id)?.scope.plexSectionIds ?? []).length > 0,
+    ),
   });
   if (coverage) return { problem: coverage, updated: false };
   let fresh: FreshWatch;
