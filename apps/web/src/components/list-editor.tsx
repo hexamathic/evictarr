@@ -100,12 +100,20 @@ export function ListEditor({ list }: { list?: ListDto }) {
       () =>
         ruleCheck.success
           ? {
+              id: list?.id,
               mediaType: form.mediaType,
               scope: { plexSectionIds: form.plexSectionIds, arrServiceIds: form.arrServiceIds },
               rules: form.rules,
             }
           : null,
-      [ruleCheck.success, form.mediaType, form.plexSectionIds, form.arrServiceIds, form.rules],
+      [
+        list?.id,
+        ruleCheck.success,
+        form.mediaType,
+        form.plexSectionIds,
+        form.arrServiceIds,
+        form.rules,
+      ],
     ),
   );
   const preview = usePreview(previewInput);
