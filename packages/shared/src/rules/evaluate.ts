@@ -1,12 +1,13 @@
 import { getField, type FieldValue, type RuleSubject } from './fields.js';
 import type { MediaType } from '../media.js';
-import type {
-  ListRefNode,
-  ListResolver,
-  ReferencedList,
-  RuleCondition,
-  RuleGroup,
-  RuleNode,
+import {
+  MAX_LIST_REF_DEPTH,
+  type ListRefNode,
+  type ListResolver,
+  type ReferencedList,
+  type RuleCondition,
+  type RuleGroup,
+  type RuleNode,
 } from './tree.js';
 
 /** Exclusive end of a range: a date-only end ("2024-06-30") includes that whole day. */
@@ -183,6 +184,10 @@ function directProblem(
   if (!l) return 'The list does not exist';
   if (stack.includes(l.id)) return 'The list references form a loop';
   if (l.mediaType !== (opts.mediaType ?? s.type)) return `"${l.name}" is a ${l.mediaType} list`;
+  // The stack holds the references followed so far, after the evaluated list's own id (if given).
+  const followed = stack.length - (opts.listId !== undefined ? 1 : 0);
+  if (followed + 1 > MAX_LIST_REF_DEPTH)
+    return `List references chain more than ${MAX_LIST_REF_DEPTH} lists deep`;
   return null;
 }
 

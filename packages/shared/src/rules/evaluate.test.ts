@@ -380,6 +380,10 @@ describe('list references', () => {
       scope: {},
       rules: group('and', ref(9, 'notInList')),
     },
+    // 11 → 12 → 13 → 1: a reference to 11 chains four lists deep.
+    { id: 11, name: 'Depth 1', mediaType: 'movie', scope: {}, rules: group('and', ref(12)) },
+    { id: 12, name: 'Depth 2', mediaType: 'movie', scope: {}, rules: group('and', ref(13)) },
+    { id: 13, name: 'Depth 3', mediaType: 'movie', scope: {}, rules: group('and', ref(1)) },
   ];
   const resolve: ListResolver = (id) => lists.find((l) => l.id === id);
   const run = (tree: RuleGroup, opts = {}) => evaluate(tree, subject(), NOW, { resolve, ...opts });
@@ -400,6 +404,9 @@ describe('list references', () => {
     ['nested reference, not in', group('and', ref(6, 'notInList')), false],
     ['loop: false', group('and', ref(7)), false],
     ['loop with not in: false', group('and', ref(9)), false],
+    ['three lists deep', group('and', ref(12)), true],
+    ['four lists deep: false', group('and', ref(11)), false],
+    ['four lists deep: not in is false too', group('and', ref(11, 'notInList')), false],
     ['or of two lists', group('or', ref(2), ref(1)), true],
     ['and with not in', group('and', ref(1), ref(2, 'notInList')), true],
   ])('%s', (_name, tree, expected) => {
@@ -454,6 +461,22 @@ describe('list references', () => {
   ])('explains a reference: %s', (_name, node, expected) => {
     const e = explain(group('and', node), subject(), NOW, { resolve });
     expect(e.kind === 'group' && e.children[0]).toMatchObject({ kind: 'list', ...expected });
+  });
+
+  it('counts the depth from the evaluated list, not counting its own id', () => {
+    expect(run(group('and', ref(12)), { listId: 50 })).toBe(true);
+    expect(run(group('and', ref(11)), { listId: 50 })).toBe(false);
+  });
+
+  it('explains a chain that is too deep', () => {
+    const e = explain(group('and', ref(11)), subject(), NOW, { resolve });
+    expect(e.kind === 'group' && e.children[0]).toMatchObject({
+      kind: 'list',
+      listId: 11,
+      result: false,
+      problem:
+        'A list it refers to is broken ("Unwatched": List references chain more than 3 lists deep)',
+    });
   });
 
   it('explains a loop at the reference that leads into it', () => {
