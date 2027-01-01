@@ -265,6 +265,25 @@ describe('mergeDisks', () => {
       ],
     ],
     [
+      'a free-only folder lands on a disk made from a Sonarr folder on the same volume',
+      // Neither app lists the NAS in /diskspace.
+      [
+        input(sonarr, system(456 * GB), [srf('/tv', 2.6 * TB, 45 * TB)]),
+        input(radarr, system(456 * GB), [rf('/movies', 2.6 * TB)]),
+      ],
+      [
+        {
+          key: `disk:${45 * TB}`,
+          name: '/tv',
+          totalBytes: 45 * TB,
+          isMedia: true,
+          rootFolders: ['/movies', '/tv'],
+          services: [sonarr, radarr],
+        },
+        { name: '/', isMedia: false, services: [sonarr, radarr] },
+      ],
+    ],
+    [
       'a Sonarr root folder needs the total to match too',
       [input(sonarr, [mount('/data', 8 * TB, 1 * TB)], [srf('/data/tv', 1 * TB, 4 * TB)])],
       [

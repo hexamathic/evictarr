@@ -100,9 +100,10 @@ const byLengthThenText = (a: string, b: string) =>
  * paths (`/`, `/config`, `/downloads`). So a disk is the readings with the same total size and
  * nearly the same free space (`sameDisk`), wherever they were seen, and a root folder is placed
  * by its own figures from `/rootfolder` (free space, and on Sonarr the total), never by its path
- * alone: the path only breaks a tie between disks with matching figures. A root folder no disk
- * matches becomes a disk of its own when it has a total (Sonarr); otherwise, or when the tie
- * stays, it is returned as unplaced. Free space is the lowest reading (the cautious one).
+ * alone: the path only breaks a tie between disks with matching figures. Folders with a total
+ * (Sonarr) are placed first, and one no disk matches becomes a disk of its own; folders with free
+ * space only (Radarr) are placed after that, so they can land on such a disk too. A folder that
+ * matches nothing, or whose tie stays, is returned as unplaced. Free space is the lowest reading (the cautious one).
  */
 export function mergeDisks(
   inputs: ServiceDisks[],
@@ -124,53 +125,73 @@ export function mergeDisks(
   const clusters = cluster(readings);
 
   const unplaced: UnplacedRootFolder[] = [];
+  const folders = inputs.flatMap(({ service, rootFolders }, si) =>
+    rootFolders
+      .map((rf) => ({
+        path: normalisePath(rf.path),
+        free: rf.freeSpace ?? null,
+        total: rf.totalSpace ?? null,
+        service,
+        si,
+      }))
+      .filter((f) => f.path !== ''),
+  );
+  type Folder = (typeof folders)[number];
+
+  /** The one disk whose readings match the folder's figures (the path only breaks a tie). */
+  const place = (f: Folder & { free: number }): { target: Cluster | null; candidates: number } => {
+    const candidates = clusters.filter((c) =>
+      c.readings.some(
+        (r) =>
+          (f.total === null || r.total === f.total) &&
+          Math.abs(r.free - f.free) <= freeTolerance(r.total),
+      ),
+    );
+    if (candidates.length <= 1)
+      return { target: candidates[0] ?? null, candidates: candidates.length };
+    // The tie-break, and only that: the candidate holding the folder's longest-prefix mount.
+    const mount = mountFor(
+      f.path,
+      candidates.flatMap((c) => c.readings.map((r) => r.path)),
+    );
+    const hits = candidates.filter((c) => c.readings.some((r) => r.path === mount));
+    return { target: hits.length === 1 ? hits[0]! : null, candidates: candidates.length };
+  };
+  const leave = (f: Folder) =>
+    unplaced.push({ path: f.path, service: { ...f.service }, freeBytes: f.free });
+
+  // First pass: folders with their own total (Sonarr). One that no disk matches is a disk of its
+  // own, so the second pass can place free-only folders (Radarr) on the same volume there.
   const own: Reading[] = [];
-  const ownFolders = new Map<Reading, string>();
-  inputs.forEach(({ service, rootFolders }, si) => {
-    for (const rf of rootFolders) {
-      const path = normalisePath(rf.path);
-      if (path === '') continue;
-      const free = rf.freeSpace ?? null;
-      const total = rf.totalSpace ?? null;
-      if (free === null) {
-        unplaced.push({ path, service: { ...service }, freeBytes: null });
-        continue;
-      }
-      const candidates = clusters.filter((c) =>
-        c.readings.some(
-          (r) =>
-            (total === null || r.total === total) &&
-            Math.abs(r.free - free) <= freeTolerance(r.total),
-        ),
-      );
-      let target: Cluster | null = candidates.length === 1 ? candidates[0]! : null;
-      if (candidates.length > 1) {
-        // The tie-break, and only that: the candidate holding the folder's longest-prefix mount.
-        const mount = mountFor(
-          path,
-          candidates.flatMap((c) => c.readings.map((r) => r.path)),
-        );
-        const hits = candidates.filter((c) => c.readings.some((r) => r.path === mount));
-        target = hits.length === 1 ? hits[0]! : null;
-      }
-      if (target) target.folders.push({ path, si });
-      else if (candidates.length === 0 && total !== null && total > 0) {
-        const r: Reading = {
-          path,
-          total,
-          free: Math.max(0, free),
-          label: null,
-          si,
-          order: order++,
-        };
-        own.push(r);
-        ownFolders.set(r, path);
-      } else unplaced.push({ path, service: { ...service }, freeBytes: free });
-    }
-  });
+  const ownFolders = new Map<Reading, Folder>();
+  for (const f of folders) {
+    if (f.free === null || f.total === null) continue;
+    const { target, candidates } = place({ ...f, free: f.free });
+    if (target) target.folders.push({ path: f.path, si: f.si });
+    else if (candidates === 0 && f.total > 0) {
+      const r: Reading = {
+        path: f.path,
+        total: f.total,
+        free: Math.max(0, f.free),
+        label: null,
+        si: f.si,
+        order: order++,
+      };
+      own.push(r);
+      ownFolders.set(r, f);
+    } else leave(f);
+  }
   for (const c of cluster(own)) {
-    c.folders = c.readings.map((r) => ({ path: ownFolders.get(r)!, si: r.si }));
+    c.folders = c.readings.map((r) => ({ path: ownFolders.get(r)!.path, si: r.si }));
     clusters.push(c);
+  }
+
+  // Second pass: folders with free space only, against every disk; missing ones are unplaced.
+  for (const f of folders) {
+    if (f.free !== null && f.total !== null) continue;
+    const target = f.free === null ? null : place({ ...f, free: f.free }).target;
+    if (target) target.folders.push({ path: f.path, si: f.si });
+    else leave(f);
   }
 
   const built = clusters.map((c) => {
