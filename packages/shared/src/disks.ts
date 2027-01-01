@@ -1,22 +1,43 @@
 import { z } from 'zod';
 
-/** A disk (mount) as Sonarr/Radarr report it, merged across the instances that see it. */
+export const DiskService = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  type: z.enum(['sonarr', 'radarr']),
+});
+export type DiskService = z.infer<typeof DiskService>;
+
+/**
+ * A physical disk: the Sonarr/Radarr readings (and root folders) with the same total size and
+ * nearly the same free space, whatever path they were seen at.
+ */
 export const DiskDto = z.object({
-  /** `${path}|${totalBytes}`: the same path with a different size is a different disk. */
+  /** `disk:<totalBytes>` (`disk:<totalBytes>:<name>` when two disks share a size). */
   key: z.string(),
-  path: z.string(),
+  /** The label, else the shortest path holding a root folder, else the shortest path. */
+  name: z.string(),
   label: z.string().nullable(),
+  /** Every path the disk was seen at, sorted. */
+  paths: z.array(z.string()),
   totalBytes: z.number(),
   freeBytes: z.number(),
   usedBytes: z.number(),
   /** Holds at least one Sonarr/Radarr root folder. */
   isMedia: z.boolean(),
+  /** In the `disks.pinned` setting: shown in the sidebar widget. */
+  pinned: z.boolean(),
   rootFolders: z.array(z.string()),
-  services: z.array(
-    z.object({ id: z.number().int(), name: z.string(), type: z.enum(['sonarr', 'radarr']) }),
-  ),
+  services: z.array(DiskService),
 });
 export type DiskDto = z.infer<typeof DiskDto>;
+
+/** A root folder no disk could be matched to (its own free space is missing or ambiguous). */
+export const UnplacedRootFolder = z.object({
+  path: z.string(),
+  service: DiskService,
+  freeBytes: z.number().nullable(),
+});
+export type UnplacedRootFolder = z.infer<typeof UnplacedRootFolder>;
 
 export const DiskServiceError = z.object({
   serviceId: z.number().int(),
@@ -25,9 +46,10 @@ export const DiskServiceError = z.object({
 });
 export type DiskServiceError = z.infer<typeof DiskServiceError>;
 
-/** Media disks first, then by path. */
+/** Media disks first, then by name. */
 export const DisksResponse = z.object({
   disks: z.array(DiskDto),
+  unplacedRootFolders: z.array(UnplacedRootFolder),
   errors: z.array(DiskServiceError),
   fetchedAt: z.string(),
 });
@@ -40,9 +62,9 @@ export const DiskHistoryPoint = z.object({
 });
 export type DiskHistoryPoint = z.infer<typeof DiskHistoryPoint>;
 
-/** Recorded usage of media disks, oldest point first. */
+/** Recorded usage of media and pinned disks, oldest point first. */
 export const DiskHistoryResponse = z.array(
-  z.object({ key: z.string(), path: z.string(), points: z.array(DiskHistoryPoint) }),
+  z.object({ key: z.string(), name: z.string(), points: z.array(DiskHistoryPoint) }),
 );
 export type DiskHistoryResponse = z.infer<typeof DiskHistoryResponse>;
 

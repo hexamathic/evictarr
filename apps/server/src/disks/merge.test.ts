@@ -1,28 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import type { DiskDto } from '@evictarr/shared';
 import {
   mergeDisks,
   mountFor,
   normalisePath,
+  sameDisk,
+  type DiskGrouping,
   type DiskService,
   type ServiceDisks,
 } from './merge.js';
 
-const GB = 1024 ** 3;
+const GiB = 1024 ** 3;
+const GB = 1000 ** 3;
+const TB = 1000 ** 4;
 const sonarr: DiskService = { id: 1, name: 'Sonarr', type: 'sonarr' };
 const radarr: DiskService = { id: 2, name: 'Radarr', type: 'radarr' };
-const radarr4k: DiskService = { id: 3, name: 'Radarr 4K', type: 'radarr' };
-
-const disk = (path: string, totalGb: number, freeGb: number, label?: string | null) => ({
-  path,
-  label,
-  totalSpace: totalGb * GB,
-  freeSpace: freeGb * GB,
-});
-const input = (
-  service: DiskService,
-  diskSpace: ServiceDisks['diskSpace'],
-  rootFolders: string[] = [],
-): ServiceDisks => ({ service, diskSpace, rootFolders: rootFolders.map((path) => ({ path })) });
 
 describe('normalisePath', () => {
   it.each([
@@ -50,119 +42,269 @@ describe('mountFor', () => {
   ])('%s', (_name, path, mounts, expected) => expect(mountFor(path, mounts)).toBe(expected));
 });
 
+type Mount = ServiceDisks['diskSpace'][number];
+type Folder = ServiceDisks['rootFolders'][number];
+const mount = (path: string, total: number, free: number, label?: string | null): Mount => ({
+  path,
+  label,
+  totalSpace: total,
+  freeSpace: free,
+});
+/** A Radarr root folder: free space only. */
+const rf = (path: string, free: number | null): Folder => ({ path, freeSpace: free });
+/** A Sonarr root folder: free and total. */
+const srf = (path: string, free: number | null, total: number | null): Folder => ({
+  path,
+  freeSpace: free,
+  totalSpace: total,
+});
+const input = (service: DiskService, diskSpace: Mount[], rootFolders: Folder[] = []) => ({
+  service,
+  diskSpace,
+  rootFolders,
+});
+
+/** Container mounts on one small system disk, as every instance reports them. */
+const system = (free: number) => [
+  mount('/', 915 * GB, free),
+  mount('/config', 915 * GB, free),
+  mount('/downloads', 915 * GB, free),
+];
+
+describe('sameDisk', () => {
+  it.each<[string, number, number, number, number, boolean]>([
+    ['identical', 100 * GB, 50 * GB, 100 * GB, 50 * GB, true],
+    ['free within 1 GiB on a small disk', 50 * GB, 20 * GB, 50 * GB, 20 * GB + 0.9 * GiB, true],
+    ['free 1.1 GiB apart on a small disk', 50 * GB, 20 * GB, 50 * GB, 20 * GB + 1.1 * GiB, false],
+    ['free within 1% on a big disk', 10 * TB, 2 * TB, 10 * TB, 2 * TB + 90 * GB, true],
+    ['free over 1% apart on a big disk', 10 * TB, 2 * TB, 10 * TB, 2 * TB + 110 * GB, false],
+    ['different totals', 10 * TB, 2 * TB, 10 * TB + 1, 2 * TB, false],
+  ])('%s', (_name, ta, fa, tb, fb, expected) =>
+    expect(sameDisk({ total: ta, free: fa }, { total: tb, free: fb })).toBe(expected),
+  );
+});
+
 describe('mergeDisks', () => {
-  it.each<[string, ServiceDisks[], Partial<ReturnType<typeof mergeDisks>[number]>[]]>([
-    [
-      'flags the mount holding a root folder as media',
-      [input(sonarr, [disk('/', 50, 20), disk('/data', 1000, 400)], ['/data/tv'])],
+  it('the setup that rc.1 got wrong: two NAS volumes and a system disk', () => {
+    // Sonarr's /diskspace has no media mount (its mount lookup returns / for the shares), but its
+    // root folders carry their own free and total. Radarr sees the shares as /movies and
+    // /movies-flash; its root folders have free space only.
+    const sonarrIn = input(sonarr, system(456 * GB), [
+      srf('/tv', 2.6 * TB, 45 * TB),
+      srf('/tv-flash', 1021 * GB, 9.9 * TB),
+    ]);
+    const radarrIn = input(
+      radarr,
       [
-        { path: '/data', isMedia: true, rootFolders: ['/data/tv'], usedBytes: 600 * GB },
-        { path: '/', isMedia: false, rootFolders: [] },
+        ...system(455.5 * GB),
+        mount('/movies', 45 * TB, 2.59 * TB),
+        mount('/movies-flash', 9.9 * TB, 1020 * GB),
       ],
-    ],
+      [rf('/movies/', 2.59 * TB), rf('/movies-flash', 1020 * GB)],
+    );
+    const { disks, unplacedRootFolders } = mergeDisks([sonarrIn, radarrIn]);
+    expect(unplacedRootFolders).toEqual([]);
+    expect(disks).toEqual([
+      {
+        key: `disk:${45 * TB}`,
+        name: '/movies',
+        label: null,
+        paths: ['/movies'],
+        totalBytes: 45 * TB,
+        freeBytes: 2.59 * TB,
+        usedBytes: 45 * TB - 2.59 * TB,
+        isMedia: true,
+        pinned: false,
+        rootFolders: ['/movies', '/tv'],
+        services: [sonarr, radarr],
+      },
+      expect.objectContaining({
+        key: `disk:${9.9 * TB}`,
+        name: '/movies-flash',
+        paths: ['/movies-flash'],
+        rootFolders: ['/movies-flash', '/tv-flash'],
+        isMedia: true,
+        services: [sonarr, radarr],
+      }),
+      expect.objectContaining({
+        key: `disk:${915 * GB}`,
+        name: '/',
+        paths: ['/', '/config', '/downloads'],
+        freeBytes: 455.5 * GB,
+        isMedia: false,
+        rootFolders: [],
+        services: [sonarr, radarr],
+      }),
+    ]);
+  });
+
+  type Case = [string, ServiceDisks[], Partial<DiskDto>[], DiskGrouping['unplacedRootFolders']?];
+  it.each<Case>([
     [
-      '/data does not hold /database',
-      [input(sonarr, [disk('/', 50, 20), disk('/data', 1000, 400)], ['/database/tv'])],
+      'free space within the tolerance: one disk',
       [
-        { path: '/', isMedia: true, rootFolders: ['/database/tv'] },
-        { path: '/data', isMedia: false },
-      ],
-    ],
-    [
-      'trailing slashes on mounts and root folders',
-      [input(sonarr, [disk('/data/', 1000, 400)], ['/data/tv/'])],
-      [{ path: '/data', key: `/data|${1000 * GB}`, rootFolders: ['/data/tv'], isMedia: true }],
-    ],
-    [
-      'windows paths',
-      [input(radarr, [disk('C:\\', 200, 50), disk('D:\\', 4000, 1000)], ['D:\\Movies\\'])],
-      [
-        { path: 'D:\\', isMedia: true, rootFolders: ['D:\\Movies'] },
-        { path: 'C:\\', isMedia: false },
-      ],
-    ],
-    [
-      'merges the same disk across instances, lowest free space, union of folders',
-      [
-        input(sonarr, [disk('/data', 1000, 400, 'tank')], ['/data/tv']),
-        input(radarr, [disk('/data', 1000, 390)], ['/data/movies']),
+        input(sonarr, [mount('/a', 50 * GB, 20 * GB)]),
+        input(radarr, [mount('/b', 50 * GB, 20 * GB + 0.5 * GiB)]),
       ],
       [
         {
-          path: '/data',
-          label: 'tank',
-          freeBytes: 390 * GB,
-          usedBytes: 610 * GB,
-          rootFolders: ['/data/movies', '/data/tv'],
+          key: `disk:${50 * GB}`,
+          paths: ['/a', '/b'],
+          freeBytes: 20 * GB,
           services: [sonarr, radarr],
         },
       ],
     ],
     [
-      'media on one instance makes the merged disk media',
+      'same total, clearly different free: two disks, keys disambiguated by name',
+      [input(sonarr, [mount('/a', 4 * TB, 1 * TB), mount('/b', 4 * TB, 3 * TB)])],
       [
-        input(sonarr, [disk('/data', 1000, 400)], []),
-        input(radarr, [disk('/data', 1000, 400)], ['/data/movies']),
-      ],
-      [{ path: '/data', isMedia: true, services: [sonarr, radarr] }],
-    ],
-    [
-      'same path, different total: two disks',
-      [
-        input(radarr, [disk('/data', 1000, 400)], ['/data/movies']),
-        input(radarr4k, [disk('/data', 8000, 2000)], ['/data/movies4k']),
-      ],
-      [
-        { key: `/data|${1000 * GB}`, services: [radarr], rootFolders: ['/data/movies'] },
-        { key: `/data|${8000 * GB}`, services: [radarr4k], rootFolders: ['/data/movies4k'] },
+        { key: `disk:${4 * TB}:/a`, name: '/a' },
+        { key: `disk:${4 * TB}:/b`, name: '/b' },
       ],
     ],
     [
-      'zero-size mounts are ignored',
-      [input(sonarr, [disk('/proc', 0, 0), disk('/data', 1000, 400)], ['/data/tv'])],
-      [{ path: '/data' }],
+      'a free-only root folder matching two disks: the path breaks the tie',
+      [
+        input(
+          radarr,
+          [mount('/a', 1 * TB, 100 * GB), mount('/b', 2 * TB, 100.5 * GB)],
+          [rf('/b/movies', 100 * GB)],
+        ),
+      ],
+      [
+        { name: '/b', isMedia: true, rootFolders: ['/b/movies'] },
+        { name: '/a', isMedia: false },
+      ],
     ],
     [
-      'a root folder on an ignored mount does not fall through to a smaller one',
-      [input(sonarr, [disk('/', 50, 20), disk('/data', 0, 0)], ['/data/tv'])],
-      [{ path: '/', isMedia: false, rootFolders: [] }],
+      'a free-only root folder matching two disks that its path cannot tell apart: unplaced',
+      [
+        input(
+          radarr,
+          [mount('/a', 1 * TB, 100 * GB), mount('/b', 2 * TB, 100.5 * GB)],
+          [rf('/c/movies', 100 * GB)],
+        ),
+      ],
+      [
+        { name: '/a', isMedia: false },
+        { name: '/b', isMedia: false },
+      ],
+      [{ path: '/c/movies', service: radarr, freeBytes: 100 * GB }],
     ],
     [
-      'a mount with an empty path is ignored and holds no root folder',
-      [input(sonarr, [disk('', 100, 50), disk('  ', 100, 50), disk('/data', 50, 20)], ['/tv'])],
-      [{ path: '/data', isMedia: false, rootFolders: [] }],
+      'the path never places a root folder alone: its figures must match',
+      [input(radarr, [mount('/', 915 * GB, 456 * GB)], [rf('/tv', 2.6 * TB)])],
+      [{ name: '/', isMedia: false, rootFolders: [] }],
+      [{ path: '/tv', service: radarr, freeBytes: 2.6 * TB }],
     ],
     [
-      'a root folder with an empty path is ignored',
-      [input(sonarr, [disk('/', 50, 20)], ['', '  '])],
-      [{ path: '/', isMedia: false, rootFolders: [] }],
+      'a missing root folder (no free space) is unplaced',
+      [input(radarr, [mount('/movies', 4 * TB, 1 * TB)], [rf('/movies', null)])],
+      [{ name: '/movies', isMedia: false }],
+      [{ path: '/movies', service: radarr, freeBytes: null }],
     ],
     [
-      'sorted media first, then by path',
+      'a Sonarr root folder matching no reading is a disk of its own',
+      [
+        input(sonarr, system(456 * GB), [
+          srf('/tv', 2.6 * TB, 45 * TB),
+          srf('/tv-anime', 2.6 * TB, 45 * TB),
+        ]),
+      ],
+      [
+        {
+          key: `disk:${45 * TB}`,
+          name: '/tv',
+          paths: ['/tv', '/tv-anime'],
+          rootFolders: ['/tv', '/tv-anime'],
+          isMedia: true,
+          services: [sonarr],
+        },
+        { name: '/', isMedia: false },
+      ],
+    ],
+    [
+      'a Sonarr root folder needs the total to match too',
+      [input(sonarr, [mount('/data', 8 * TB, 1 * TB)], [srf('/data/tv', 1 * TB, 4 * TB)])],
+      [
+        { name: '/data/tv', totalBytes: 4 * TB, isMedia: true },
+        { name: '/data', isMedia: false },
+      ],
+    ],
+    [
+      'zero-size and blank entries are ignored',
       [
         input(
           sonarr,
-          [disk('/z', 10, 5), disk('/b', 10, 5), disk('/media', 10, 5), disk('/a', 10, 5)],
-          ['/media/tv', '/z/tv'],
+          [mount('/proc', 0, 0), mount('', 1 * TB, 1 * GB), mount('  ', 1 * TB, 1 * GB)],
+          [srf('', 1 * GB, 1 * TB), rf('  ', 1 * GB)],
         ),
       ],
-      [{ path: '/media' }, { path: '/z' }, { path: '/a' }, { path: '/b' }],
+      [],
+    ],
+    [
+      'the first label names the disk',
+      [
+        input(sonarr, [mount('/a', 1 * TB, 1 * GB, ''), mount('/b', 1 * TB, 1 * GB, 'tank')]),
+        input(radarr, [mount('/c', 1 * TB, 1 * GB, 'other')]),
+      ],
+      [{ name: 'tank', label: 'tank', paths: ['/a', '/b', '/c'] }],
+    ],
+    [
+      'no label: the shortest path holding a root folder, else the shortest path',
+      [
+        input(
+          radarr,
+          [mount('/', 1 * TB, 10 * GB), mount('/mnt/media', 1 * TB, 10 * GB)],
+          [rf('/mnt/media/movies', 10 * GB)],
+        ),
+        input(sonarr, [mount('/srv', 2 * TB, 10 * GB), mount('/backup', 2 * TB, 10 * GB)]),
+      ],
+      [{ name: '/mnt/media', paths: ['/', '/mnt/media'] }, { name: '/srv' }],
+    ],
+    [
+      'sorted media first, then by name',
+      [
+        input(
+          sonarr,
+          [mount('/z', 1 * TB, 1 * GB), mount('/b', 2 * TB, 1 * GB), mount('/m', 3 * TB, 1 * GB)],
+          [srf('/z/tv', 1 * GB, 1 * TB), srf('/m/tv', 1 * GB, 3 * TB)],
+        ),
+      ],
+      [{ name: '/m' }, { name: '/z' }, { name: '/b' }],
     ],
     [
       'free space above total never gives negative used space',
-      [input(sonarr, [disk('/data', 10, 12)])],
+      [input(sonarr, [mount('/data', 10 * GB, 12 * GB)])],
       [{ usedBytes: 0 }],
     ],
     ['nothing in, nothing out', [], []],
-  ])('%s', (_name, inputs, expected) => {
+  ])('%s', (_name, inputs, expected, unplaced = []) => {
     const out = mergeDisks(inputs);
-    expect(out).toHaveLength(expected.length);
-    expected.forEach((e, i) => expect(out[i]).toMatchObject(e));
+    expect(out.disks).toHaveLength(expected.length);
+    expected.forEach((e, i) => expect(out.disks[i]).toMatchObject(e));
+    expect(out.unplacedRootFolders).toEqual(unplaced);
   });
 
-  it('lists an instance once even when it reports a mount twice', () => {
-    const [d] = mergeDisks([input(sonarr, [disk('/data', 10, 5), disk('/data/', 10, 4)])]);
-    expect(d!.services).toEqual([sonarr]);
-    expect(d!.freeBytes).toBe(4 * GB);
+  it('marks pinned disks', () => {
+    const { disks } = mergeDisks(
+      [input(sonarr, [mount('/a', 1 * TB, 1 * GB), mount('/b', 2 * TB, 1 * GB)])],
+      new Set([`disk:${2 * TB}`, 'disk:gone']),
+    );
+    expect(disks.map((d) => [d.name, d.pinned])).toEqual([
+      ['/a', false],
+      ['/b', true],
+    ]);
+  });
+
+  it('lists an instance once even when it reports a disk twice', () => {
+    const { disks } = mergeDisks([
+      input(sonarr, [mount('/data', 10 * GB, 5 * GB), mount('/data/', 10 * GB, 4.5 * GB)]),
+    ]);
+    expect(disks).toHaveLength(1);
+    expect(disks[0]!.services).toEqual([sonarr]);
+    expect(disks[0]!.paths).toEqual(['/data']);
+    expect(disks[0]!.freeBytes).toBe(4.5 * GB);
   });
 });

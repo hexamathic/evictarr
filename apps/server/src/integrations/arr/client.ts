@@ -32,7 +32,15 @@ export const ArrDiskSpace = z.looseObject({
 });
 export type ArrDiskSpace = z.infer<typeof ArrDiskSpace>;
 
-export const ArrRootFolder = z.looseObject({ path: z.string() });
+/**
+ * Free space is measured on the folder itself (null when it is missing); only Sonarr sends
+ * `totalSpace`.
+ */
+export const ArrRootFolder = z.looseObject({
+  path: z.string(),
+  freeSpace: z.number().nullish(),
+  totalSpace: z.number().nullish(),
+});
 export type ArrRootFolder = z.infer<typeof ArrRootFolder>;
 
 /** Shared base for Sonarr (v3/v4) and Radarr (v3+) `/api/v3` clients. Read-only. */

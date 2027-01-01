@@ -1,16 +1,31 @@
-import type { DiskDto } from '@evictarr/shared';
+import type { DiskDto, DiskService, UnplacedRootFolder } from '@evictarr/shared';
 
-export interface DiskService {
-  id: number;
-  name: string;
-  type: 'sonarr' | 'radarr';
-}
+export type { DiskService };
 
 /** What one Sonarr/Radarr instance reported: its mounts and its root folders. */
 export interface ServiceDisks {
   service: DiskService;
   diskSpace: { path: string; label?: string | null; freeSpace: number; totalSpace: number }[];
-  rootFolders: { path: string }[];
+  /** `freeSpace` is measured on the folder itself; only Sonarr sends `totalSpace`. */
+  rootFolders: { path: string; freeSpace?: number | null; totalSpace?: number | null }[];
+}
+
+export interface DiskGrouping {
+  disks: DiskDto[];
+  unplacedRootFolders: UnplacedRootFolder[];
+}
+
+const GiB = 1024 ** 3;
+
+/** How far apart two free-space readings of one disk may be: they are not taken at once. */
+export const freeTolerance = (totalBytes: number) => Math.max(GiB, totalBytes * 0.01);
+
+/** Same disk: the same total size exactly, and free space within `freeTolerance`. */
+export function sameDisk(
+  a: { total: number; free: number },
+  b: { total: number; free: number },
+): boolean {
+  return a.total === b.total && Math.abs(a.free - b.free) <= freeTolerance(a.total);
 }
 
 /** Drops trailing `/` and `\` (a filesystem root keeps its own: `/`, `C:\`). */
@@ -23,13 +38,14 @@ export function normalisePath(path: string): string {
 
 /** Whether `path` is `mount` or inside it (on a path-segment boundary: `/data` ≠ `/database`). */
 export function isUnder(path: string, mount: string): boolean {
+  if (mount === '') return false;
   // A root (`/`, `C:\`) already ends on a boundary.
   if (/[\\/]$/.test(mount)) return path.startsWith(mount);
   return path === mount || path.startsWith(`${mount}/`) || path.startsWith(`${mount}\\`);
 }
 
 /** The mount holding `path`: the longest one it is under, or null. */
-export function mountFor(path: string, mounts: string[]): string | null {
+export function mountFor(path: string, mounts: Iterable<string>): string | null {
   let best: string | null = null;
   for (const m of mounts) {
     if (isUnder(path, m) && (best === null || m.length > best.length)) best = m;
@@ -37,65 +53,169 @@ export function mountFor(path: string, mounts: string[]): string | null {
   return best;
 }
 
-export const diskKey = (path: string, totalBytes: number) => `${path}|${totalBytes}`;
+interface Reading {
+  path: string;
+  total: number;
+  free: number;
+  label: string | null;
+  /** Index of the service in the input, for a stable order. */
+  si: number;
+  /** Order of the reading in the input, for "first" label. */
+  order: number;
+}
+
+interface Cluster {
+  readings: Reading[];
+  folders: { path: string; si: number }[];
+}
+
+/** Greedy clustering: sorted by total then free, each reading joins the last cluster or starts one. */
+function cluster(readings: Reading[]): Cluster[] {
+  const sorted = [...readings].sort(
+    (a, b) => a.total - b.total || a.free - b.free || a.order - b.order,
+  );
+  const clusters: Cluster[] = [];
+  for (const r of sorted) {
+    const last = clusters[clusters.length - 1];
+    if (last && sameDisk(last.readings[0]!, r)) last.readings.push(r);
+    else clusters.push({ readings: [r], folders: [] });
+  }
+  return clusters;
+}
+
+const byLengthThenText = (a: string, b: string) =>
+  a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
 
 /**
- * Merge the mounts seen by several instances into one list of disks. The same disk is the same
- * path with the same total size; when instances disagree on free space, the lowest wins (the
- * cautious reading). A disk holding a root folder of any instance is a media disk. Mounts with no
- * size are dropped (after root folders were matched to them). Media disks first, then by path.
+ * Group what several instances report into physical disks, and place their root folders.
+ *
+ * Sonarr and Radarr list mount roots in `/diskspace`, found by a lookup that can fail (in a
+ * container it often returns `/` for a network share), and they list the same disk under many
+ * paths (`/`, `/config`, `/downloads`). So a disk is the readings with the same total size and
+ * nearly the same free space (`sameDisk`), wherever they were seen, and a root folder is placed
+ * by its own figures from `/rootfolder` (free space, and on Sonarr the total), never by its path
+ * alone: the path only breaks a tie between disks with matching figures. A root folder no disk
+ * matches becomes a disk of its own when it has a total (Sonarr); otherwise, or when the tie
+ * stays, it is returned as unplaced. Free space is the lowest reading (the cautious one).
  */
-export function mergeDisks(inputs: ServiceDisks[]): DiskDto[] {
-  const disks = new Map<string, DiskDto>();
-  for (const { service, diskSpace, rootFolders } of inputs) {
-    // An empty path would be a prefix of every root folder.
-    const all = diskSpace
-      .map((d) => ({ ...d, path: normalisePath(d.path) }))
-      .filter((d) => d.path !== '');
-    // Root folders are matched against every mount, sizeless ones included: a root folder on a
-    // stale mount must not fall through to the one above it (often the OS disk).
-    const mounts = all.map((d) => d.path);
-    const foldersByMount = new Map<string, string[]>();
+export function mergeDisks(
+  inputs: ServiceDisks[],
+  pinned: ReadonlySet<string> = new Set(),
+): DiskGrouping {
+  let order = 0;
+  const readings: Reading[] = inputs.flatMap(({ diskSpace }, si) =>
+    diskSpace
+      .map((d) => ({
+        path: normalisePath(d.path),
+        total: d.totalSpace,
+        free: Math.max(0, d.freeSpace),
+        label: d.label?.trim() ? d.label.trim() : null,
+        si,
+        order: order++,
+      }))
+      .filter((r) => r.path !== '' && r.total > 0),
+  );
+  const clusters = cluster(readings);
+
+  const unplaced: UnplacedRootFolder[] = [];
+  const own: Reading[] = [];
+  const ownFolders = new Map<Reading, string>();
+  inputs.forEach(({ service, rootFolders }, si) => {
     for (const rf of rootFolders) {
-      const folder = normalisePath(rf.path);
-      if (folder === '') continue;
-      const mount = mountFor(folder, mounts);
-      if (mount === null) continue;
-      foldersByMount.set(mount, [...(foldersByMount.get(mount) ?? []), folder]);
+      const path = normalisePath(rf.path);
+      if (path === '') continue;
+      const free = rf.freeSpace ?? null;
+      const total = rf.totalSpace ?? null;
+      if (free === null) {
+        unplaced.push({ path, service: { ...service }, freeBytes: null });
+        continue;
+      }
+      const candidates = clusters.filter((c) =>
+        c.readings.some(
+          (r) =>
+            (total === null || r.total === total) &&
+            Math.abs(r.free - free) <= freeTolerance(r.total),
+        ),
+      );
+      let target: Cluster | null = candidates.length === 1 ? candidates[0]! : null;
+      if (candidates.length > 1) {
+        // The tie-break, and only that: the candidate holding the folder's longest-prefix mount.
+        const mount = mountFor(
+          path,
+          candidates.flatMap((c) => c.readings.map((r) => r.path)),
+        );
+        const hits = candidates.filter((c) => c.readings.some((r) => r.path === mount));
+        target = hits.length === 1 ? hits[0]! : null;
+      }
+      if (target) target.folders.push({ path, si });
+      else if (candidates.length === 0 && total !== null && total > 0) {
+        const r: Reading = {
+          path,
+          total,
+          free: Math.max(0, free),
+          label: null,
+          si,
+          order: order++,
+        };
+        own.push(r);
+        ownFolders.set(r, path);
+      } else unplaced.push({ path, service: { ...service }, freeBytes: free });
     }
-    for (const d of all.filter((e) => e.totalSpace > 0)) {
-      const key = diskKey(d.path, d.totalSpace);
-      const folders = foldersByMount.get(d.path) ?? [];
-      const disk = disks.get(key) ?? {
-        key,
-        path: d.path,
-        label: null,
-        totalBytes: d.totalSpace,
-        freeBytes: d.freeSpace,
-        usedBytes: 0,
-        isMedia: false,
-        rootFolders: [],
-        services: [],
-      };
-      disk.freeBytes = Math.min(disk.freeBytes, d.freeSpace);
-      disk.label ??= d.label ? d.label : null;
-      disk.isMedia ||= folders.length > 0;
-      for (const f of folders) if (!disk.rootFolders.includes(f)) disk.rootFolders.push(f);
-      if (!disk.services.some((s) => s.id === service.id)) disk.services.push({ ...service });
-      disks.set(key, disk);
-    }
+  });
+  for (const c of cluster(own)) {
+    c.folders = c.readings.map((r) => ({ path: ownFolders.get(r)!, si: r.si }));
+    clusters.push(c);
   }
-  return [...disks.values()]
-    .map((d) => ({
-      ...d,
-      freeBytes: Math.max(0, d.freeBytes),
-      usedBytes: Math.max(0, d.totalBytes - Math.max(0, d.freeBytes)),
-      rootFolders: [...d.rootFolders].sort(),
-    }))
-    .sort(
-      (a, b) =>
-        Number(b.isMedia) - Number(a.isMedia) ||
-        (a.path < b.path ? -1 : a.path > b.path ? 1 : 0) ||
-        a.totalBytes - b.totalBytes,
+
+  const built = clusters.map((c) => {
+    const paths = [...new Set(c.readings.map((r) => r.path))].sort();
+    const rootFolders = [...new Set(c.folders.map((f) => f.path))].sort();
+    const sis = [...new Set([...c.readings.map((r) => r.si), ...c.folders.map((f) => f.si)])].sort(
+      (a, b) => a - b,
     );
+    const services: DiskService[] = [];
+    for (const si of sis) {
+      const s = inputs[si]!.service;
+      if (!services.some((x) => x.id === s.id)) services.push({ ...s });
+    }
+    const label =
+      [...c.readings].sort((a, b) => a.order - b.order).find((r) => r.label)?.label ?? null;
+    // The path each root folder sits under most closely (`/mnt/media` rather than `/`).
+    const holding = rootFolders
+      .map((f) => mountFor(f, paths))
+      .filter((p): p is string => p !== null);
+    const name = label ?? [...(holding.length ? holding : paths)].sort(byLengthThenText)[0]!;
+    const totalBytes = c.readings[0]!.total;
+    const freeBytes = Math.min(...c.readings.map((r) => r.free));
+    return {
+      name,
+      label,
+      paths,
+      totalBytes,
+      freeBytes,
+      usedBytes: Math.max(0, totalBytes - freeBytes),
+      isMedia: rootFolders.length > 0,
+      rootFolders,
+      services,
+    };
+  });
+
+  const sizeCount = new Map<number, number>();
+  for (const d of built) sizeCount.set(d.totalBytes, (sizeCount.get(d.totalBytes) ?? 0) + 1);
+  const used = new Set<string>();
+  const disks: DiskDto[] = built.map((d) => {
+    let key =
+      sizeCount.get(d.totalBytes)! > 1 ? `disk:${d.totalBytes}:${d.name}` : `disk:${d.totalBytes}`;
+    for (let n = 2; used.has(key); n++) key = `disk:${d.totalBytes}:${d.name}:${n}`;
+    used.add(key);
+    return { key, ...d, pinned: pinned.has(key) };
+  });
+
+  disks.sort(
+    (a, b) =>
+      Number(b.isMedia) - Number(a.isMedia) ||
+      (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) ||
+      (a.key < b.key ? -1 : 1),
+  );
+  return { disks, unplacedRootFolders: unplaced };
 }
