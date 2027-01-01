@@ -21,16 +21,22 @@ const fill: Record<UsageLevel, string> = {
   critical: 'bg-destructive',
 };
 
-/** A disk's display name: its label when it has one that differs from the path. */
-export const diskName = (d: Pick<DiskDto, 'label' | 'path'>) =>
-  d.label && d.label !== d.path ? `${d.label} (${d.path})` : d.path;
+/** The disks the sidebar widget shows: the pinned ones, or the media disks when none is pinned. */
+export function widgetDisks(disks: DiskDto[]): DiskDto[] {
+  const pinned = disks.filter((d) => d.pinned);
+  return pinned.length > 0 ? pinned : disks.filter((d) => d.isMedia);
+}
+
+/** Every path a disk was seen at, for a tooltip. */
+export const diskPaths = (d: Pick<DiskDto, 'name' | 'paths'>) =>
+  d.paths.length === 1 && d.paths[0] === d.name ? d.name : `${d.name}: ${d.paths.join(', ')}`;
 
 /** Used / total as a thin meter. Colour follows the level; the level is also written out. */
 export function UsageBar({
   disk,
   className,
 }: {
-  disk: Pick<DiskDto, 'usedBytes' | 'totalBytes' | 'path'>;
+  disk: Pick<DiskDto, 'usedBytes' | 'totalBytes' | 'name'>;
   className?: string;
 }) {
   const pct = usedPercent(disk);
@@ -38,7 +44,7 @@ export function UsageBar({
   return (
     <div
       role="meter"
-      aria-label={`${disk.path} used space`}
+      aria-label={`${disk.name} used space`}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(pct)}

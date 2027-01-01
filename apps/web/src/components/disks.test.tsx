@@ -15,16 +15,31 @@ import { UsageSparkline, usageLevel } from './disk-usage';
 afterEach(cleanup);
 
 const TB = 1024 ** 4;
-const disk = (path: string, isMedia: boolean, usedTb = 6, totalTb = 8): DiskDto => ({
-  key: `${path}|${totalTb * TB}`,
-  path,
+const disk = (
+  name: string,
+  isMedia: boolean,
+  usedTb = 6,
+  totalTb = 8,
+  extra: Partial<DiskDto> = {},
+): DiskDto => ({
+  key: `disk:${totalTb * TB}:${name}`,
+  name,
   label: null,
+  paths: [name],
   totalBytes: totalTb * TB,
   freeBytes: (totalTb - usedTb) * TB,
   usedBytes: usedTb * TB,
   isMedia,
-  rootFolders: isMedia ? [`${path}/tv`] : [],
+  pinned: false,
+  rootFolders: isMedia ? [`${name}/tv`] : [],
   services: [{ id: 1, name: 'Sonarr', type: 'sonarr' }],
+  ...extra,
+});
+const respond = (disks: DiskDto[]): DisksResponse => ({
+  disks,
+  unplacedRootFolders: [],
+  errors: [],
+  fetchedAt: new Date().toISOString(),
 });
 
 let response: DisksResponse;
@@ -51,14 +66,10 @@ async function renderWidget() {
 }
 
 describe('DiskWidget', () => {
-  it('shows a row per media disk and links to System > Disks', async () => {
-    response = {
-      disks: [disk('/data', true), disk('/data4k', true, 7.8), disk('/config', false)],
-      errors: [],
-      fetchedAt: new Date().toISOString(),
-    };
+  it('with nothing pinned, shows a row per media disk and links to System > Disks', async () => {
+    response = respond([disk('/data', true), disk('/data4k', true, 7.8), disk('/config', false)]);
     await renderWidget();
-    const link = await screen.findByRole('link', { name: /media disks/i });
+    const link = await screen.findByRole('link', { name: /disks/i });
     expect(link.getAttribute('href')).toBe('/system/disks');
     const rows = within(link).getAllByTestId('disk-widget-row');
     expect(rows.map((r) => r.textContent)).toEqual(['/data2.0 TB free', '/data4k205 GB free']);
@@ -69,8 +80,21 @@ describe('DiskWidget', () => {
     ).toEqual(['normal', 'critical']);
   });
 
-  it('renders nothing without media disks', async () => {
-    response = { disks: [disk('/config', false)], errors: [], fetchedAt: '' };
+  it('shows only the pinned disks when some are pinned', async () => {
+    response = respond([
+      disk('/data', true),
+      disk('/data4k', true, 7.8, 8, { pinned: true }),
+      disk('/', false, 0.1, 0.25, { pinned: true, paths: ['/', '/config'] }),
+    ]);
+    await renderWidget();
+    const link = await screen.findByRole('link', { name: /disks/i });
+    const rows = within(link).getAllByTestId('disk-widget-row');
+    expect(rows.map((r) => r.querySelector('[title]')?.textContent)).toEqual(['/data4k', '/']);
+    expect(rows[1]!.querySelector('[title]')?.getAttribute('title')).toBe('/: /, /config');
+  });
+
+  it('renders nothing without media or pinned disks', async () => {
+    response = respond([disk('/config', false)]);
     await renderWidget();
     // Give the query time to resolve.
     await new Promise((r) => setTimeout(r, 20));
@@ -89,23 +113,31 @@ describe('DiskWidget', () => {
 });
 
 describe('DisksView', () => {
-  const data = {
-    disks: [disk('/data', true), disk('/', false, 0.1, 0.25), disk('/config', false, 0.1, 0.25)],
+  const data: Pick<DisksResponse, 'disks' | 'errors' | 'unplacedRootFolders'> = {
+    disks: [
+      disk('/movies', true, 6, 8, { rootFolders: ['/movies', '/tv'] }),
+      disk('/', false, 0.1, 0.25, { paths: ['/', '/config', '/downloads'] }),
+      disk('/backup', false, 0.1, 0.5),
+    ],
+    unplacedRootFolders: [],
     errors: [{ serviceId: 3, serviceName: 'Radarr 4K', message: 'Radarr 4K: HTTP 500' }],
   };
 
-  it('lists media disks, with other mounts collapsed, and the errors', () => {
+  it('lists media disks, with other disks collapsed, and the errors', () => {
     render(<DisksView data={data} history={[]} />);
     const media = screen.getByRole('region', { name: 'Media disks' });
     expect(within(media).getAllByTestId('disk-row')).toHaveLength(1);
-    expect(within(media).getByText('/data')).toBeTruthy();
-    expect(within(media).getByText('Root folders: /data/tv')).toBeTruthy();
+    expect(within(media).getByText('/movies')).toBeTruthy();
+    expect(within(media).getByText('Root folders: /movies, /tv')).toBeTruthy();
     expect(within(media).getByText('Not enough history yet')).toBeTruthy();
 
-    const details = screen.getByText('Other mounts').closest('details')!;
+    const details = screen.getByText('Other disks').closest('details')!;
     expect(details.open).toBe(false);
     expect(within(details).getAllByTestId('disk-row')).toHaveLength(2);
-    fireEvent.click(within(details).getByText('Other mounts'));
+    expect(within(details).getByText('Also at /config, /downloads')).toBeTruthy();
+    // No sparkline for a disk that is neither media nor pinned.
+    expect(within(details).queryByText('Not enough history yet')).toBeNull();
+    fireEvent.click(within(details).getByText('Other disks'));
     expect(details.open).toBe(true);
 
     expect(screen.getByRole('alert').textContent).toContain('Could not read disks from Radarr 4K');
@@ -117,16 +149,67 @@ describe('DisksView', () => {
       { at: '2027-01-02T00:00:00Z', totalBytes: 8 * TB, freeBytes: 2 * TB },
     ];
     render(
-      <DisksView data={data} history={[{ key: data.disks[0]!.key, path: '/data', points }]} />,
+      <DisksView data={data} history={[{ key: data.disks[0]!.key, name: '/movies', points }]} />,
     );
     const chart = screen.getByRole('img');
     expect(chart.getAttribute('aria-label')).toMatch(/last 30 days: 5.0 TB .* 6.0 TB now/);
   });
 
-  it('has no "Other mounts" section without other mounts', () => {
-    render(<DisksView data={{ disks: [disk('/data', true)], errors: [] }} history={[]} />);
-    expect(screen.queryByText('Other mounts')).toBeNull();
+  it('has no "Other disks" section without other disks', () => {
+    render(<DisksView data={respond([disk('/data', true)])} history={[]} />);
+    expect(screen.queryByText('Other disks')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('opens "Other disks" when it holds a pinned disk, with its sparkline', () => {
+    render(
+      <DisksView
+        data={respond([disk('/data', true), disk('/', false, 0.1, 0.25, { pinned: true })])}
+        history={[]}
+      />,
+    );
+    const details = screen.getByText('Other disks').closest('details')!;
+    expect(details.open).toBe(true);
+    expect(within(details).getByText('Pinned')).toBeTruthy();
+    expect(within(details).getByText('Not enough history yet')).toBeTruthy();
+  });
+
+  it('pin toggles call back with the new state', () => {
+    const onPin = vi.fn();
+    render(
+      <DisksView
+        data={respond([disk('/data', true), disk('/data4k', true, 6, 8, { pinned: true })])}
+        history={[]}
+        onPin={onPin}
+      />,
+    );
+    const pin = screen.getByRole('button', { name: 'Pin to sidebar' });
+    const unpin = screen.getByRole('button', { name: 'Unpin from sidebar' });
+    expect(pin.getAttribute('aria-pressed')).toBe('false');
+    expect(unpin.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(pin);
+    fireEvent.click(unpin);
+    expect(onPin.mock.calls.map(([d, pinned]) => [d.name, pinned])).toEqual([
+      ['/data', true],
+      ['/data4k', false],
+    ]);
+  });
+
+  it('lists root folders no disk could be matched to', () => {
+    render(
+      <DisksView
+        data={{
+          ...respond([disk('/data', true)]),
+          unplacedRootFolders: [
+            { path: '/gone', service: { id: 2, name: 'Radarr', type: 'radarr' }, freeBytes: null },
+          ],
+        }}
+        history={[]}
+      />,
+    );
+    expect(screen.getByTestId('unplaced-root-folders').textContent).toBe(
+      "Couldn't tell which disk holds: /gone (Radarr)",
+    );
   });
 });
 
