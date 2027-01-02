@@ -206,6 +206,15 @@ describe('DataTable shift-click range selection', () => {
     expect(selected()).toEqual(['r1', 'r2', 'r3', 'r4', 'r6', 'r7']);
   });
 
+  it('drops the anchor when the data changes', async () => {
+    render(<Harness />);
+    await click('r2');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Refetch' })));
+    expect(selected()).toEqual(['r2']);
+    await click('r5', true);
+    expect(selected()).toEqual(['r2', 'r5']);
+  });
+
   it('drops the anchor when the sorting changes', async () => {
     render(<Harness />);
     await click('r2');
