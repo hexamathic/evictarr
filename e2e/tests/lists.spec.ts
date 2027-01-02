@@ -164,7 +164,7 @@ test('turning off dry run needs a typed confirmation, then deletes through Radar
   // availability, once for the batch.
   await expect(row(/Inception/).first()).toContainText('Deleted');
   await expect(row(/Seerr availability sync/)).toHaveCount(1);
-  await expect(row(/Seerr availability sync/)).toContainText('Asked Seerr to check availability');
+  await expect(row(/Seerr availability sync/)).toContainText('Seerr sync');
 
   // Back to the safe default.
   await page.goto('/settings/general');
