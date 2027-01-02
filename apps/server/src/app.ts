@@ -18,6 +18,7 @@ import { settingsRoutes } from './routes/settings.js';
 import { listRoutes } from './routes/lists.js';
 import { activityRoutes } from './routes/activity.js';
 import { notificationRoutes } from './routes/notifications.js';
+import { diskRoutes } from './routes/disks.js';
 
 export type App = FastifyInstance;
 
@@ -63,6 +64,7 @@ export async function buildApp(ctx: AppContext, opts: BuildAppOptions = {}) {
       await api.register(listRoutes, { ctx });
       await api.register(activityRoutes, { ctx });
       await api.register(notificationRoutes, { ctx });
+      await api.register(diskRoutes, { ctx });
     },
     { prefix: '/api' },
   );

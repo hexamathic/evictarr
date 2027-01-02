@@ -8,6 +8,8 @@ const settingFields = {
   'deletion.maxItemsPerRun': z.number().int().min(1).max(1000),
   'deletion.maxGbPerRun': z.number().min(1).max(100_000),
   'sync.intervalHours': z.number().int().min(1).max(168),
+  /** Disk keys (DiskDto.key) shown in the sidebar widget; none = the media disks. */
+  'disks.pinned': z.array(z.string().min(1).max(200)).max(50),
 };
 
 export const defaultSettings = {
@@ -15,6 +17,7 @@ export const defaultSettings = {
   'deletion.maxItemsPerRun': 10,
   'deletion.maxGbPerRun': 100,
   'sync.intervalHours': 6,
+  'disks.pinned': [] as string[],
 } as const satisfies { [K in keyof typeof settingFields]: z.infer<(typeof settingFields)[K]> };
 
 /** All settings with their defaults. Safety defaults: dry run ON. */
@@ -29,6 +32,7 @@ export const Settings = z.object({
   'sync.intervalHours': settingFields['sync.intervalHours'].default(
     defaultSettings['sync.intervalHours'],
   ),
+  'disks.pinned': settingFields['disks.pinned'].default(() => [...defaultSettings['disks.pinned']]),
 });
 export type Settings = z.infer<typeof Settings>;
 export type SettingKey = keyof Settings;

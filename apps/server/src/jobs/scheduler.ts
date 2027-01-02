@@ -20,6 +20,7 @@ import {
 } from './runner.js';
 import { mediaLock } from './media-lock.js';
 import { notifyDeletedPerMode, notifyItemsAdded } from '../notifications/events.js';
+import { recordDiskSnapshot } from '../disks/history.js';
 
 const HOUR = 60 * 60 * 1000;
 const RETRY_AFTER_FAILURE_MS = HOUR;
@@ -150,6 +151,7 @@ const listDueAt = (l: ListRow) => scheduleDueAt(l.schedule!, l.lastEvaluatedAt, 
  */
 export class Scheduler {
   private cron: Cron | null = null;
+  private snapshotting: Promise<void> | null = null;
 
   constructor(
     private readonly db: Db,
@@ -205,12 +207,32 @@ export class Scheduler {
   }
 
   async tick(trigger: JobTrigger = 'schedule') {
+    // Alongside the jobs, not behind them: a long sync must not delay the hourly snapshot.
+    // Awaited at the end, so a tick is over when it resolves (it never rejects).
+    const snapshot = this.snapshotDisks();
     for (const job of Object.keys(jobs) as JobName[]) {
       if (!this.isDue(job) || isJobRunning(this.db, job)) continue;
       await this.trigger(job, trigger).catch((err) =>
         this.log?.error({ err, job }, 'job failed to start'),
       );
     }
+    await snapshot;
+  }
+
+  /**
+   * Hourly usage of media disks (disks/history.ts). Not a job (no job_run row) and best effort:
+   * a failure is logged and never thrown. Resolves when the snapshot in progress is done.
+   */
+  snapshotDisks(): Promise<void> {
+    this.snapshotting ??= recordDiskSnapshot(this.db)
+      .then((result) => {
+        if ('recorded' in result) this.log?.debug({ ...result }, 'disk usage recorded');
+      })
+      .catch((err) => this.log?.warn({ err }, 'disk usage snapshot failed'))
+      .finally(() => {
+        this.snapshotting = null;
+      });
+    return this.snapshotting;
   }
 
   async trigger(job: JobName, trigger: JobTrigger, input: JobRunInput = {}): Promise<JobRunDto> {

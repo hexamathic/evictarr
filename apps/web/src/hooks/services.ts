@@ -7,6 +7,7 @@ import type {
   ServiceUpdate,
 } from '@evictarr/shared';
 import { api } from '@/lib/api';
+import { disksKey } from './disks';
 
 export const servicesKey = ['services'] as const;
 
@@ -19,6 +20,13 @@ export function useHasSeerr(): boolean {
   const { data } = useServices();
   return !!data?.some((s) => s.type === 'seerr' && s.enabled);
 }
+
+/** Services changed: their list, and the disks they report (the server cache is cleared too). */
+const invalidateServices = (qc: ReturnType<typeof useQueryClient>) =>
+  Promise.all([
+    qc.invalidateQueries({ queryKey: servicesKey }),
+    qc.invalidateQueries({ queryKey: disksKey }),
+  ]);
 
 export function useSaveService() {
   const qc = useQueryClient();
@@ -34,7 +42,7 @@ export function useSaveService() {
             enabled: v.input.enabled,
             options: v.input.options,
           } satisfies ServiceUpdate),
-    onSuccess: () => qc.invalidateQueries({ queryKey: servicesKey }),
+    onSuccess: () => invalidateServices(qc),
   });
 }
 
@@ -42,7 +50,7 @@ export function useDeleteService() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => api.delete<void>(`/services/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: servicesKey }),
+    onSuccess: () => invalidateServices(qc),
   });
 }
 

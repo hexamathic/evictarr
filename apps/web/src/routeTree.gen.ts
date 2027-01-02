@@ -18,6 +18,7 @@ import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsGeneralRouteImport } from './routes/settings/general'
 import { Route as SettingsNotificationsRouteImport } from './routes/settings/notifications'
 import { Route as SettingsServicesRouteImport } from './routes/settings/services'
+import { Route as SystemDisksRouteImport } from './routes/system/disks'
 import { Route as SystemTasksRouteImport } from './routes/system/tasks'
 import { Route as ListsListIdIndexRouteImport } from './routes/lists/$listId/index'
 import { Route as ListsListIdEditRouteImport } from './routes/lists/$listId/edit'
@@ -67,6 +68,11 @@ const SettingsServicesRoute = SettingsServicesRouteImport.update({
   path: '/settings/services',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SystemDisksRoute = SystemDisksRouteImport.update({
+  id: '/system/disks',
+  path: '/system/disks',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SystemTasksRoute = SystemTasksRouteImport.update({
   id: '/system/tasks',
   path: '/system/tasks',
@@ -91,6 +97,7 @@ export interface FileRoutesByFullPath {
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/services': typeof SettingsServicesRoute
+  '/system/disks': typeof SystemDisksRoute
   '/system/tasks': typeof SystemTasksRoute
   '/lists/': typeof ListsIndexRoute
   '/settings/': typeof SettingsIndexRoute
@@ -105,6 +112,7 @@ export interface FileRoutesByTo {
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/services': typeof SettingsServicesRoute
+  '/system/disks': typeof SystemDisksRoute
   '/system/tasks': typeof SystemTasksRoute
   '/lists': typeof ListsIndexRoute
   '/settings': typeof SettingsIndexRoute
@@ -120,6 +128,7 @@ export interface FileRoutesById {
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/services': typeof SettingsServicesRoute
+  '/system/disks': typeof SystemDisksRoute
   '/system/tasks': typeof SystemTasksRoute
   '/lists/': typeof ListsIndexRoute
   '/settings/': typeof SettingsIndexRoute
@@ -136,6 +145,7 @@ export interface FileRouteTypes {
     | '/settings/general'
     | '/settings/notifications'
     | '/settings/services'
+    | '/system/disks'
     | '/system/tasks'
     | '/lists/'
     | '/settings/'
@@ -150,6 +160,7 @@ export interface FileRouteTypes {
     | '/settings/general'
     | '/settings/notifications'
     | '/settings/services'
+    | '/system/disks'
     | '/system/tasks'
     | '/lists'
     | '/settings'
@@ -164,6 +175,7 @@ export interface FileRouteTypes {
     | '/settings/general'
     | '/settings/notifications'
     | '/settings/services'
+    | '/system/disks'
     | '/system/tasks'
     | '/lists/'
     | '/settings/'
@@ -179,6 +191,7 @@ export interface RootRouteChildren {
   SettingsGeneralRoute: typeof SettingsGeneralRoute
   SettingsNotificationsRoute: typeof SettingsNotificationsRoute
   SettingsServicesRoute: typeof SettingsServicesRoute
+  SystemDisksRoute: typeof SystemDisksRoute
   SystemTasksRoute: typeof SystemTasksRoute
   ListsIndexRoute: typeof ListsIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
@@ -251,6 +264,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsServicesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/system/disks': {
+      id: '/system/disks'
+      path: '/system/disks'
+      fullPath: '/system/disks'
+      preLoaderRoute: typeof SystemDisksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/system/tasks': {
       id: '/system/tasks'
       path: '/system/tasks'
@@ -283,6 +303,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsGeneralRoute: SettingsGeneralRoute,
   SettingsNotificationsRoute: SettingsNotificationsRoute,
   SettingsServicesRoute: SettingsServicesRoute,
+  SystemDisksRoute: SystemDisksRoute,
   SystemTasksRoute: SystemTasksRoute,
   ListsIndexRoute: ListsIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,

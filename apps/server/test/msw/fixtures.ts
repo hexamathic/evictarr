@@ -383,6 +383,53 @@ export const arrQualityProfiles = [
   { id: 4, name: 'Ultra-HD' },
 ];
 
+const TB = 1000 ** 4;
+const GB = 1000 ** 3;
+/**
+ * The container's own mounts, all on one small system disk (same figures, a moment apart), as
+ * every instance reports them; never media.
+ */
+const systemMounts = (free: number) => [
+  { path: '/', label: null, freeSpace: free, totalSpace: 915 * GB },
+  { path: '/config', label: null, freeSpace: free, totalSpace: 915 * GB },
+  { path: '/downloads', label: null, freeSpace: free, totalSpace: 915 * GB },
+  { path: '/proc', label: 'proc', freeSpace: 0, totalSpace: 0 },
+];
+/**
+ * `/api/v3/diskspace` and `/api/v3/rootfolder` per instance, shaped like a real setup with two NAS
+ * volumes: a 45 TB one holding /tv and /movies, a 9.9 TB flash one holding /tv-flash and
+ * /movies-flash. Sonarr's /diskspace lists none of them (its mount lookup returns / for the
+ * shares), but its root folders carry their own free and total space. Radarr sees the shares as
+ * mounts; its root folders have free space only. Radarr 4K has its own, nearly full /data4k.
+ */
+export const arrDisks = {
+  sonarr: {
+    diskspace: systemMounts(456 * GB),
+    rootfolder: [
+      { id: 1, path: '/tv/', accessible: true, freeSpace: 2.6 * TB, totalSpace: 45 * TB },
+      { id: 2, path: '/tv-flash', accessible: true, freeSpace: 1021 * GB, totalSpace: 9.9 * TB },
+    ],
+  },
+  radarr: {
+    diskspace: [
+      ...systemMounts(455.5 * GB),
+      { path: '/movies', label: null, freeSpace: 2.59 * TB, totalSpace: 45 * TB },
+      { path: '/movies-flash', label: null, freeSpace: 1020 * GB, totalSpace: 9.9 * TB },
+    ],
+    rootfolder: [
+      { id: 1, path: '/movies', accessible: true, freeSpace: 2.59 * TB },
+      { id: 2, path: '/movies-flash', accessible: true, freeSpace: 1020 * GB },
+    ],
+  },
+  radarr4k: {
+    diskspace: [
+      ...systemMounts(455 * GB),
+      { path: '/data4k', label: null, freeSpace: 0.9 * TB, totalSpace: 12 * TB },
+    ],
+    rootfolder: [{ id: 1, path: '/data4k/movies', accessible: true, freeSpace: 0.9 * TB }],
+  },
+};
+
 /**
  * Seerr users as the request API returns them. The email and token prove that only names are
  * ever kept.

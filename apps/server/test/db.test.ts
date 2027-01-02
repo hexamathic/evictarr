@@ -88,3 +88,36 @@ describe('auto-delete migration', () => {
     });
   });
 });
+
+describe('disk snapshot migration', () => {
+  it('clears the rc.1 snapshots, which used per-path keys', async () => {
+    const { mkdtempSync, cpSync, readFileSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join, resolve } = await import('node:path');
+    const Database = (await import('better-sqlite3')).default;
+    const { openDb } = await import('../src/db/client.js');
+    // Migrate up to 0007, add an rc.1 row, then run the rest.
+    const src = resolve(import.meta.dirname, '../drizzle');
+    const dir = mkdtempSync(join(tmpdir(), 'evictarr-mig-'));
+    cpSync(src, dir, { recursive: true });
+    const journalPath = join(dir, 'meta/_journal.json');
+    const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
+    const upTo = journal.entries.findIndex((e: { tag: string }) => e.tag.startsWith('0008'));
+    writeFileSync(
+      journalPath,
+      JSON.stringify({ ...journal, entries: journal.entries.slice(0, upTo) }),
+    );
+    const path = join(dir, 'test.db');
+    openDb(path, dir).$client.close();
+    const raw = new Database(path);
+    raw
+      .prepare(
+        `INSERT INTO disk_snapshot (taken_at, disk_key, path, total_bytes, free_bytes)
+         VALUES ('2027-01-01T00:00:00.000Z', '/data|8', '/data', 8, 2)`,
+      )
+      .run();
+    raw.close();
+    const db = openDb(path, src);
+    expect(db.$client.prepare('SELECT count(*) AS n FROM disk_snapshot').get()).toEqual({ n: 0 });
+  });
+});

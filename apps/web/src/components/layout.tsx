@@ -15,6 +15,7 @@ import type { Settings as SettingsDto } from '@evictarr/shared';
 import { api } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { Toaster } from 'sonner';
+import { DiskWidget } from './disk-widget';
 
 interface NavItem {
   to?: string;
@@ -38,13 +39,20 @@ const nav: NavItem[] = [
       { to: '/settings/notifications', label: 'Notifications' },
     ],
   },
-  { label: 'System', icon: <Server />, children: [{ to: '/system/tasks', label: 'Tasks' }] },
+  {
+    label: 'System',
+    icon: <Server />,
+    children: [
+      { to: '/system/tasks', label: 'Tasks' },
+      { to: '/system/disks', label: 'Disks' },
+    ],
+  },
 ];
 
 export function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-full">
-      <aside className="flex w-56 shrink-0 flex-col bg-sidebar">
+      <aside className="flex w-56 shrink-0 flex-col overflow-y-auto bg-sidebar">
         <div className="flex h-14 items-center gap-2 px-4 text-lg font-semibold tracking-tight">
           <img src="/favicon.svg" alt="" className="size-7" />
           Evictarr
@@ -54,6 +62,9 @@ export function Layout({ children }: { children: ReactNode }) {
             <NavEntry key={item.label} item={item} />
           ))}
         </nav>
+        <div className="mt-auto">
+          <DiskWidget />
+        </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center justify-end gap-3 border-b px-6">
