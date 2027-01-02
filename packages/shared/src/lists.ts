@@ -96,6 +96,23 @@ export const ListDto = z.object({
 });
 export type ListDto = z.infer<typeof ListDto>;
 
+/**
+ * The one order lists are shown and picked in: name case-insensitively (the exact name breaks
+ * ties, so "apple" and "Apple" stay put), then media type (movie before series, alphabetical),
+ * then id.
+ */
+export function compareLists(
+  a: Pick<ListDto, 'id' | 'name' | 'mediaType'>,
+  b: Pick<ListDto, 'id' | 'name' | 'mediaType'>,
+): number {
+  return (
+    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) ||
+    (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) ||
+    a.mediaType.localeCompare(b.mediaType) ||
+    a.id - b.id
+  );
+}
+
 export const ListItemStatus = z.enum(['active', 'whitelisted', 'deleted', 'removed']);
 export type ListItemStatus = z.infer<typeof ListItemStatus>;
 

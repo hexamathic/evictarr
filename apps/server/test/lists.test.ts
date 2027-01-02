@@ -138,6 +138,23 @@ describe('lists', () => {
     expect(all).toHaveLength(1);
   });
 
+  it('returns lists by name case-insensitively, then movie before series', async () => {
+    for (const [name, mediaType] of [
+      ['Zed', 'movie'],
+      ['old', 'series'],
+      ['apple', 'movie'],
+      ['old', 'movie'],
+    ] as const)
+      await createList({ name, mediaType, rules: bigMovies });
+    const all = (await app.inject('/api/lists')).json() as { name: string; mediaType: string }[];
+    expect(all.map((l) => `${l.name}/${l.mediaType}`)).toEqual([
+      'apple/movie',
+      'old/movie',
+      'old/series',
+      'Zed/movie',
+    ]);
+  });
+
   it('shifts deletion dates when deleteAfterDays changes', async () => {
     const list = await createList();
     const [first] = await items(list.id);

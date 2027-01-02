@@ -1,20 +1,29 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type {
-  ActionLogDto,
-  ListDto,
-  ListInput,
-  ListItemAction,
-  ListItemActionResult,
-  ListItemDto,
-  ListItemStatus,
-  ListPreviewInput,
-  ListPreviewResult,
-  MediaFacets,
+import {
+  compareLists,
+  type ActionLogDto,
+  type ListDto,
+  type ListInput,
+  type ListItemAction,
+  type ListItemActionResult,
+  type ListItemDto,
+  type ListItemStatus,
+  type ListPreviewInput,
+  type ListPreviewResult,
+  type MediaFacets,
 } from '@evictarr/shared';
 import { api } from '@/lib/api';
 
+// The API already sorts; sorting here too keeps every view in the same order. Module-level, so
+// TanStack Query memoises the result.
+const sortLists = (lists: ListDto[]) => [...lists].sort(compareLists);
+
 export function useLists() {
-  return useQuery({ queryKey: ['lists'], queryFn: () => api.get<ListDto[]>('/lists') });
+  return useQuery({
+    queryKey: ['lists'],
+    queryFn: () => api.get<ListDto[]>('/lists'),
+    select: sortLists,
+  });
 }
 
 export function useList(id: number) {
