@@ -5,6 +5,7 @@ import {
   getSortedRowModel,
   useReactTable,
   type ColumnDef,
+  type Row,
   type RowSelectionState,
   type SortingState,
 } from '@tanstack/react-table';
@@ -181,14 +182,38 @@ function Checkbox({
   );
 }
 
-/** Sort comparator that keeps nulls last in both directions' natural order. */
-export const nullsLast =
-  <T,>(get: (row: T) => string | number | null | undefined) =>
-  (a: { original: T }, b: { original: T }) => {
-    const x = get(a.original) ?? null;
-    const y = get(b.original) ?? null;
-    if (x === y) return 0;
-    if (x === null) return 1;
-    if (y === null) return -1;
-    return x < y ? -1 : 1;
-  };
+type SortValue = string | number;
+type Get<T> = (row: T) => SortValue | null | undefined;
+const compareValues = (x: SortValue, y: SortValue) => (x === y ? 0 : x < y ? -1 : 1);
+
+/**
+ * Sorting for a column where an empty value is the smallest one (never watched is older than the
+ * oldest watch, no plays is like 0 plays): first ascending, last descending.
+ */
+export function sortNullAsSmallest<T>(get: Get<T>) {
+  return {
+    accessorFn: (row: T) => get(row) ?? null,
+    sortingFn: (a: Row<T>, b: Row<T>) => {
+      const x = get(a.original) ?? null;
+      const y = get(b.original) ?? null;
+      if (x === y) return 0;
+      if (x === null) return -1;
+      if (y === null) return 1;
+      return compareValues(x, y);
+    },
+  } satisfies Partial<ColumnDef<T>>;
+}
+
+/**
+ * Sorting for a column where an empty value means unknown or not applicable (no size, not
+ * requested, no deletion date): always at the bottom, in both directions. The accessor turns
+ * empty into `undefined` so TanStack's `sortUndefined: 'last'` handles it before the comparator,
+ * which flips for descending.
+ */
+export function sortNullAtBottom<T>(get: Get<T>) {
+  return {
+    accessorFn: (row: T) => get(row) ?? undefined,
+    sortUndefined: 'last' as const,
+    sortingFn: (a: Row<T>, b: Row<T>) => compareValues(get(a.original)!, get(b.original)!),
+  } satisfies Partial<ColumnDef<T>>;
+}
