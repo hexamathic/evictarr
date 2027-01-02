@@ -130,14 +130,24 @@ describe('DataTable shift-click range selection', () => {
 
   function Harness() {
     const [value, onChange] = useState<RowSelectionState>({});
+    const [rows, setRows] = useState(data);
     return (
-      <DataTable
-        data={data}
-        columns={columns}
-        getRowId={(r) => r.id}
-        initialSorting={[{ id: 'name', desc: false }]}
-        selection={{ value, onChange }}
-      />
+      <>
+        {/* Like the pages' toolbar "Clear", and a refetch that returns the same rows anew. */}
+        <button type="button" onClick={() => onChange({})}>
+          Clear
+        </button>
+        <button type="button" onClick={() => setRows(rows.map((r) => ({ ...r })))}>
+          Refetch
+        </button>
+        <DataTable
+          data={rows}
+          columns={columns}
+          getRowId={(r) => r.id}
+          initialSorting={[{ id: 'name', desc: false }]}
+          selection={{ value, onChange }}
+        />
+      </>
     );
   }
 
@@ -176,6 +186,24 @@ describe('DataTable shift-click range selection', () => {
     expect(selected()).toEqual(['r3']);
     await click('r6');
     expect(selected()).toEqual(['r3', 'r6']);
+  });
+
+  it('drops the anchor when the selection is cleared from outside', async () => {
+    render(<Harness />);
+    await click('r2');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Clear' })));
+    expect(selected()).toEqual([]);
+    await click('r5', true);
+    expect(selected()).toEqual(['r5']);
+  });
+
+  it('drops the anchor after Select all in the header', async () => {
+    render(<Harness />);
+    await click('r2');
+    await act(async () => fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' })));
+    // Everything is selected; Shift-clicking r5 only unchecks r5, not r2 to r5.
+    await click('r5', true);
+    expect(selected()).toEqual(['r1', 'r2', 'r3', 'r4', 'r6', 'r7']);
   });
 
   it('drops the anchor when the sorting changes', async () => {

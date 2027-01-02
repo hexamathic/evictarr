@@ -37,7 +37,8 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>(initialSorting);
   // Shift-click range selection: the row whose checkbox was clicked last. Row order changes with
-  // the sorting or the data, so the anchor is dropped then.
+  // the sorting or the data, so the anchor is dropped then; also after "Select all" in the header
+  // and whenever the selection is empty (e.g. cleared from a toolbar).
   const anchor = useRef<string | null>(null);
   useEffect(() => {
     anchor.current = null;
@@ -51,7 +52,9 @@ export function DataTable<T>({
     if (!selection) return;
     const rows = table.getRowModel().rows;
     const to = rows.findIndex((r) => r.id === rowId);
-    const from = shift && anchor.current ? rows.findIndex((r) => r.id === anchor.current) : -1;
+    const empty = !Object.values(selection.value).some(Boolean);
+    const from =
+      shift && anchor.current && !empty ? rows.findIndex((r) => r.id === anchor.current) : -1;
     anchor.current = rowId;
     const ids =
       from === -1 || to === -1
@@ -75,7 +78,10 @@ export function DataTable<T>({
               aria-label="Select all"
               checked={table.getIsAllRowsSelected()}
               indeterminate={table.getIsSomeRowsSelected()}
-              onChange={table.getToggleAllRowsSelectedHandler()}
+              onChange={(e) => {
+                anchor.current = null;
+                table.getToggleAllRowsSelectedHandler()(e);
+              }}
             />
           ),
           cell: ({ row }) => (
