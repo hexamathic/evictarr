@@ -247,13 +247,13 @@ export function sortNullAsSmallest<T>(get: Get<T>) {
 /**
  * Sorting for a column where an empty value means unknown or not applicable (no size, not
  * requested, no deletion date): always at the bottom, in both directions. The accessor turns
- * empty into `undefined` so TanStack's `sortUndefined: 'last'` handles it before the comparator,
- * which flips for descending.
+ * empty into `undefined` so TanStack's `sortUndefined: 'last'` handles it before the comparator
+ * (its `basic` one, on the accessed value), which flips for descending.
  */
 export function sortNullAtBottom<T>(get: Get<T>) {
   return {
     accessorFn: (row: T) => get(row) ?? undefined,
     sortUndefined: 'last' as const,
-    sortingFn: (a: Row<T>, b: Row<T>) => compareValues(get(a.original)!, get(b.original)!),
+    sortingFn: 'basic' as const,
   } satisfies Partial<ColumnDef<T>>;
 }
