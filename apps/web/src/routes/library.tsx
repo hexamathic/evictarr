@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Search, ShieldCheck, ShieldOff, Trash2 } from 'lucide-react';
+import { ShieldCheck, ShieldOff, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import {
@@ -17,7 +17,7 @@ import { matchStatusInfo } from '@/components/match-badge';
 import { PageHeader } from '@/components/page';
 import { SyncButton } from '@/components/sync-button';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { SearchInput } from '@/components/ui/search-input';
 import { NativeSelect } from '@/components/ui/select';
 import { useFacets } from '@/hooks/lists';
 import { useMediaAction } from '@/hooks/media';
@@ -155,16 +155,13 @@ function LibraryPage() {
         actions={<SyncButton />}
       />
       <div className="flex flex-wrap items-center gap-2 px-6 pb-3">
-        <div className="relative w-72">
-          <Search className="absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search titles"
-            className="pl-8"
-            aria-label="Search titles"
-          />
-        </div>
+        <SearchInput
+          value={q}
+          onChange={setQ}
+          placeholder="Search titles"
+          className="w-72"
+          aria-label="Search titles"
+        />
         <NativeSelect
           aria-label="Type"
           value={type ?? ''}

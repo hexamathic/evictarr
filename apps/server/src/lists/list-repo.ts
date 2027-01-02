@@ -1,5 +1,5 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { ListDto, ListInputParsed, ListStats } from '@evictarr/shared';
+import { compareLists, type ListDto, type ListInputParsed, type ListStats } from '@evictarr/shared';
 import type { Db } from '../db/client.js';
 import { list, listItem, mediaItem } from '../db/schema.js';
 import { NotFoundError } from '../services/service-repo.js';
@@ -69,8 +69,9 @@ export function getList(db: Db, id: number): ListRow {
   return row;
 }
 
+/** Every list in `compareLists` order (SQLite's BINARY collation would put "apple" after "Zed"). */
 export function allLists(db: Db): ListRow[] {
-  return db.select().from(list).orderBy(list.name).all();
+  return db.select().from(list).all().sort(compareLists);
 }
 
 export function createList(db: Db, input: ListInputParsed): ListRow {

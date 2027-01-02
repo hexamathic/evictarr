@@ -20,7 +20,7 @@ const actionLabels: Record<ActionLogAction, string> = {
   reset_timer: 'Timer reset',
   // Legacy: only 0.3.0-rc.1 wrote these (it removed the title's Seerr entry).
   seerr_clear: 'Cleared from Seerr',
-  seerr_sync: 'Asked Seerr to check availability',
+  seerr_sync: 'Seerr sync',
 };
 
 const columns: ColumnDef<ActionLogDto>[] = [
@@ -74,7 +74,7 @@ const columns: ColumnDef<ActionLogDto>[] = [
             variant="destructive"
             title="The deletes went through; Seerr's next scheduled availability sync will catch up"
           >
-            Seerr availability check failed
+            Seerr sync failed
           </Badge>
         );
       }

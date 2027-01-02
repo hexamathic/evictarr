@@ -34,14 +34,14 @@ function renderBuilder(value: RuleGroup, props: Partial<Parameters<typeof RuleBu
 }
 
 describe('RuleBuilder list conditions', () => {
-  it('adds an "is in list" condition for the first list that can be picked', () => {
+  it('adds an "is in list" condition for the first list that can be picked, by name', () => {
     const onChange = renderBuilder(tree());
     fireEvent.click(screen.getByRole('button', { name: /^List$/ }));
     const next = onChange.mock.calls[0]![0] as RuleGroup;
-    expect(next.children[1]).toMatchObject({ kind: 'list', op: 'inList', listId: 1 });
+    expect(next.children[1]).toMatchObject({ kind: 'list', op: 'inList', listId: 2 });
   });
 
-  it('offers only other lists of the same media type', () => {
+  it('offers only other lists of the same media type, sorted by name', () => {
     renderBuilder({
       kind: 'group',
       combinator: 'and',
@@ -49,7 +49,7 @@ describe('RuleBuilder list conditions', () => {
     });
     const row = screen.getByTestId('rule-list-ref');
     const options = within(row).getByLabelText('List').querySelectorAll('option');
-    expect([...options].map((o) => o.textContent)).toEqual(['Unwatched', 'Requests']);
+    expect([...options].map((o) => o.textContent)).toEqual(['Requests', 'Unwatched']);
   });
 
   it('has no List button without another list of the same type', () => {

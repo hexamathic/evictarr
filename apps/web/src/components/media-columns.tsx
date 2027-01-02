@@ -1,7 +1,7 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { MoreHorizontal, ShieldCheck, ShieldOff, Trash2 } from 'lucide-react';
 import type { MediaItemDto, RatingSource } from '@evictarr/shared';
-import { nullsLast } from '@/components/data-table';
+import { sortNullAsSmallest, sortNullAtBottom } from '@/components/data-table';
 import { MatchBadge } from '@/components/match-badge';
 import { MediaLinks } from '@/components/media-links';
 import { Poster } from '@/components/poster';
@@ -60,19 +60,19 @@ export function mediaColumns<T>(
     },
     {
       id: 'size',
-      accessorFn: (r) => get(r).sizeBytes,
+      ...sortNullAtBottom((r: T) => get(r).sizeBytes),
       header: 'Size',
       size: 90,
       sortDescFirst: true,
-      sortingFn: nullsLast((r: T) => get(r).sizeBytes),
       cell: ({ row }) => formatBytes(get(row.original).sizeBytes),
     },
     {
       id: 'lastWatched',
-      accessorFn: (r) => get(r).lastWatchedAt,
+      // Never watched sorts as older than the oldest watch.
+      ...sortNullAsSmallest((r: T) => get(r).lastWatchedAt),
       header: 'Last watched',
       size: 130,
-      sortingFn: nullsLast((r: T) => get(r).lastWatchedAt),
+      sortDescFirst: false,
       cell: ({ row }) => {
         const v = get(row.original).lastWatchedAt;
         return <span title={formatDateTime(v)}>{formatRelative(v)}</span>;
@@ -80,23 +80,20 @@ export function mediaColumns<T>(
     },
     {
       id: 'plays',
-      accessorFn: (r) => get(r).playCount,
+      // No play count sorts like 0 plays.
+      ...sortNullAsSmallest((r: T) => get(r).playCount),
       header: 'Plays',
       size: 70,
       sortDescFirst: true,
-      sortingFn: nullsLast((r: T) => get(r).playCount),
       cell: ({ row }) => get(row.original).playCount ?? '—',
     },
     {
       id: 'rating',
-      // Undefined for unrated items so `sortUndefined` keeps them last in both directions
-      // (`nullsLast` alone only does that ascending, and this column sorts descending first).
-      accessorFn: (r) => get(r).rating ?? undefined,
+      // Unrated items last in both directions.
+      ...sortNullAtBottom((r: T) => get(r).rating),
       header: 'Rating',
       size: 60,
       sortDescFirst: true,
-      sortUndefined: 'last',
-      sortingFn: nullsLast((r: T) => get(r).rating),
       cell: ({ row }) => {
         const m = get(row.original);
         return (
@@ -115,10 +112,10 @@ export function addedColumn<T>(get: (row: T) => MediaItemDto): ColumnDef<T> {
   const added = (m: MediaItemDto) => m.plexAddedAt ?? m.arrAddedAt;
   return {
     id: 'added',
-    accessorFn: (r) => added(get(r)),
+    ...sortNullAtBottom((r: T) => added(get(r))),
     header: 'Added',
     size: 120,
-    sortingFn: nullsLast((r: T) => added(get(r))),
+    sortDescFirst: false,
     cell: ({ row }) => {
       const v = added(get(row.original));
       return <span title={formatDateTime(v)}>{formatRelative(v)}</span>;
@@ -136,11 +133,11 @@ const latestRequest = (m: MediaItemDto) =>
 export function requestsColumn<T>(get: (row: T) => MediaItemDto): ColumnDef<T> {
   return {
     id: 'requests',
-    accessorFn: (r) => latestRequest(get(r)),
+    // By the latest request, like the seerr.requestedAt rule field; not requested at the bottom.
+    ...sortNullAtBottom((r: T) => latestRequest(get(r))),
     header: 'Requested by',
     size: 140,
-    // By the latest request, like the seerr.requestedAt rule field.
-    sortingFn: nullsLast((r: T) => latestRequest(get(r))),
+    sortDescFirst: false,
     cell: ({ row }) => {
       const requests = get(row.original).requests;
       if (requests === null) return <span className="text-muted-foreground">—</span>;

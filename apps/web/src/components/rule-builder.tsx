@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { FolderPlus, ListPlus, Plus, Trash2, X } from 'lucide-react';
 import {
+  compareLists,
   fieldSourceLabels,
   fields,
   getField,
@@ -48,9 +49,9 @@ export function RuleBuilder({
   selfId,
   mediaType,
 }: RuleBuilderProps) {
-  const choices = lists.filter(
-    (l) => l.id !== selfId && (mediaType === undefined || l.mediaType === mediaType),
-  );
+  const choices = lists
+    .filter((l) => l.id !== selfId && (mediaType === undefined || l.mediaType === mediaType))
+    .sort(compareLists);
   return (
     <GroupEditor
       group={value}

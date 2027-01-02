@@ -1,10 +1,11 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   flexRender,
   getCoreRowModel,
   getSortedRowModel,
   useReactTable,
   type ColumnDef,
+  type Row,
   type RowSelectionState,
   type SortingState,
 } from '@tanstack/react-table';
@@ -35,6 +36,37 @@ export function DataTable<T>({
   empty,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>(initialSorting);
+  // Shift-click range selection: the row whose checkbox was clicked last. Row order changes with
+  // the sorting or the data, so the anchor is dropped then; also after "Select all" in the header
+  // and whenever the selection is empty (e.g. cleared from a toolbar).
+  const anchor = useRef<string | null>(null);
+  useEffect(() => {
+    anchor.current = null;
+  }, [sorting, data]);
+  /**
+   * A row checkbox was clicked. With Shift and an anchor still in the table, every row from the
+   * anchor to this one (in the table's current order, not the DOM's: rows are virtualised) gets
+   * the clicked box's new state; otherwise just this row. The clicked row becomes the anchor.
+   */
+  const onRowCheck = (rowId: string, checked: boolean, shift: boolean) => {
+    if (!selection) return;
+    const rows = table.getRowModel().rows;
+    const to = rows.findIndex((r) => r.id === rowId);
+    const empty = !Object.values(selection.value).some(Boolean);
+    const from =
+      shift && anchor.current && !empty ? rows.findIndex((r) => r.id === anchor.current) : -1;
+    anchor.current = rowId;
+    const ids =
+      from === -1 || to === -1
+        ? [rowId]
+        : rows.slice(Math.min(from, to), Math.max(from, to) + 1).map((r) => r.id);
+    const next = { ...selection.value };
+    for (const id of ids) {
+      if (checked) next[id] = true;
+      else delete next[id];
+    }
+    selection.onChange(next);
+  };
   const allColumns: ColumnDef<T>[] = selection
     ? [
         {
@@ -46,14 +78,23 @@ export function DataTable<T>({
               aria-label="Select all"
               checked={table.getIsAllRowsSelected()}
               indeterminate={table.getIsSomeRowsSelected()}
-              onChange={table.getToggleAllRowsSelectedHandler()}
+              onChange={(e) => {
+                anchor.current = null;
+                table.getToggleAllRowsSelectedHandler()(e);
+              }}
             />
           ),
           cell: ({ row }) => (
             <Checkbox
               aria-label="Select row"
               checked={row.getIsSelected()}
-              onChange={row.getToggleSelectedHandler()}
+              // Handled on click, which (unlike change) carries shiftKey; Space also fires click.
+              onChange={() => {}}
+              onClick={(e) => onRowCheck(row.id, e.currentTarget.checked, e.shiftKey)}
+              // Keep Shift-click from selecting the page's text.
+              onMouseDown={(e) => {
+                if (e.shiftKey) e.preventDefault();
+              }}
             />
           ),
         },
@@ -181,14 +222,38 @@ function Checkbox({
   );
 }
 
-/** Sort comparator that keeps nulls last in both directions' natural order. */
-export const nullsLast =
-  <T,>(get: (row: T) => string | number | null | undefined) =>
-  (a: { original: T }, b: { original: T }) => {
-    const x = get(a.original) ?? null;
-    const y = get(b.original) ?? null;
-    if (x === y) return 0;
-    if (x === null) return 1;
-    if (y === null) return -1;
-    return x < y ? -1 : 1;
-  };
+type SortValue = string | number;
+type Get<T> = (row: T) => SortValue | null | undefined;
+const compareValues = (x: SortValue, y: SortValue) => (x === y ? 0 : x < y ? -1 : 1);
+
+/**
+ * Sorting for a column where an empty value is the smallest one (never watched is older than the
+ * oldest watch, no plays is like 0 plays): first ascending, last descending.
+ */
+export function sortNullAsSmallest<T>(get: Get<T>) {
+  return {
+    accessorFn: (row: T) => get(row) ?? null,
+    sortingFn: (a: Row<T>, b: Row<T>) => {
+      const x = get(a.original) ?? null;
+      const y = get(b.original) ?? null;
+      if (x === y) return 0;
+      if (x === null) return -1;
+      if (y === null) return 1;
+      return compareValues(x, y);
+    },
+  } satisfies Partial<ColumnDef<T>>;
+}
+
+/**
+ * Sorting for a column where an empty value means unknown or not applicable (no size, not
+ * requested, no deletion date): always at the bottom, in both directions. The accessor turns
+ * empty into `undefined` so TanStack's `sortUndefined: 'last'` handles it before the comparator
+ * (its `basic` one, on the accessed value), which flips for descending.
+ */
+export function sortNullAtBottom<T>(get: Get<T>) {
+  return {
+    accessorFn: (row: T) => get(row) ?? undefined,
+    sortUndefined: 'last' as const,
+    sortingFn: 'basic' as const,
+  } satisfies Partial<ColumnDef<T>>;
+}

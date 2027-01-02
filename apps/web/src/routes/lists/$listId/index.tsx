@@ -22,7 +22,7 @@ import {
   type ListItemActionResult,
   type ListItemDto,
 } from '@evictarr/shared';
-import { DataTable, nullsLast } from '@/components/data-table';
+import { DataTable, sortNullAtBottom } from '@/components/data-table';
 import { ExplainView } from '@/components/explain-view';
 import { DeleteDialog, WhitelistDialog } from '@/components/list-actions';
 import { addedColumn, linksColumn, mediaColumns, requestsColumn } from '@/components/media-columns';
@@ -116,10 +116,11 @@ function ListDetailPage() {
         : status === 'active'
           ? {
               id: 'deleteAt',
-              accessorFn: (r) => r.deleteAt,
+              // Items without a deletion date at the bottom.
+              ...sortNullAtBottom((r: ListItemDto) => r.deleteAt),
               header: 'Deletion date',
               size: 190,
-              sortingFn: nullsLast((r: ListItemDto) => r.deleteAt),
+              sortDescFirst: false,
               // Rendered per cell (like the other columns), so the countdown is current on every render.
               cell: ({ row }) => (
                 <DeletionCell
