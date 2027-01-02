@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef, RowSelectionState } from '@tanstack/react-table';
 import type { MediaItemDto } from '@evictarr/shared';
 import { mediaItem as item } from '@/lib/test-fixtures';
 import { DataTable, sortNullAtBottom } from './data-table';
@@ -111,5 +112,78 @@ describe('DataTable sorting of empty values', () => {
     expect(ids()).toEqual(['a', 'b', 'none']);
     await click();
     expect(ids()).toEqual(['b', 'a', 'none']);
+  });
+});
+
+describe('DataTable shift-click range selection', () => {
+  type Row = { id: string };
+  const columns: ColumnDef<Row>[] = [
+    {
+      id: 'name',
+      accessorFn: (r) => r.id,
+      header: 'Name',
+      sortingFn: (a, b) => a.original.id.localeCompare(b.original.id),
+      cell: ({ row }) => row.original.id,
+    },
+  ];
+  const data: Row[] = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7'].map((id) => ({ id }));
+
+  function Harness() {
+    const [value, onChange] = useState<RowSelectionState>({});
+    return (
+      <DataTable
+        data={data}
+        columns={columns}
+        getRowId={(r) => r.id}
+        initialSorting={[{ id: 'name', desc: false }]}
+        selection={{ value, onChange }}
+      />
+    );
+  }
+
+  const box = (id: string) =>
+    within(dataRows().find((r) => within(r).queryByText(id))!).getByRole<HTMLInputElement>(
+      'checkbox',
+    );
+  const click = (id: string, shiftKey = false) =>
+    act(async () => fireEvent.click(box(id), { shiftKey }));
+  const selected = () =>
+    dataRows()
+      .filter((r) => r.getAttribute('aria-selected') === 'true')
+      .map((r) => within(r).getAllByRole('cell')[1]!.textContent);
+
+  it('selects every row between the last clicked one and a Shift-clicked one', async () => {
+    render(<Harness />);
+    await click('r2');
+    await click('r5', true);
+    expect(selected()).toEqual(['r2', 'r3', 'r4', 'r5']);
+    expect(box('r4').checked).toBe(true);
+  });
+
+  it('works upwards too, and clears a range when the Shift-clicked box is unchecked', async () => {
+    render(<Harness />);
+    await click('r6');
+    await click('r2', true);
+    expect(selected()).toEqual(['r2', 'r3', 'r4', 'r5', 'r6']);
+    // Anchor is r2; r4 is checked, so Shift-clicking it unchecks r2 to r4.
+    await click('r4', true);
+    expect(selected()).toEqual(['r5', 'r6']);
+  });
+
+  it('acts as a plain click without Shift or without an anchor', async () => {
+    render(<Harness />);
+    await click('r3', true);
+    expect(selected()).toEqual(['r3']);
+    await click('r6');
+    expect(selected()).toEqual(['r3', 'r6']);
+  });
+
+  it('drops the anchor when the sorting changes', async () => {
+    render(<Harness />);
+    await click('r2');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /name/i })));
+    expect(dataRows()[0]!.textContent).toContain('r7');
+    await click('r5', true);
+    expect(selected()).toEqual(['r5', 'r2']);
   });
 });

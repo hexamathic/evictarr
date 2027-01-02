@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   flexRender,
   getCoreRowModel,
@@ -36,6 +36,34 @@ export function DataTable<T>({
   empty,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>(initialSorting);
+  // Shift-click range selection: the row whose checkbox was clicked last. Row order changes with
+  // the sorting or the data, so the anchor is dropped then.
+  const anchor = useRef<string | null>(null);
+  useEffect(() => {
+    anchor.current = null;
+  }, [sorting, data]);
+  /**
+   * A row checkbox was clicked. With Shift and an anchor still in the table, every row from the
+   * anchor to this one (in the table's current order, not the DOM's: rows are virtualised) gets
+   * the clicked box's new state; otherwise just this row. The clicked row becomes the anchor.
+   */
+  const onRowCheck = (rowId: string, checked: boolean, shift: boolean) => {
+    if (!selection) return;
+    const rows = table.getRowModel().rows;
+    const to = rows.findIndex((r) => r.id === rowId);
+    const from = shift && anchor.current ? rows.findIndex((r) => r.id === anchor.current) : -1;
+    anchor.current = rowId;
+    const ids =
+      from === -1 || to === -1
+        ? [rowId]
+        : rows.slice(Math.min(from, to), Math.max(from, to) + 1).map((r) => r.id);
+    const next = { ...selection.value };
+    for (const id of ids) {
+      if (checked) next[id] = true;
+      else delete next[id];
+    }
+    selection.onChange(next);
+  };
   const allColumns: ColumnDef<T>[] = selection
     ? [
         {
@@ -54,7 +82,13 @@ export function DataTable<T>({
             <Checkbox
               aria-label="Select row"
               checked={row.getIsSelected()}
-              onChange={row.getToggleSelectedHandler()}
+              // Handled on click, which (unlike change) carries shiftKey; Space also fires click.
+              onChange={() => {}}
+              onClick={(e) => onRowCheck(row.id, e.currentTarget.checked, e.shiftKey)}
+              // Keep Shift-click from selecting the page's text.
+              onMouseDown={(e) => {
+                if (e.shiftKey) e.preventDefault();
+              }}
             />
           ),
         },
